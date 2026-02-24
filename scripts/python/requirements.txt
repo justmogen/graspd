@@ -1,0 +1,5 @@
+# Graspd RAG Pipeline — Python dependencies
+# Install: pip install -r scripts/python/requirements.txt
+
+docling>=2.0.0
+Pillow>=10.0.0
