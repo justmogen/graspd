@@ -42,7 +42,7 @@ export const UploadBodySchema = z.object({
   term:        z.coerce.number().int().min(1).max(3).optional(),
   year:        z.coerce.number().int().min(2020).max(2030).optional(),
   title:       z.string().min(1).max(300).optional(),
-  skipImages:  coerceBool,
+  skipImages:  coerceBool.default(true),   // images skipped by default
   skipQa:      coerceBool,
 });
 
@@ -62,14 +62,14 @@ export const ListDocumentsQuerySchema = z.object({
 // ─── Retry body ──────────────────────────────────────────────────────────────
 
 export const RetryBodySchema = z.object({
-  skipImages: coerceBool,
+  skipImages: coerceBool.default(true),   // images skipped by default
   skipQa:     coerceBool,
 });
 
 // ─── Derived types ───────────────────────────────────────────────────────────
 
-export type Subject           = z.infer<typeof SubjectSchema>;
-export type ContentType       = z.infer<typeof ContentTypeSchema>;
-export type UploadBody        = z.infer<typeof UploadBodySchema>;
+export type Subject = z.infer<typeof SubjectSchema>;
+export type ContentType = z.infer<typeof ContentTypeSchema>;
+export type UploadBody = z.infer<typeof UploadBodySchema>;
 export type ListDocumentsQuery = z.infer<typeof ListDocumentsQuerySchema>;
-export type RetryBody         = z.infer<typeof RetryBodySchema>;
+export type RetryBody = z.infer<typeof RetryBodySchema>;

@@ -13,7 +13,7 @@ export const embedStatusEnum = pgEnum('embed_status', ['pending', 'embedded', 'f
 export const pipelineStepEnum = pgEnum('pipeline_step', [
   'uploading',      // file being uploaded to Supabase Storage
   'queued',         // waiting to be picked up by the pipeline
-  'parsing',        // Docling converting PDF → Markdown
+  'parsing',        // LlamaParse converting PDF → Markdown
   'chunked',        // text split into semantic chunks
   'captioning',     // VLM captioning extracted images
   'embedding',      // Cohere embedding chunks → pgvector
@@ -131,7 +131,7 @@ export const curriculumChunks = pgTable('curriculum_chunks', {
   chunkText:      text('chunk_text').notNull(),       // For image chunks: VLM-generated caption
   tokenCount:     integer('token_count'),
 
-  // Structural metadata parsed from Markdown headers (Docling preserves these)
+  // Structural metadata parsed from Markdown headers
   sectionHeading: text('section_heading'),    // e.g. "2.3 Preservation of Cereals and Pulses"
   strand:         text('strand'),             // e.g. "Food Production Processes"
   subStrand:      text('sub_strand'),         // e.g. "Preservation of Cereals and Pulses"
@@ -192,8 +192,8 @@ export const syntheticQaPairs = pgTable('synthetic_qa_pairs', {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CURRICULUM IMAGES
-// Stores images extracted from PDFs by Docling.
-// Each image is captioned by a VLM (GPT-4o-mini vision) and the caption is
+// Stores images extracted from curriculum PDFs.
+// Each image is captioned by a VLM (Gemini 2.0 Flash) and the caption is
 // stored as the `chunkText` in a linked `curriculum_chunks` row.
 //
 // Storage strategy:

@@ -1,41 +1,15 @@
-/**
- * pdfChunker.ts
- *
- * Thin Node.js wrapper that delegates PDF parsing to a Python script
- * (scripts/python/parse_pdf.py) which uses Docling natively.
- *
- * Why Python for parsing?
- *   - Docling is a Python-only library — no npm equivalent
- *   - Pillow gives accurate image dimensions out of the box
- *   - The Python script is a self-contained CLI: PDF in → JSON out
- *
- * Everything else (embedding, DB writes, VLM captioning, retrieval)
- * stays in Node.js where the Vercel AI SDK + Drizzle ORM live.
- *
- * Install Python deps:  pip install -r scripts/python/requirements.txt
- */
+/** Parse PDFs via LlamaCloud v2 API → split into semantic markdown chunks. */
 
-import path from 'path';
-import { execFile } from 'child_process';
-import { promises as fs } from 'fs';
-import { promisify } from 'util';
+import { createReadStream } from 'node:fs';
+import { basename, dirname } from 'node:path';
+import { LlamaCloud, toFile } from '@llamaindex/llama-cloud';
+import { estimateTokens } from './utils.js';
 
-const execFileAsync = promisify(execFile);
-
-/**
- * Sidecar JSON path convention used by the Colab parse notebook.
- * Colab writes `<pdfPath>.docling.json` alongside each PDF in the curriculum folder.
- * If the sidecar exists, chunkPdf() skips the subprocess — GPU already did the work.
- */
-function sidecarJsonPath(absolutePdfPath: string): string {
-  return absolutePdfPath + '.docling.json';
-}
-
-export type ChunkType = 'text' | 'image' | 'table';
+// ─── Types ───────────────────────────────────────────────────────────────────
 
 export interface TextChunk {
   chunkIndex: number;
-  chunkType: ChunkType;
+  chunkType: 'text' | 'image' | 'table';
   chunkText: string;
   tokenCount: number;
   sectionHeading: string | null;
@@ -44,109 +18,136 @@ export interface TextChunk {
 }
 
 export interface ExtractedImage {
-  /** Absolute path to extracted image file on disk */
+  name: string;
   filePath: string;
-  /** Page number (1-based) if available from Docling */
   pageNumber: number | null;
-  /** Position within the page */
   imageIndex: number;
-  /** MIME type */
-  mimeType: string;
-  /** Width in px (populated by Pillow in Python) */
   widthPx: number | null;
-  /** Height in px (populated by Pillow in Python) */
   heightPx: number | null;
-  /** File size in bytes */
   fileSizeBytes: number;
-  /** The nearest section heading when the image was encountered */
+  mimeType: string;
   sectionHeading: string | null;
-  /** The strand context from surrounding text */
   strand: string | null;
-  /** The sub-strand context from surrounding text */
   subStrand: string | null;
 }
 
-export interface DoclingParseResult {
+export interface ChunkResult {
   textChunks: TextChunk[];
   images: ExtractedImage[];
-  /** Path to the temporary Docling output directory (caller should clean up) */
   outputDir: string;
 }
 
-// ─── Config ──────────────────────────────────────────────────────────────────
+// ─── LlamaCloud client ──────────────────────────────────────────────────────
 
-/** 10 minutes — lesson plan PDFs with heavy OCR can exceed 3 min */
-const PYTHON_TIMEOUT_MS = 600_000;
+const apiKey = process.env.LLAMAPARSE_API_KEY;
+if (!apiKey) throw new Error('LLAMAPARSE_API_KEY is not set');
 
-/** Resolve paths from project root (works whether running from src/ or dist/) */
-const SCRIPTS_DIR = path.resolve(process.cwd(), 'scripts/python');
-const PYTHON_SCRIPT = path.join(SCRIPTS_DIR, 'parse_pdf.py');
-const PYTHON_BIN = path.join(SCRIPTS_DIR, '.venv', 'bin', 'python3');
+const client = new LlamaCloud({ apiKey });
 
-// ─── Main export ─────────────────────────────────────────────────────────────
+// ─── Markdown → Chunks ──────────────────────────────────────────────────────
 
-/**
- * Parse a PDF using Docling (via Python subprocess) and return
- * semantic text chunks + extracted images with metadata.
- *
- * The caller is responsible for:
- *   1. Captioning images via VLM (imageCaptioner.ts)
- *   2. Embedding both text chunks and image captions (embedder.ts)
- *   3. Cleaning up `result.outputDir` when done
- */
-export async function chunkPdf(filePath: string): Promise<DoclingParseResult> {
-  const absolutePath = path.resolve(filePath);
+const MAX_CHUNK_TOKENS = 1_500;
 
-  // ── Fast path: use pre-parsed Colab sidecar JSON if available ─────────────
-  const sidecar = sidecarJsonPath(absolutePath);
-  const hasSidecar = await fs.access(sidecar).then(() => true).catch(() => false);
+/** Split markdown by heading hierarchy. Large sections are sub-split at paragraph breaks. */
+function toChunks(md: string): TextChunk[] {
+  const sections = md.replace(/\r\n/g, '\n').split(/(?=^#{1,3}\s)/m).filter((s) => s.trim());
 
-  let stdout: string;
-  if (hasSidecar) {
-    console.log(`[pdfChunker] Using Colab sidecar: ${path.basename(sidecar)}`);
-    stdout = await fs.readFile(sidecar, 'utf8');
-  } else {
-    // ── Slow path: spawn Python/Docling subprocess ──────────────────────────
-    try {
-      const result = await execFileAsync(PYTHON_BIN, [PYTHON_SCRIPT, absolutePath], {
-        timeout: PYTHON_TIMEOUT_MS,
-        maxBuffer: 100 * 1024 * 1024, // 100 MB for large JSON output
-      });
-      stdout = result.stdout;
+  let strand: string | null = null;
+  let subStrand: string | null = null;
+  let idx = 0;
+  const chunks: TextChunk[] = [];
 
-      if (result.stderr) {
-        // Python warnings (e.g. Docling model downloads) go to stderr — non-fatal
-        console.warn(`[pdfChunker] Python stderr for ${path.basename(filePath)}:\n${result.stderr.slice(0, 500)}`);
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      throw new Error(`[pdfChunker] Python parse_pdf.py failed for ${filePath}: ${msg.slice(0, 500)}`);
+  const push = (text: string, heading: string | null) => {
+    chunks.push({
+      chunkIndex: idx++,
+      chunkType: 'text',
+      chunkText: text,
+      tokenCount: estimateTokens(text),
+      sectionHeading: heading,
+      strand,
+      subStrand,
+    });
+  };
+
+  for (const section of sections) {
+    const m = section.match(/^(#{1,3})\s+(.+)/m);
+    const heading = m?.[2]?.trim() ?? null;
+    const level = m?.[1]?.length ?? 0;
+
+    if (level <= 2) { strand = heading; subStrand = null; }
+    else if (level === 3) { subStrand = heading; }
+
+    const body = section.replace(/^#{1,3}\s+.+\n?/, '').trim();
+    if (!body) continue;
+
+    if (estimateTokens(body) <= MAX_CHUNK_TOKENS) {
+      push(body, heading);
+      continue;
     }
+
+    // Sub-split oversized sections at paragraph boundaries
+    let buffer = '';
+    for (const para of body.split(/\n{2,}/).filter((p) => p.trim())) {
+      const candidate = buffer ? `${buffer}\n\n${para}` : para;
+      if (estimateTokens(candidate) > MAX_CHUNK_TOKENS && buffer) {
+        push(buffer.trim(), heading);
+        buffer = para;
+      } else {
+        buffer = candidate;
+      }
+    }
+    if (buffer.trim()) push(buffer.trim(), heading);
   }
 
-  // Parse the JSON output from the Python script
-  let parsed: Record<string, unknown>;
+  return chunks;
+}
+
+// ─── Main entry ──────────────────────────────────────────────────────────────
+
+export async function chunkPdf(absolutePath: string): Promise<ChunkResult> {
+  const filename = basename(absolutePath);
+
+  const uploadedFile = await client.files.create({
+    file: await toFile(createReadStream(absolutePath), filename, { type: 'application/pdf' }),
+    purpose: 'parse',
+  });
+
+  let fullMarkdown: string;
+
   try {
-    parsed = JSON.parse(stdout);
-  } catch {
-    throw new Error(
-      `[pdfChunker] Failed to parse JSON from Python script. ` +
-      `First 200 chars of stdout: ${stdout.slice(0, 200)}`,
+    const result = await client.parsing.parse(
+      {
+        file_id: uploadedFile.id,
+        tier: 'agentic',
+        version: 'latest',
+        expand: ['markdown'],
+        agentic_options: {
+          custom_prompt:
+            'Extract CBC curriculum content faithfully. ' +
+            'Preserve all headings (# / ## / ###), bullet lists, numbered lists, and tables as Markdown. ' +
+            'Do not summarise — extract verbatim.',
+        },
+        output_options: { markdown: { tables: { output_tables_as_markdown: true } } },
+      },
+      { timeout: 20 * 60 * 1_000 },
     );
+
+    if (typeof result.markdown_full === 'string' && result.markdown_full.trim()) {
+      fullMarkdown = result.markdown_full;
+    } else if (result.markdown?.pages?.length) {
+      fullMarkdown = result.markdown.pages
+        .sort((a, b) => a.page_number - b.page_number)
+        .map((p) => ('markdown' in p ? p.markdown : ''))
+        .join('\n\n');
+    } else {
+      throw new Error('LlamaParse returned an empty result (no markdown_full or pages)');
+    }
+  } finally {
+    client.files.delete(uploadedFile.id).catch(() => {});
   }
 
-  if (parsed.error) {
-    throw new Error(`[pdfChunker] Python error: ${parsed.error}`);
-  }
+  const textChunks = toChunks(fullMarkdown);
+  if (!textChunks.length) throw new Error('toChunks produced 0 chunks');
 
-  // Validate and cast the output
-  const textChunks = (parsed.textChunks as TextChunk[]) ?? [];
-  const images = (parsed.images as ExtractedImage[]) ?? [];
-  const outputDir = (parsed.outputDir as string) ?? '';
-
-  console.log(
-    `[pdfChunker] ${path.basename(filePath)}: ${textChunks.length} text chunks, ${images.length} images`,
-  );
-
-  return { textChunks, images, outputDir };
+  return { textChunks, images: [], outputDir: dirname(absolutePath) };
 }

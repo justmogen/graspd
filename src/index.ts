@@ -10,7 +10,9 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import adminRoutes from './features/admin/admin.routes.js';
+import ragRoutes from './features/rag/rag.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { pool } from './db/client.js';
 
 const app = express();
 const PORT = parseInt(process.env.PORT ?? '8080', 10);
@@ -32,14 +34,55 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/admin', adminRoutes);
+app.use('/api/rag',   ragRoutes);
 
 // ─── Error handling ──────────────────────────────────────────────────────────
 
 app.use(errorHandler);
 
+// ─── Graceful shutdown ───────────────────────────────────────────────────────
+
+let server: ReturnType<typeof app.listen>;
+
+async function shutdown(signal: string) {
+  console.log(`[server] ${signal} received — shutting down…`);
+
+  // Stop accepting new connections
+  server?.close(() => {
+    console.log('[server] HTTP server closed.');
+  });
+
+  // Drain the DB pool (give active queries time to finish)
+  try {
+    await pool.end();
+    console.log('[server] DB pool drained.');
+  } catch (err) {
+    console.error('[server] Error draining DB pool:', err);
+  }
+
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT',  () => shutdown('SIGINT'));
+
+// Catch fire-and-forget promise rejections (e.g. from fireIngest)
+process.on('unhandledRejection', (reason) => {
+  console.error('[server] Unhandled rejection:', reason);
+  // Don't crash — the pipeline already records failures in the DB
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[server] Uncaught exception:', err);
+  // In production, crash so the process manager restarts cleanly
+  if (process.env.NODE_ENV === 'production') {
+    process.exit(1);
+  }
+});
+
 // ─── Start ───────────────────────────────────────────────────────────────────
 
-app.listen(PORT, () => {
+server = app.listen(PORT, () => {
   console.log(`[server] Graspd backend → http://localhost:${PORT}`);
 });
 

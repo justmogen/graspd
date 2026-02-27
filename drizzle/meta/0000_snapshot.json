@@ -1,5 +1,5 @@
 {
-  "id": "3239b577-7c09-4d1d-9a21-b1346b3d8d6c",
+  "id": "c598a5f9-26d8-4238-b98e-e60270b40c8e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -105,7 +105,7 @@
         },
         "embedding": {
           "name": "embedding",
-          "type": "vector(1536)",
+          "type": "vector(1024)",
           "primaryKey": false,
           "notNull": false
         },
@@ -243,6 +243,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "storage_path": {
+          "name": "storage_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "parse_status": {
           "name": "parse_status",
           "type": "parse_status",
@@ -258,6 +264,14 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
+        },
+        "pipeline_step": {
+          "name": "pipeline_step",
+          "type": "pipeline_step",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
         },
         "chunk_count": {
           "name": "chunk_count",
@@ -534,7 +548,7 @@
         },
         "question_embedding": {
           "name": "question_embedding",
-          "type": "vector(1536)",
+          "type": "vector(1024)",
           "primaryKey": false,
           "notNull": false
         },
@@ -652,6 +666,21 @@
         "failed"
       ]
     },
+    "public.pipeline_step": {
+      "name": "pipeline_step",
+      "schema": "public",
+      "values": [
+        "uploading",
+        "queued",
+        "parsing",
+        "chunked",
+        "captioning",
+        "embedding",
+        "qa_generating",
+        "done",
+        "failed"
+      ]
+    },
     "public.subject": {
       "name": "subject",
       "schema": "public",
@@ -666,7 +695,8 @@
         "pre_technical_studies",
         "cre",
         "ire",
-        "hre"
+        "hre",
+        "general"
       ]
     }
   },

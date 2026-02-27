@@ -181,6 +181,10 @@ function fireIngest(
     skipImages?: boolean | undefined; skipQa?: boolean | undefined },
   tmpDir?: string,
 ) {
+  const cleanup = () => {
+    if (tmpDir) fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  };
+
   ingestSingleDocument({
     documentId,
     absolutePath,
@@ -192,11 +196,17 @@ function fireIngest(
     skipImages: body.skipImages ?? false,
   })
     .then((r) => {
-      console.log(`[admin-service] Ingest ${documentId}: ${r.success ? 'OK' : r.error}`);
-      if (tmpDir) fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+      if (r.success) {
+        console.log(`[admin-service] Ingest ${documentId.slice(0, 8)}: OK (${r.textChunksWritten} text, ${r.imageChunksWritten} img)`);
+      } else {
+        console.error(`[admin-service] Ingest ${documentId.slice(0, 8)}: FAILED — ${r.error}`);
+      }
+      cleanup();
     })
     .catch((err) => {
-      console.error(`[admin-service] Ingest fatal ${documentId}:`, err);
-      if (tmpDir) fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+      // This should rarely fire — ingestSingleDocument has its own catch.
+      // But guards against truly unexpected errors (OOM, etc.).
+      console.error(`[admin-service] Ingest ${documentId.slice(0, 8)} unhandled:`, err);
+      cleanup();
     });
 }

@@ -173,10 +173,6 @@ RULES:
     if (rows.length > 0) {
       await db.insert(syntheticQaPairs).values(rows);
       totalGenerated += rows.length;
-      console.log(
-        `[qaGenerator] chunk=${chunk.id} grade=${chunk.grade} subject=${chunk.subject} ` +
-        `+${rows.length} QA pairs`,
-      );
     }
   }
 

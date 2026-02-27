@@ -22,34 +22,29 @@ import { chunkPdf } from './pdfChunker.js';
 import { captionAllImages } from './imageCaptioner.js';
 import { embedAndStoreChunks } from './embedder.js';
 import { generateQaPairsForDocument } from './qaGenerator.js';
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-async function cleanupDir(dirPath: string): Promise<void> {
-  try {
-    await fs.rm(dirPath, { recursive: true, force: true });
-  } catch {
-    console.warn(`[ingest-doc] Could not clean up temp dir: ${dirPath}`);
-  }
-}
-
-async function updateStep(
-  documentId: string,
-  step: 'uploading' | 'queued' | 'parsing' | 'chunked' | 'captioning' | 'embedding' | 'qa_generating' | 'done' | 'failed',
-  extra: Record<string, unknown> = {},
-): Promise<void> {
-  await db
-    .update(curriculumDocuments)
-    .set({ pipelineStep: step, updatedAt: new Date(), ...extra })
-    .where(eq(curriculumDocuments.id, documentId));
-}
-
-// ─── Types ───────────────────────────────────────────────────────────────────
-
+import { extractErrorChain, extractRootCause, extractPgErrorDetails } from './utils.js';
 import type { InferInsertModel } from 'drizzle-orm';
 import type { curriculumChunks } from '../../db/schema.js';
 
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
 type ChunkMeta = Pick<InferInsertModel<typeof curriculumChunks>, 'grade' | 'subject' | 'contentType' | 'term' | 'year'>;
+type PipelineStep = 'uploading' | 'queued' | 'parsing' | 'chunked' | 'captioning' | 'embedding' | 'qa_generating' | 'done' | 'failed';
+
+async function cleanupDir(dirPath: string): Promise<void> {
+  try { await fs.rm(dirPath, { recursive: true, force: true }); }
+  catch { /* best-effort cleanup */ }
+}
+
+async function updateStep(documentId: string, step: PipelineStep, extra: Record<string, unknown> = {}): Promise<void> {
+  try {
+    await db.update(curriculumDocuments)
+      .set({ pipelineStep: step, updatedAt: new Date(), ...extra })
+      .where(eq(curriculumDocuments.id, documentId));
+  } catch (dbErr) {
+    console.error(`[ingest-doc] Step update to '${step}' failed:`, extractErrorChain(dbErr));
+  }
+}
 
 export interface IngestDocumentOpts {
   /** UUID of the curriculum_documents row (must already exist). */
@@ -86,11 +81,13 @@ export async function ingestSingleDocument(
   const label = `[ingest-doc:${documentId.slice(0, 8)}]`;
 
   let outputDir: string | undefined;
+  // Track whether we failed during (or before) parsing so the catch block
+  // can preserve parseStatus:'parsed' when the crash happened post-parse.
+  let parsedSuccessfully = false;
 
   try {
-    // ── 1. Parse PDF → Docling → text chunks + images ─────────────────────
+    // ── 1. Parse PDF → LlamaParse → text chunks ──────────────────────────
     await updateStep(documentId, 'parsing');
-    console.log(`${label} PARSING: ${absolutePath}`);
 
     const parseResult = await chunkPdf(absolutePath);
     outputDir = parseResult.outputDir;
@@ -100,16 +97,15 @@ export async function ingestSingleDocument(
       parseStatus: 'parsed',
       chunkCount: textChunks.length,
     });
+    parsedSuccessfully = true;
     console.log(`${label} CHUNKED: ${textChunks.length} text + ${images.length} images`);
 
     // ── 2. Caption extracted images via VLM ───────────────────────────────
     let captionedImages: Awaited<ReturnType<typeof captionAllImages>> = [];
     if (!skipImages && images.length > 0) {
       await updateStep(documentId, 'captioning');
-      console.log(`${label} CAPTIONING: ${images.length} images`);
       try {
         captionedImages = await captionAllImages(images);
-        console.log(`${label} Captioned ${captionedImages.length}/${images.length} images`);
       } catch (err) {
         // Non-fatal: text chunks still get embedded, images are skipped
         console.warn(`${label} CAPTION WARN:`, err);
@@ -119,7 +115,6 @@ export async function ingestSingleDocument(
     // ── 3. Embed + store text chunks and image chunks ─────────────────────
     await updateStep(documentId, 'embedding');
     const total = textChunks.length + captionedImages.length;
-    console.log(`${label} EMBEDDING: ${total} chunks`);
 
     const embedResult = await embedAndStoreChunks(
       documentId,
@@ -140,10 +135,8 @@ export async function ingestSingleDocument(
 
     // ── 4. Generate synthetic QA pairs ────────────────────────────────────
     if (!skipQaGen) {
-      console.log(`${label} QA GEN`);
       try {
         const qaCount = await generateQaPairsForDocument(documentId);
-        console.log(`${label} QA GEN done: +${qaCount} pairs`);
       } catch (err) {
         // Non-fatal — embedding succeeded, QA gen can be re-run later
         console.warn(`${label} QA GEN WARN:`, err);
@@ -151,7 +144,7 @@ export async function ingestSingleDocument(
       await updateStep(documentId, 'done');
     }
 
-    // ── 5. Clean up Docling temp directory ────────────────────────────────
+    // ── 5. Clean up temp directory (if any) ──────────────────────────────
     if (outputDir) await cleanupDir(outputDir);
 
     console.log(`${label} DONE`);
@@ -161,12 +154,21 @@ export async function ingestSingleDocument(
       imageChunksWritten: embedResult.imageChunksWritten,
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error(`${label} FAILED:`, message);
+    const fullChain = extractErrorChain(err);
+    const rootCause = extractRootCause(err);
+    console.error(`${label} FAILED: ${fullChain}`);
 
+    // Store only the root cause in the DB — the SQL query text would otherwise
+    // consume the entire 2000-char budget and hide the real PostgreSQL error.
+    // Use extractPgErrorDetails to capture pg code/detail/hint/column fields.
+    const pgDetails = extractPgErrorDetails(err);
+    const storedMessage = pgDetails.length > 2000 ? pgDetails.slice(0, 1997) + '…' : pgDetails;
+
+    // Only reset parseStatus to 'failed' if we never finished parsing.
+    // If parsing succeeded but embedding/QA failed, parseStatus stays 'parsed'.
     await updateStep(documentId, 'failed', {
-      parseStatus: 'failed',
-      errorMessage: message,
+      ...(parsedSuccessfully ? {} : { parseStatus: 'failed' as const }),
+      errorMessage: storedMessage,
     });
 
     if (outputDir) await cleanupDir(outputDir);
@@ -175,7 +177,7 @@ export async function ingestSingleDocument(
       success: false,
       textChunksWritten: 0,
       imageChunksWritten: 0,
-      error: message,
+      error: rootCause,
     };
   }
 }

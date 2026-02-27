@@ -2,7 +2,8 @@ CREATE TYPE "public"."chunk_type" AS ENUM('text', 'image', 'table');--> statemen
 CREATE TYPE "public"."content_type" AS ENUM('curriculum_design', 'notes', 'scheme_of_work', 'lesson_plan', 'knec_exam', 'knec_scoring_guide');--> statement-breakpoint
 CREATE TYPE "public"."embed_status" AS ENUM('pending', 'embedded', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."parse_status" AS ENUM('pending', 'parsed', 'failed');--> statement-breakpoint
-CREATE TYPE "public"."subject" AS ENUM('mathematics', 'english', 'kiswahili', 'integrated_science', 'social_studies', 'agriculture_and_nutrition', 'creative_arts_and_sports', 'pre_technical_studies', 'cre', 'ire', 'hre');--> statement-breakpoint
+CREATE TYPE "public"."pipeline_step" AS ENUM('uploading', 'queued', 'parsing', 'chunked', 'captioning', 'embedding', 'qa_generating', 'done', 'failed');--> statement-breakpoint
+CREATE TYPE "public"."subject" AS ENUM('mathematics', 'english', 'kiswahili', 'integrated_science', 'social_studies', 'agriculture_and_nutrition', 'creative_arts_and_sports', 'pre_technical_studies', 'cre', 'ire', 'hre', 'general');--> statement-breakpoint
 CREATE TABLE "curriculum_chunks" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"document_id" uuid NOT NULL,
@@ -19,7 +20,7 @@ CREATE TABLE "curriculum_chunks" (
 	"strand" text,
 	"sub_strand" text,
 	"image_id" uuid,
-	"embedding" vector(1536),
+	"embedding" vector(1024),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -33,8 +34,10 @@ CREATE TABLE "curriculum_documents" (
 	"term" integer,
 	"year" integer,
 	"title" text,
+	"storage_path" text,
 	"parse_status" "parse_status" DEFAULT 'pending' NOT NULL,
 	"embed_status" "embed_status" DEFAULT 'pending' NOT NULL,
+	"pipeline_step" "pipeline_step" DEFAULT 'queued' NOT NULL,
 	"chunk_count" integer,
 	"error_message" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -69,7 +72,7 @@ CREATE TABLE "synthetic_qa_pairs" (
 	"ideal_answer" text NOT NULL,
 	"blooms_level" integer DEFAULT 2 NOT NULL,
 	"is_verified" boolean DEFAULT false NOT NULL,
-	"question_embedding" vector(1536),
+	"question_embedding" vector(1024),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

@@ -5,9 +5,9 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "node --dns-result-order=ipv4first --watch --import tsx src/index.ts",
+    "chat": "node --dns-result-order=ipv4first --import tsx src/cli/chat.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio"
@@ -20,6 +20,7 @@
     "@ai-sdk/cohere": "^3.0.21",
     "@ai-sdk/google": "^3.0.30",
     "@ai-sdk/groq": "^3.0.24",
+    "@llamaindex/llama-cloud": "^1.6.0",
     "@supabase/supabase-js": "^2.97.0",
     "ai": "^6.0.97",
     "cors": "^2.8.6",

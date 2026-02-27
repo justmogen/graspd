@@ -25,6 +25,14 @@ const pool = new Pool({
   connectionTimeoutMillis: 5_000,
 });
 
+// Prevent uncaught pool errors from crashing the process.
+// Idle clients that encounter errors emit on the pool — without this
+// handler, Node treats them as unhandled and terminates.
+pool.on('error', (err) => {
+  console.error('[db/pool] Unexpected idle client error:', err.message);
+});
+
 const db = drizzle(pool, { schema });
 
+export { pool };
 export default db;

@@ -64,10 +64,14 @@ const CaptionSchema = z.object({
 // ─── Config ──────────────────────────────────────────────────────────────────
 
 const MAX_IMAGE_SIZE   = 5 * 1024 * 1024;  // 5MB limit for API
+const MIN_IMAGE_SIZE   = 5_000;            // <5KB = decorative borders, bullets, icons
+const MIN_DIMENSION    = 80;               // px — logos & tiny icons are usually <80px
 // Gemini free tier: 15 RPM. Each retry must wait for the full RPM window to reset.
 // The API itself asks for ~41s on a 429 — we use 45s to be safe.
 const RETRY_LIMIT      = 3;
 const RETRY_DELAY_MS   = 45_000;  // 45s — matches Gemini's retryDelay hint
+
+const RETRY_MS = RETRY_DELAY_MS;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -75,132 +79,86 @@ async function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-function mimeToDataUri(base64: string, mime: string): string {
-  return `data:${mime};base64,${base64}`;
+/** Skip images that are too small, too large, or below minimum dimensions. */
+function shouldSkip(img: ExtractedImage): boolean {
+  if (img.fileSizeBytes > MAX_IMAGE_SIZE) {
+    console.warn(`[captioner] Skipping oversized image: ${img.filePath} (${img.fileSizeBytes} bytes)`);
+    return true;
+  }
+  if (img.fileSizeBytes < MIN_IMAGE_SIZE) return true;
+  if ((img.widthPx ?? 0) < MIN_DIMENSION || (img.heightPx ?? 0) < MIN_DIMENSION) return true;
+  return false;
+}
+
+/** Build a curriculum context string from image metadata. */
+function buildContext(img: ExtractedImage): string {
+  const parts: string[] = [];
+  if (img.sectionHeading) parts.push(`Section: ${img.sectionHeading}`);
+  if (img.strand) parts.push(`Strand: ${img.strand}`);
+  if (img.subStrand) parts.push(`Sub-strand: ${img.subStrand}`);
+  parts.push(`Page ${img.pageNumber}`);
+  return parts.join(' | ');
 }
 
 // ─── Main export ─────────────────────────────────────────────────────────────
 
-/**
- * Caption a single extracted image using a Vision Language Model.
- *
- * @param image          ExtractedImage from pdfChunker
- * @param contextHint    Surrounding text context (e.g. section heading + strand)
- *                       to help the VLM caption more accurately.
- */
-export async function captionImage(
-  image: ExtractedImage,
-  contextHint: string = '',
-): Promise<CaptionedImage | null> {
-  // Skip tiny images (likely decorative borders, bullets, etc.)
-  if (image.fileSizeBytes < 2048) {
-    console.log(`[captioner] SKIP tiny image (${image.fileSizeBytes}B): ${image.filePath}`);
-    return null;
-  }
-
-  // Skip oversized images
-  if (image.fileSizeBytes > MAX_IMAGE_SIZE) {
-    console.warn(`[captioner] SKIP oversized image (${image.fileSizeBytes}B): ${image.filePath}`);
-    return null;
-  }
+/** Caption a single image. Returns null for skipped or failed images. */
+export async function captionImage(image: ExtractedImage): Promise<CaptionedImage | null> {
+  if (shouldSkip(image)) return null;
 
   const imageBuffer = await fs.readFile(image.filePath);
   const base64Data = imageBuffer.toString('base64');
-  const dataUri = mimeToDataUri(base64Data, image.mimeType);
+  const dataUri = `data:${image.mimeType};base64,${base64Data}`;
+  const context = buildContext(image);
 
-  const sectionInfo = [
-    image.sectionHeading && `Section: ${image.sectionHeading}`,
-    image.strand && `Strand: ${image.strand}`,
-    image.subStrand && `Sub-Strand: ${image.subStrand}`,
-    contextHint,
-  ].filter(Boolean).join('\n');
-
-  let attempt = 0;
-  while (attempt <= RETRY_LIMIT) {
+  for (let attempt = 1; attempt <= RETRY_LIMIT; attempt++) {
     try {
       const { output } = await generateText({
         model: visionModel,
-        maxRetries: 0,  // Disable SDK's own retry — our loop handles it with the correct 45s delay
+        maxRetries: 0,
         output: Output.object({ schema: CaptionSchema }),
-        messages: [
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'text',
-                text: `You are captioning an image from a Kenyan CBC curriculum document.
+        messages: [{
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: `You are captioning an image from a Kenyan CBC curriculum document.
 
-CONTEXT (from surrounding text):
-${sectionInfo || '(no context available)'}
+CONTEXT: ${context}
 
-Describe this image for educational search and retrieval. Your caption will be embedded and used to find this image when students search for related concepts.
-
-RULES:
-- Be specific about what the image depicts (e.g. "diagram of soil layers" not just "a picture")
-- Include educational concept names that a student might search for
-- Mention visual elements useful for learning (arrows, labels, colour coding)
-- Use Kenyan-appropriate terminology where relevant
-- Tags should include the topic, image type, and key concepts shown`,
-              },
-              {
-                type: 'image',
-                image: dataUri,
-              },
-            ],
-          },
-        ],
+Describe this image for educational search. Be specific (e.g. "diagram of soil layers" not "a picture"). Include concept names students might search for. Use Kenyan terminology where relevant.`,
+            },
+            { type: 'image', image: dataUri },
+          ],
+        }],
       });
 
-      const obj = output!;
       return {
         source: image,
-        caption: obj.caption,
-        tags: [...obj.tags, obj.imageType],
+        caption: output!.caption,
+        tags: [...output!.tags, output!.imageType],
         base64Data,
       };
     } catch (err) {
-      attempt++;
-      if (attempt > RETRY_LIMIT) {
-        console.error(`[captioner] FAIL after ${RETRY_LIMIT} retries: ${image.filePath}`, err);
+      if (attempt >= RETRY_LIMIT) {
+        console.error(`[captioner] Failed after ${RETRY_LIMIT} retries: ${image.filePath}`, err);
         return null;
       }
       console.warn(`[captioner] Retry ${attempt} for ${image.filePath}`);
-      await sleep(RETRY_DELAY_MS * attempt);
+      await sleep(RETRY_MS * attempt);
     }
   }
-
   return null;
 }
 
-/**
- * Caption all images from a Docling parse result.
- * Sequential (CONCURRENCY=1) to stay well under the Gemini free-tier 15 RPM limit.
- * 3 concurrent requests × multiple docs in a pipeline would burst past the limit.
- */
-const CONCURRENCY = 1;
-
-export async function captionAllImages(
-  images: ExtractedImage[],
-): Promise<CaptionedImage[]> {
+/** Caption all extracted images sequentially (Gemini free tier: 15 RPM). */
+export async function captionAllImages(images: ExtractedImage[]): Promise<CaptionedImage[]> {
   const results: CaptionedImage[] = [];
-  let completed = 0;
 
-  // Process images in batches of CONCURRENCY
-  for (let i = 0; i < images.length; i += CONCURRENCY) {
-    const batch = images.slice(i, i + CONCURRENCY);
-    const settled = await Promise.allSettled(
-      batch.map((img) => captionImage(img)),
-    );
-
-    for (const outcome of settled) {
-      completed++;
-      if (outcome.status === 'fulfilled' && outcome.value) {
-        results.push(outcome.value);
-        console.log(
-          `[captioner] ✓ ${completed}/${images.length} — ` +
-          `${outcome.value.tags.join(', ').slice(0, 60)}`,
-        );
-      }
+  for (let i = 0; i < images.length; i++) {
+    const result = await captionImage(images[i]!);
+    if (result) {
+      results.push(result);
     }
   }
 

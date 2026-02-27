@@ -1,17 +1,17 @@
 /**
- * retriever.ts
+ * retriever.ts — Hybrid RAG retriever with Cohere re-ranking.
  *
- * Dynamic multi-source RAG retriever with image support.
+ * Pipeline (per student query):
+ *   1. Embed the query via Cohere embed-v4.0 (1024-dim).
+ *   2. Run TWO parallel searches:
+ *      a. pgvector cosine similarity (semantic)
+ *      b. tsvector ts_rank (keyword / BM25-style)
+ *   3. Merge results via Reciprocal Rank Fusion (RRF, k=60).
+ *   4. Over-retrieve top-20 → re-rank with Cohere Rerank v3.5.
+ *   5. Return top-N chunks with image metadata attached.
  *
- * Given a student query + their profile (grade, subject), this module:
- *   1. Embeds the query via Cohere embed-multilingual-v3.0 (1024-dim).
- *   2. Runs a SINGLE pgvector cosine-similarity query with per-bucket ranking.
- *   3. LEFT JOINs `curriculum_images` so image metadata is fetched in one trip.
- *   4. Returns a ranked, merged context window of text + image chunks.
- *
- * Optimisation: uses a single SQL query with a window function (ROW_NUMBER
- * partitioned by content_type) instead of N sequential queries per bucket.
- * This reduces DB round-trips from 6+ to 1.
+ * Per-bucket limits are now dynamic — driven by `queryRewriter.ts`
+ * intent classification (tutoring / exam_practice / explanation / check_work).
  */
 
 import { embeddingModel } from './models.js';
@@ -19,22 +19,32 @@ import { embed } from 'ai';
 import { sql } from 'drizzle-orm';
 import db from '../../db/client.js';
 import { curriculumChunks, curriculumImages } from '../../db/schema.js';
+import { rerankChunks } from './reranker.js';
 
-const BUCKET_TOP_K: Record<string, number> = {
-  notes:              4,
-  curriculum_design:  2,
-  knec_exam:          3,
-  knec_scoring_guide: 2,
-  scheme_of_work:     1,
-  lesson_plan:        1,
+// ─── Defaults ─────────────────────────────────────────────────────────────────
+
+const DEFAULT_BUCKET_TOP_K: Record<string, number> = {
+  notes: 4, curriculum_design: 2, knec_exam: 3,
+  knec_scoring_guide: 2, scheme_of_work: 1, lesson_plan: 1,
 };
+
+/** RRF merge constant — standard value from the original RRF paper. */
+const RRF_K = 60;
+
+/** How many candidates to over-retrieve before re-ranking. */
+const RERANK_POOL_SIZE = 20;
+
+// ─── Public types ─────────────────────────────────────────────────────────────
 
 export interface RetrievalInput {
   query: string;
   grade: number;
   subject: string;
   contentTypes?: string[];
+  bucketWeights?: Record<string, number>;
   totalLimit?: number;
+  /** Set false to skip re-ranking (e.g. for background ingestion tests). */
+  enableRerank?: boolean;
 }
 
 export interface RetrievedChunk {
@@ -44,8 +54,8 @@ export interface RetrievedChunk {
   sectionHeading: string | null;
   strand:         string | null;
   subStrand:      string | null;
-  similarity:     number;
-  /** Present only for image chunks */
+  score:          number;
+  /** Present only for image chunks. */
   image?: {
     imageId:      string;
     storagePath:  string | null;
@@ -55,119 +65,209 @@ export interface RetrievedChunk {
   };
 }
 
-// ─── Main export ─────────────────────────────────────────────────────────────
+// ─── Shared row shape from both SQL queries ───────────────────────────────────
+
+interface RawRow {
+  [key: string]: unknown;
+  id:              string;
+  chunk_text:      string;
+  chunk_type:      string;
+  content_type:    string;
+  section_heading: string | null;
+  strand:          string | null;
+  sub_strand:      string | null;
+  image_id:        string | null;
+  rank_score:      number;
+}
+
+// ─── RRF merge ────────────────────────────────────────────────────────────────
+
+interface MergedCandidate extends RawRow {
+  rrfScore: number;
+}
+
+function rrfMerge(vectorRows: RawRow[], ftsRows: RawRow[]): MergedCandidate[] {
+  const scoreMap = new Map<string, MergedCandidate>();
+
+  const addScores = (rows: RawRow[]) => {
+    rows.forEach((row, rank) => {
+      const existing = scoreMap.get(row.id);
+      const increment = 1 / (RRF_K + rank + 1);
+      if (existing) {
+        existing.rrfScore += increment;
+      } else {
+        scoreMap.set(row.id, { ...row, rrfScore: increment });
+      }
+    });
+  };
+
+  addScores(vectorRows);
+  addScores(ftsRows);
+
+  return [...scoreMap.values()].sort((a, b) => b.rrfScore - a.rrfScore);
+}
+
+// ─── SQL helpers ──────────────────────────────────────────────────────────────
+
+function buildBucketCase(types: string[], weights: Record<string, number>): string {
+  return types.map((ct) => `WHEN '${ct}' THEN ${weights[ct] ?? 2}`).join(' ');
+}
+
+function buildTypeList(types: string[]): string {
+  return types.map((ct) => `'${ct}'`).join(',');
+}
+
+// ─── Main export ──────────────────────────────────────────────────────────────
 
 export async function retrieveContext(input: RetrievalInput): Promise<RetrievedChunk[]> {
   const {
     query,
     grade,
     subject,
-    contentTypes = Object.keys(BUCKET_TOP_K),
-    totalLimit   = 12,
+    contentTypes = Object.keys(DEFAULT_BUCKET_TOP_K),
+    bucketWeights = DEFAULT_BUCKET_TOP_K,
+    totalLimit = 8,
+    enableRerank = true,
   } = input;
 
   // 1. Embed the query
   const { embedding: queryEmbedding } = await embed({
     model: embeddingModel,
     value: query,
+    // search_query pairs with search_document used at ingestion time.
+    // outputDimension must match the schema's vector(1024) column.
+    providerOptions: {
+      cohere: { inputType: 'search_query', outputDimension: 1024 },
+    },
   });
+  const vecLiteral = `[${queryEmbedding.join(',')}]`;
 
-  const embeddingLiteral = `[${queryEmbedding.join(',')}]`;
+  const bucketCases = buildBucketCase(contentTypes, bucketWeights);
+  const typeList = buildTypeList(contentTypes);
+  const poolSize = enableRerank ? RERANK_POOL_SIZE : totalLimit;
 
-  // 2. Build per-bucket top-K limits as a SQL CASE expression
-  //    ROW_NUMBER() OVER (PARTITION BY content_type ORDER BY similarity DESC)
-  //    lets us get the top-K per bucket in ONE query instead of N queries.
-  const bucketCases = contentTypes
-    .map((ct) => `WHEN '${ct}' THEN ${BUCKET_TOP_K[ct] ?? 2}`)
-    .join(' ');
-  const contentTypeList = contentTypes.map((ct) => `'${ct}'`).join(',');
+  // 2. Run vector search + FTS in parallel
+  const [vectorResult, ftsResult] = await Promise.all([
+    // ── A. pgvector cosine similarity ──────────────────────────────────
+    db.execute<RawRow>(sql`
+      WITH ranked AS (
+        SELECT c.id, c.chunk_text, c.chunk_type, c.content_type,
+               c.section_heading, c.strand, c.sub_strand, c.image_id,
+               1 - (c.embedding <=> ${sql.raw(`'${vecLiteral}'::vector`)}) AS rank_score,
+               ROW_NUMBER() OVER (
+                 PARTITION BY c.content_type
+                 ORDER BY c.embedding <=> ${sql.raw(`'${vecLiteral}'::vector`)} ASC
+               ) AS rn,
+               CASE c.content_type ${sql.raw(bucketCases)} ELSE 2 END AS bucket_limit
+        FROM ${curriculumChunks} c
+        WHERE c.grade = ${grade} AND c.subject = ${subject}
+          AND c.content_type IN (${sql.raw(typeList)})
+      )
+      SELECT id, chunk_text, chunk_type, content_type,
+             section_heading, strand, sub_strand, image_id, rank_score
+      FROM ranked WHERE rn <= bucket_limit
+      ORDER BY rank_score DESC LIMIT ${poolSize}
+    `),
 
-  // 3. Single query: vectorsearch + per-bucket ranking + LEFT JOIN images
-  const rows = await db.execute<{
-    chunk_text:      string;
-    chunk_type:      string;
-    content_type:    string;
-    section_heading: string | null;
-    strand:          string | null;
-    sub_strand:      string | null;
-    similarity:      number;
-    image_id:        string | null;
-    img_storage_path: string | null;
-    img_caption:     string | null;
-    img_tags:        string[] | null;
-    img_mime_type:   string | null;
-  }>(sql`
-    WITH ranked AS (
-      SELECT
-        c.chunk_text,
-        c.chunk_type,
-        c.content_type,
-        c.section_heading,
-        c.strand,
-        c.sub_strand,
-        c.image_id,
-        1 - (c.embedding <=> ${sql.raw(`'${embeddingLiteral}'::vector`)}) AS similarity,
-        ROW_NUMBER() OVER (
-          PARTITION BY c.content_type
-          ORDER BY c.embedding <=> ${sql.raw(`'${embeddingLiteral}'::vector`)} ASC
-        ) AS rn,
-        CASE c.content_type ${sql.raw(bucketCases)} ELSE 2 END AS bucket_limit
+    // ── B. tsvector full-text search ───────────────────────────────────
+    db.execute<RawRow>(sql`
+      SELECT c.id, c.chunk_text, c.chunk_type, c.content_type,
+             c.section_heading, c.strand, c.sub_strand, c.image_id,
+             ts_rank(c.chunk_tsv, plainto_tsquery('english', ${query})) AS rank_score
       FROM ${curriculumChunks} c
-      WHERE c.grade = ${grade}
-        AND c.subject = ${subject}
-        AND c.content_type IN (${sql.raw(contentTypeList)})
-    )
-    SELECT
-      r.chunk_text,
-      r.chunk_type,
-      r.content_type,
-      r.section_heading,
-      r.strand,
-      r.sub_strand,
-      r.similarity,
-      r.image_id,
-      ci.storage_path  AS img_storage_path,
-      ci.caption       AS img_caption,
-      ci.tags          AS img_tags,
-      ci.mime_type     AS img_mime_type
-    FROM ranked r
-    LEFT JOIN ${curriculumImages} ci ON r.image_id = ci.id
-    WHERE r.rn <= r.bucket_limit
-    ORDER BY r.similarity DESC
-    LIMIT ${totalLimit + 5}
-  `);
+      WHERE c.grade = ${grade} AND c.subject = ${subject}
+        AND c.content_type IN (${sql.raw(typeList)})
+        AND c.chunk_tsv @@ plainto_tsquery('english', ${query})
+      ORDER BY rank_score DESC LIMIT ${poolSize}
+    `),
+  ]);
 
-  // 4. Map to typed output + deduplicate
-  const seen = new Set<string>();
+  // 3. RRF merge
+  const merged = rrfMerge(vectorResult.rows, ftsResult.rows);
+  const candidates = merged.slice(0, poolSize);
+
+  if (candidates.length === 0) return [];
+
+  // 4. Re-rank (optional — requires COHERE_API_KEY)
+  let finalOrder: Array<{ idx: number; score: number }>;
+
+  if (enableRerank && process.env.COHERE_API_KEY) {
+    const reranked = await rerankChunks(
+      query,
+      candidates.map((c, i) => ({ index: i, text: c.chunk_text })),
+      totalLimit,
+    );
+    finalOrder = reranked.map((r) => ({ idx: r.index, score: r.relevanceScore }));
+  } else {
+    finalOrder = candidates
+      .slice(0, totalLimit)
+      .map((_, i) => ({ idx: i, score: candidates[i]!.rrfScore }));
+  }
+
+  // 5. Collect image IDs that need a JOIN
+  const imageIds = new Set<string>();
+  for (const { idx } of finalOrder) {
+    const c = candidates[idx]!;
+    if (c.chunk_type === 'image' && c.image_id) imageIds.add(c.image_id);
+  }
+
+  // Batch-fetch image metadata in one query if needed
+  const imageMap = new Map<string, {
+    storagePath: string | null; caption: string; tags: string[] | null; mimeType: string;
+  }>();
+
+  if (imageIds.size > 0) {
+    const idList = [...imageIds].map((id) => `'${id}'`).join(',');
+    const imgRows = await db.execute<{
+      id: string; storage_path: string | null; caption: string;
+      tags: string[] | null; mime_type: string;
+    }>(sql`
+      SELECT id, storage_path, caption, tags, mime_type
+      FROM ${curriculumImages}
+      WHERE id IN (${sql.raw(idList)})
+    `);
+    for (const r of imgRows.rows) {
+      imageMap.set(r.id, {
+        storagePath: r.storage_path, caption: r.caption,
+        tags: r.tags, mimeType: r.mime_type,
+      });
+    }
+  }
+
+  // 6. Build final output
   const results: RetrievedChunk[] = [];
+  const seen = new Set<string>();
 
-  for (const row of rows.rows) {
-    const key = row.chunk_text.slice(0, 120);
+  for (const { idx, score } of finalOrder) {
+    const c = candidates[idx]!;
+    const key = c.chunk_text.slice(0, 120);
     if (seen.has(key)) continue;
     seen.add(key);
 
     const chunk: RetrievedChunk = {
-      chunkText:      row.chunk_text,
-      chunkType:      row.chunk_type as RetrievedChunk['chunkType'],
-      contentType:    row.content_type,
-      sectionHeading: row.section_heading,
-      strand:         row.strand,
-      subStrand:      row.sub_strand,
-      similarity:     row.similarity,
+      chunkText:      c.chunk_text,
+      chunkType:      c.chunk_type as RetrievedChunk['chunkType'],
+      contentType:    c.content_type,
+      sectionHeading: c.section_heading,
+      strand:         c.strand,
+      subStrand:      c.sub_strand,
+      score,
     };
 
-    if (row.chunk_type === 'image' && row.image_id && row.img_caption) {
-      chunk.image = {
-        imageId:     row.image_id,
-        storagePath: row.img_storage_path,
-        caption:     row.img_caption,
-        tags:        row.img_tags,
-        mimeType:    row.img_mime_type ?? 'image/png',
-      };
+    if (c.chunk_type === 'image' && c.image_id) {
+      const img = imageMap.get(c.image_id);
+      if (img) {
+        chunk.image = {
+          imageId:     c.image_id,
+          storagePath: img.storagePath,
+          caption:     img.caption,
+          tags:        img.tags,
+          mimeType:    img.mimeType,
+        };
+      }
     }
 
     results.push(chunk);
-    if (results.length >= totalLimit) break;
   }
 
   return results;
