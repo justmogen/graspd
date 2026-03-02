@@ -1,5 +1,5 @@
 export function button() {
   <div>
-    <h1>Button</h1>
+    <h1>Button 1</h1>
   </div>
 }
