@@ -1,0 +1,17 @@
+name: Enforce PR source branch
+
+on:
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  check-source-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only allow merges from dev
+        if: ${{ github.head_ref != 'dev' }}
+        run: |
+          echo "❌ PRs to master must originate from the 'dev' branch."
+          echo "Current source branch: ${{ github.head_ref }}"
+          exit 1
