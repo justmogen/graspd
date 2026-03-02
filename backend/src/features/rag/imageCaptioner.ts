@@ -28,6 +28,8 @@ import fs from 'fs/promises';
 import { generateText, Output } from 'ai';
 import { visionModel } from './models.js';
 import { z } from 'zod';
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 import type { ExtractedImage } from './pdfChunker.js';
 
 // ─── Output types ────────────────────────────────────────────────────────────
@@ -71,14 +73,6 @@ const MIN_DIMENSION    = 80;               // px — logos & tiny icons are usua
 const RETRY_LIMIT      = 3;
 const RETRY_DELAY_MS   = 45_000;  // 45s — matches Gemini's retryDelay hint
 
-const RETRY_MS = RETRY_DELAY_MS;
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-async function sleep(ms: number) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
 /** Skip images that are too small, too large, or below minimum dimensions. */
 function shouldSkip(img: ExtractedImage): boolean {
   if (img.fileSizeBytes > MAX_IMAGE_SIZE) {
@@ -103,7 +97,7 @@ function buildContext(img: ExtractedImage): string {
 // ─── Main export ─────────────────────────────────────────────────────────────
 
 /** Caption a single image. Returns null for skipped or failed images. */
-export async function captionImage(image: ExtractedImage): Promise<CaptionedImage | null> {
+async function captionImage(image: ExtractedImage): Promise<CaptionedImage | null> {
   if (shouldSkip(image)) return null;
 
   const imageBuffer = await fs.readFile(image.filePath);
@@ -145,7 +139,7 @@ Describe this image for educational search. Be specific (e.g. "diagram of soil l
         return null;
       }
       console.warn(`[captioner] Retry ${attempt} for ${image.filePath}`);
-      await sleep(RETRY_MS * attempt);
+      await sleep(RETRY_DELAY_MS * attempt);
     }
   }
   return null;

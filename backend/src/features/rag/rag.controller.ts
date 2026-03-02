@@ -6,7 +6,7 @@
  *   2. Rewrite query + classify intent using conversation history
  *   3. Hybrid retrieval (vector + FTS + RRF + Cohere rerank)
  *   4. Build Socratic system prompt with CBC context
- *   5. Stream LLM response back to client
+ *   5. Stream LLM response back to client (+ metadata headers)
  */
 
 import type { Request, Response, NextFunction } from 'express';
@@ -32,23 +32,22 @@ const AskBodySchema = z.object({
     'social_studies', 'agriculture_and_nutrition', 'creative_arts_and_sports',
     'pre_technical_studies', 'cre', 'ire', 'hre', 'general',
   ]),
-  /** Last 5 messages for multi-turn context. Optional. */
   history: z.array(MessageSchema).max(10).optional().default([]),
-  /** Skip re-ranking for faster dev/test cycles. Default: false */
-  skipRerank: z.boolean().optional().default(false),
 });
 
 // ─── Controller ───────────────────────────────────────────────────────────────
 
 export async function ask(req: Request, res: Response, next: NextFunction) {
   try {
+    const t0 = Date.now();
+
     const parsed = AskBodySchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten().fieldErrors });
       return;
     }
 
-    const { query, grade, subject, history, skipRerank } = parsed.data;
+    const { query, grade, subject, history } = parsed.data;
 
     // 1. Rewrite query + classify intent (fast-path on first message)
     const { rewrittenQuery, intent, bucketWeights } = await rewriteQuery(
@@ -58,14 +57,14 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
       subject,
     );
 
-    // 2. Hybrid retrieval
+    // 2. Hybrid retrieval (always with reranking for production quality)
     const chunks = await retrieveContext({
       query:         rewrittenQuery,
       grade,
       subject,
       bucketWeights,
       totalLimit:    8,
-      enableRerank:  !skipRerank,
+      enableRerank:  true,
     });
 
     // 3. Build Socratic system prompt
@@ -75,7 +74,13 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
       retrievedChunks: chunks,
     });
 
-    // 4. Stream response — forward to client as Server-Sent Events
+    // Expose RAG metadata as response headers (useful for frontend & debugging)
+    res.setHeader('X-Graspd-Intent', intent);
+    res.setHeader('X-Graspd-Chunks', chunks.length);
+    res.setHeader('X-Graspd-Rewritten', rewrittenQuery.slice(0, 200));
+    res.setHeader('X-Graspd-Latency-Retrieval', `${Date.now() - t0}ms`);
+
+    // 4. Stream response
     const result = streamText({
       model:    chatModel,
       system:   systemPrompt,
@@ -83,10 +88,9 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
         ...history,
         { role: 'user', content: query },
       ],
-      maxOutputTokens: 1024,
+      maxOutputTokens: 2048,
     });
 
-    // Pipe text stream directly to HTTP response
     result.pipeTextStreamToResponse(res);
   } catch (err) {
     next(err);

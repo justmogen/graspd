@@ -15,19 +15,14 @@
  */
 
 import type { RetrievedChunk } from './retriever.js';
+import type { InteractionIntent } from './queryRewriter.js';
+import { SUBJECT_LABELS } from './utils.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-export type InteractionIntent =
-  | 'tutoring'         // student is studying a concept
-  | 'exam_practice'    // student wants to practise past-paper style questions
-  | 'explanation'      // student asked "what is X?"
-  | 'check_work';      // student submitted an answer for feedback
-
-export interface StudentProfile {
+interface StudentProfile {
   grade: number;
   subject: string;
-  /** Stripped of real name for KDPA compliance */
   anonymousId: string;
 }
 
@@ -50,17 +45,10 @@ const GRADE_VOCAB_GUIDE: Record<number, string> = {
 };
 
 const SUBJECT_DISPLAY: Record<string, string> = {
-  mathematics:                'Mathematics',
-  english:                    'English',
-  kiswahili:                  'Kiswahili',
-  integrated_science:         'Integrated Science',
-  social_studies:             'Social Studies',
-  agriculture_and_nutrition:  'Agriculture & Nutrition',
-  creative_arts_and_sports:   'Creative Arts & Sports',
-  pre_technical_studies:      'Pre-Technical Studies',
-  cre:                        'Christian Religious Education',
-  ire:                        'Islamic Religious Education',
-  hre:                        'Hindu Religious Education',
+  ...SUBJECT_LABELS,
+  cre: 'Christian Religious Education',
+  ire: 'Islamic Religious Education',
+  hre: 'Hindu Religious Education',
 };
 
 const INTENT_INSTRUCTION: Record<InteractionIntent, string> = {

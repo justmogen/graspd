@@ -22,11 +22,9 @@ import { chunkPdf } from './pdfChunker.js';
 import { captionAllImages } from './imageCaptioner.js';
 import { embedAndStoreChunks } from './embedder.js';
 import { generateQaPairsForDocument } from './qaGenerator.js';
-import { extractErrorChain, extractRootCause, extractPgErrorDetails } from './utils.js';
+
 import type { InferInsertModel } from 'drizzle-orm';
 import type { curriculumChunks } from '../../db/schema.js';
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 type ChunkMeta = Pick<InferInsertModel<typeof curriculumChunks>, 'grade' | 'subject' | 'contentType' | 'term' | 'year'>;
 type PipelineStep = 'uploading' | 'queued' | 'parsing' | 'chunked' | 'captioning' | 'embedding' | 'qa_generating' | 'done' | 'failed';
@@ -42,7 +40,7 @@ async function updateStep(documentId: string, step: PipelineStep, extra: Record<
       .set({ pipelineStep: step, updatedAt: new Date(), ...extra })
       .where(eq(curriculumDocuments.id, documentId));
   } catch (dbErr) {
-    console.error(`[ingest-doc] Step update to '${step}' failed:`, extractErrorChain(dbErr));
+    console.error(`[ingest-doc] Step update to '${step}' failed:`, dbErr instanceof Error ? dbErr.message : dbErr);
   }
 }
 
@@ -71,8 +69,6 @@ export interface IngestDocumentResult {
   imageChunksWritten: number;
   error?: string;
 }
-
-// ─── Main export ─────────────────────────────────────────────────────────────
 
 export async function ingestSingleDocument(
   opts: IngestDocumentOpts,
@@ -114,7 +110,6 @@ export async function ingestSingleDocument(
 
     // ── 3. Embed + store text chunks and image chunks ─────────────────────
     await updateStep(documentId, 'embedding');
-    const total = textChunks.length + captionedImages.length;
 
     const embedResult = await embedAndStoreChunks(
       documentId,
@@ -136,7 +131,7 @@ export async function ingestSingleDocument(
     // ── 4. Generate synthetic QA pairs ────────────────────────────────────
     if (!skipQaGen) {
       try {
-        const qaCount = await generateQaPairsForDocument(documentId);
+        await generateQaPairsForDocument(documentId);
       } catch (err) {
         // Non-fatal — embedding succeeded, QA gen can be re-run later
         console.warn(`${label} QA GEN WARN:`, err);
@@ -154,15 +149,10 @@ export async function ingestSingleDocument(
       imageChunksWritten: embedResult.imageChunksWritten,
     };
   } catch (err) {
-    const fullChain = extractErrorChain(err);
-    const rootCause = extractRootCause(err);
-    console.error(`${label} FAILED: ${fullChain}`);
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`${label} FAILED:`, message);
 
-    // Store only the root cause in the DB — the SQL query text would otherwise
-    // consume the entire 2000-char budget and hide the real PostgreSQL error.
-    // Use extractPgErrorDetails to capture pg code/detail/hint/column fields.
-    const pgDetails = extractPgErrorDetails(err);
-    const storedMessage = pgDetails.length > 2000 ? pgDetails.slice(0, 1997) + '…' : pgDetails;
+    const storedMessage = message.slice(0, 2000);
 
     // Only reset parseStatus to 'failed' if we never finished parsing.
     // If parsing succeeded but embedding/QA failed, parseStatus stays 'parsed'.
@@ -177,7 +167,7 @@ export async function ingestSingleDocument(
       success: false,
       textChunksWritten: 0,
       imageChunksWritten: 0,
-      error: rootCause,
+      error: message,
     };
   }
 }

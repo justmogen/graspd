@@ -1,38 +1,29 @@
 /**
- * reranker.ts — Cohere Rerank v3.5 wrapper.
- *
  * Takes top-N retrieval candidates and re-scores them via Cohere's
  * cross-encoder reranker for precision-boosted ordering.
- *
- * Uses raw fetch (no extra SDK dependency) against the Cohere v2 Rerank API.
- * Env: COHERE_API_KEY (same key used for embeddings).
  */
 
 import { RERANK_MODEL } from './models.js';
 
-// ─── Config ───────────────────────────────────────────────────────────────────
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const COHERE_RERANK_URL = 'https://api.cohere.com/v2/rerank';
 const DEFAULT_TOP_N = 8;
 const RETRY_LIMIT = 2;
 const RETRY_DELAY_MS = 2_000;
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
 export interface RerankCandidate {
-  /** Original index in the input array. */
+  // Original index in the input array.
   index: number;
-  /** The text content to re-rank. */
+  // The text content to re-rank.
   text: string;
 }
-
 export interface RerankResult {
-  /** Original index from the candidates array. */
+  // Original index from the candidates array.
   index: number;
-  /** Cohere relevance score (0–1, higher = more relevant). */
+  // Cohere relevance score (0–1, higher = more relevant).
   relevanceScore: number;
 }
-
 interface CohereRerankResponse {
   id: string;
   results: Array<{
@@ -41,21 +32,13 @@ interface CohereRerankResponse {
   }>;
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 function getApiKey(): string {
   const key = process.env.COHERE_API_KEY;
   if (!key) throw new Error('[reranker] COHERE_API_KEY is not set');
   return key;
 }
 
-// ─── Main export ──────────────────────────────────────────────────────────────
-
 /**
- * Re-rank candidate chunks against a query using Cohere Rerank v3.5.
- *
  * @param query   - The student's search query.
  * @param candidates - Array of { index, text } objects from initial retrieval.
  * @param topN    - How many top results to return (default: 8).

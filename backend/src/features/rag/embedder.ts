@@ -10,7 +10,9 @@ import { embeddingModel } from './models.js';
 import { eq } from 'drizzle-orm';
 import db from '../../db/client.js';
 import { curriculumChunks, curriculumDocuments, curriculumImages } from '../../db/schema.js';
-import { sleep, estimateTokens, SUBJECT_LABELS } from './utils.js';
+import { estimateTokens, SUBJECT_LABELS } from './utils.js';
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 import type { TextChunk } from './pdfChunker.js';
 import type { CaptionedImage } from './imageCaptioner.js';
 import type { InferInsertModel } from 'drizzle-orm';
