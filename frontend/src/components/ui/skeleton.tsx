@@ -15,6 +15,7 @@ interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
   variant?: SkeletonVariant;
 }
 
+//define the variant classes
 const variantClasses: Record<SkeletonVariant, string> = {
   line:   'h-4 w-full rounded-md',
   circle: 'aspect-square rounded-full',

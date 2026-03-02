@@ -45,6 +45,7 @@ const statusColor: Record<AvatarStatus, string> = {
 
 /* ── Helpers ──────────────────────────────────────────────────── */
 
+//extract first and last name initials 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 0) return '?';
