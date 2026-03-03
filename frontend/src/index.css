@@ -2,7 +2,7 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "./styles/utilities.css";
 @import "./styles/keyframes.css";
-@import "./styles/auth.css";
+@import "./styles/components.css";
 
 /* ─── Design Tokens (CSS custom properties) ──────────────────── */
 :root {

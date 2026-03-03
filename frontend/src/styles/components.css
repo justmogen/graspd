@@ -1,18 +1,3 @@
-/* ─── Auth Card Glass Panel ──────────────────────────────────── */
-.auth-card {
-  background: var(--g-glass-heavy);
-  border: 1px solid var(--g-border);
-  border-radius: 24px;
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.55) inset,
-    0 8px 48px rgba(100, 103, 242, 0.13),
-    0 2px 8px rgba(19, 18, 43, 0.06);
-  width: 440px;
-  max-width: calc(100vw - 2rem);
-}
-
 /* ─── Ghost button with animated conic-gradient border on hover ─ */
 .animated-border-btn {
   position: relative;
@@ -121,15 +106,4 @@
   flex: 1;
   height: 1px;
   background: var(--g-border);
-}
-
-/* ─── Keyframes & @property ──────────────────────────────────── */
-@property --border-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@keyframes rotate-border {
-  to { --border-angle: 360deg; }
 }

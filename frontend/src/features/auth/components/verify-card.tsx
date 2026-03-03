@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
 import emailImg from '@/assets/images/icons8-email-64.png';
+import { GlassCard } from '@/components/ui/glass-card';
 import { StatefulButton } from '@/components/ui/stateful-button';
 
 /* ─── Constants ─────────────────────────────────────────────────── */
@@ -91,7 +92,7 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
   const maskedEmail = email.replace(/(.{2}).+(@.+)/, '$1…$2');
 
   return (
-    <div className="auth-card p-10">
+    <GlassCard className="w-[440px] max-w-[calc(100vw-2rem)] p-10">
       {/* ── Back button ────────────────────────────────────────── */}
       <button
         onClick={onBack}
@@ -170,6 +171,6 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
           </StatefulButton>
         )}
       </div>
-    </div>
+    </GlassCard>
   );
 }
