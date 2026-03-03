@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Mail, Send, Sparkles } from 'lucide-react';
 
+import { GlassCard } from '@/components/ui/glass-card';
 import { StatefulButton } from '@/components/ui/stateful-button';
 
 /* ─── Types ────────────────────────────────────────────────────── */
@@ -55,7 +56,7 @@ export function LoginCard({ onContinue }: LoginCardProps) {
   };
 
   return (
-    <div className="auth-card p-10">
+    <GlassCard className="w-[440px] max-w-[calc(100vw-2rem)] p-10">
       {/* ── Brand ──────────────────────────────────────────────── */}
       <div className="mb-10 flex flex-col items-center text-center">
         <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20">
@@ -134,6 +135,6 @@ export function LoginCard({ onContinue }: LoginCardProps) {
           Privacy Policy
         </a>
       </p>
-    </div>
+    </GlassCard>
   );
 }

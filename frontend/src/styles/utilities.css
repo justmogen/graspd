@@ -56,6 +56,19 @@
   box-shadow: 0 0 0 2px var(--g-bg), 0 0 0 4px #6467f2;
 }
 
+/* Glassmorphism card — reusable panel with heavy blur + decorative shadow */
+.glass-card {
+  background: var(--g-glass-heavy);
+  border: 1px solid var(--g-border);
+  border-radius: 24px;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.55) inset,
+    0 8px 48px rgba(100, 103, 242, 0.13),
+    0 2px 8px rgba(19, 18, 43, 0.06);
+}
+
 /* ── Scrollbar (Chromium + Firefox) ──────────────────────────── */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
