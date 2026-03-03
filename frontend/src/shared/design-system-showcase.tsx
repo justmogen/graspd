@@ -16,8 +16,6 @@
  *   8. Mesh gradient background preview
  */
 
-import MeshGradientBackground from './mesh-gradient-background'
-
 /* ─── Tiny helpers ───────────────────────────────────────────── */
 
 /** Clickable swatch that copies the value on click */
@@ -109,7 +107,7 @@ export default function DesignSystemShowcase() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-green opacity-75" />
               <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-accent-green" />
             </span>
-            <span>Dark-Only · No Toggle</span>
+            <span>Light Mode · Sleek</span>
           </div>
         </div>
       </header>
@@ -130,13 +128,13 @@ export default function DesignSystemShowcase() {
           {/* Surfaces */}
           <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">Surface Layers</p>
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-4 mb-8">
-            <Swatch color="#101122" label="Background" token="bg-background" />
-            <Swatch color="#1b1c2e" label="Surface" token="bg-surface" />
-            <Swatch color="#232438" label="Raised" token="bg-raised" />
-            <Swatch color="#0c0d1a" label="Sunken" token="bg-sunken" />
-            <Swatch color="rgba(0,0,0,0.60)" label="Overlay" token="bg-overlay" />
-            <Swatch color="rgba(27,28,46,0.65)" label="Glass" token="bg-glass" />
-            <Swatch color="rgba(27,28,46,0.80)" label="Glass Heavy" token="bg-glass-heavy" />
+            <Swatch color="#f5f4ff" label="Background" token="bg-background" />
+            <Swatch color="#ffffff" label="Surface" token="bg-surface" />
+            <Swatch color="#f0eeff" label="Raised" token="bg-raised" />
+            <Swatch color="#ede8ff" label="Sunken" token="bg-sunken" />
+            <Swatch color="rgba(20,18,60,0.45)" label="Overlay" token="bg-overlay" />
+            <Swatch color="rgba(255,255,255,0.70)" label="Glass" token="bg-glass" />
+            <Swatch color="rgba(255,255,255,0.88)" label="Glass Heavy" token="bg-glass-heavy" />
           </div>
 
           {/* Brand + Accent */}
@@ -172,11 +170,11 @@ export default function DesignSystemShowcase() {
           {/* Text + Border */}
           <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">Text &amp; Border</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
-            <Swatch color="#ffffff" label="Foreground" token="text-foreground" />
-            <Swatch color="#9d9db9" label="Muted" token="text-muted" />
-            <Swatch color="#6b6b7f" label="Faint" token="text-faint" />
-            <Swatch color="#282839" label="Border" token="border-border" />
-            <Swatch color="#363850" label="Border Hover" token="border-border-hover" />
+            <Swatch color="#13122b" label="Foreground" token="text-foreground" />
+            <Swatch color="#6e6d8f" label="Muted" token="text-muted" />
+            <Swatch color="#9d9cb8" label="Faint" token="text-faint" />
+            <Swatch color="#e2dff5" label="Border" token="border-border" />
+            <Swatch color="#c8c4e8" label="Border Hover" token="border-border-hover" />
             <Swatch color="#6467f2" label="Border Focus" token="border-border-focus" />
           </div>
         </Card>
@@ -336,16 +334,16 @@ export default function DesignSystemShowcase() {
         ════════════════════════════════════════════════════ */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Glass showcase */}
-          <div className="relative rounded-2xl border border-border overflow-hidden min-h-[420px]">
+          <div className="relative rounded-2xl border border-border overflow-hidden min-h-105">
             {/* Gradient background */}
             <div
               className="absolute inset-0"
               style={{
                 background: `
-                  radial-gradient(circle at 20% 30%, rgba(100, 103, 242, 0.4) 0%, transparent 50%),
-                  radial-gradient(circle at 80% 70%, rgba(56, 189, 248, 0.3) 0%, transparent 50%),
-                  radial-gradient(circle at 50% 90%, rgba(255, 135, 135, 0.15) 0%, transparent 40%),
-                  #101122
+                  radial-gradient(circle at 20% 30%, rgba(100, 103, 242, 0.18) 0%, transparent 50%),
+                  radial-gradient(circle at 80% 70%, rgba(56, 189, 248, 0.14) 0%, transparent 50%),
+                  radial-gradient(circle at 50% 90%, rgba(255, 135, 135, 0.10) 0%, transparent 40%),
+                  #f5f4ff
                 `,
               }}
             />
@@ -387,8 +385,8 @@ export default function DesignSystemShowcase() {
             </div>
 
             {/* Bottom bar */}
-            <div className="absolute bottom-0 left-0 right-0 flex justify-between px-8 py-3 border-t border-white/5 bg-black/30 backdrop-blur-sm z-10">
-              <span className="text-[10px] font-mono text-muted">--g-glass: rgba(27,28,46,0.65)</span>
+            <div className="absolute bottom-0 left-0 right-0 flex justify-between px-8 py-3 border-t border-black/8 bg-white/60 backdrop-blur-sm z-10">
+              <span className="text-[10px] font-mono text-muted">--g-glass: rgba(255,255,255,0.70)</span>
               <span className="text-[10px] font-mono text-muted">backdrop-filter: blur(16px)</span>
             </div>
           </div>
@@ -649,7 +647,7 @@ export default function DesignSystemShowcase() {
 
           <div className="grid grid-cols-2 gap-6">
             {/* AI Orb */}
-            <div className="relative rounded-xl overflow-hidden border border-border min-h-[160px] flex items-center justify-center">
+            <div className="relative rounded-xl overflow-hidden border border-border min-h-40 flex items-center justify-center">
               <div
                 className="absolute inset-0 opacity-70"
                 style={{
@@ -754,7 +752,7 @@ export default function DesignSystemShowcase() {
         {/* ════════════════════════════════════════════════════
             11. MESH GRADIENT BACKGROUND PREVIEW
         ════════════════════════════════════════════════════ */}
-        <div className="relative rounded-2xl border border-border overflow-hidden min-h-[320px]">
+        <div className="relative rounded-2xl border border-border overflow-hidden min-h-80">
           {/* Inline mesh gradient preview */}
           <div className="absolute inset-0 overflow-hidden">
             <div className="absolute inset-0 bg-background" />
@@ -771,7 +769,7 @@ export default function DesignSystemShowcase() {
             />
           </div>
 
-          <div className="relative z-10 p-8 flex flex-col items-center justify-center min-h-[320px] text-center">
+          <div className="relative z-10 p-8 flex flex-col items-center justify-center min-h-80 text-center">
             <p className="text-[10px] font-mono text-muted uppercase tracking-wider mb-4">{'<MeshGradientBackground />'}</p>
             <h3 className="text-2xl font-bold text-foreground mb-2">Animated Mesh Background</h3>
             <p className="text-sm text-muted max-w-md mb-6">
@@ -797,7 +795,7 @@ export default function DesignSystemShowcase() {
 
         {/* ══ Footer ═══════════════════════════════════════── */}
         <footer className="border-t border-border pt-6 pb-4 flex flex-col md:flex-row justify-between items-center text-xs text-faint gap-3">
-          <p>Graspd Design System · Dark-Only · Production Ready</p>
+          <p>Graspd Design System · Light Mode · Production Ready</p>
           <div className="flex items-center gap-1">
             <span className="text-[10px] font-mono">Tokens defined in</span>
             <code className="text-accent-blue font-mono text-[10px]">src/index.css</code>
