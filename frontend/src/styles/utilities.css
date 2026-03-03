@@ -1,0 +1,70 @@
+/* ─── Reusable utility classes ───────────────────────────────── */
+
+/* Glass panels — blurred translucent containers */
+.glass-panel {
+  background: var(--g-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--g-border);
+}
+
+.glass-panel-heavy {
+  background: var(--g-glass-heavy);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--g-border);
+}
+
+/* Glass badge — compact blurred element */
+.glass-badge {
+  background: var(--g-glass);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid var(--g-border);
+}
+
+/* Brand gradient text (Indigo → Sky) */
+.gradient-text {
+  background: linear-gradient(135deg, #6467f2 0%, #38BDF8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Brand gradient background */
+.gradient-primary {
+  background: linear-gradient(135deg, #6467f2 0%, #38BDF8 100%);
+}
+
+/* Button gradient (Indigo → Purple) */
+.gradient-button {
+  background: linear-gradient(135deg, #6467f2 0%, #8B5CF6 100%);
+}
+
+/* Surface gradient (subtle top-down shine for cards) */
+.gradient-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+}
+
+/* Focus ring — consistent across all interactive elements */
+.focus-ring {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--g-bg), 0 0 0 4px #6467f2;
+}
+
+/* ── Scrollbar (Chromium + Firefox) ──────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--g-scroll);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--g-scroll-hover);
+}
+
+* { scrollbar-width: thin; scrollbar-color: var(--g-scroll) transparent; }
