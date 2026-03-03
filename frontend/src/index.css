@@ -1,81 +1,137 @@
 @import "tailwindcss";
-/* Self-hosted via @fontsource-variable — no Google CDN needed */
-@import "@fontsource-variable/geist";
 @import "@fontsource-variable/plus-jakarta-sans";
+@import "./styles/mesh-gradient.css";
+@import "./styles/utilities.css";
+@import "./styles/keyframes.css";
 
-/* ── Tailwind v4 theme tokens ────────────────────────────────── */
-@theme {
-  /* ── Typography ──────────────────────────────────────────── */
-  --font-display: "Geist Variable", "Plus Jakarta Sans Variable", sans-serif;
+/* ─── Design Tokens (CSS custom properties) ──────────────────── */
+:root {
+  color-scheme: dark;
 
-  /* ── Brand colors ────────────────────────────────────────── */
-  --color-primary: #6366f1;
-  --color-primary-hover: #4f46e5;
-  --color-primary-light: #818cf8;
-  --color-primary-muted: #a5b4fc;
+  /* ── Surface Layers ──────────────────────────────────────── */
+  --g-bg:           #101122;   /* Page background               */
+  --g-surface:      #1b1c2e;   /* Cards, containers             */
+  --g-raised:       #232438;   /* Elevated panels, dropdowns    */
+  --g-sunken:       #0c0d1a;   /* Inset areas, wells            */
+  --g-overlay:      rgba(0, 0, 0, 0.60);   /* Modal overlay     */
+  --g-glass:        rgba(27, 28, 46, 0.65); /* Glass panels     */
+  --g-glass-heavy:  rgba(27, 28, 46, 0.80); /* Dense glass      */
 
-  /* ── Accent palette ──────────────────────────────────────── */
-  --color-accent-blue: #38bdf8;
-  --color-accent-coral: #ff8787;
-  --color-accent-green: #22c55e;
-  --color-accent-amber: #f59e0b;
-  --color-accent-purple: #a855f7;
-
-  /* ── Status (semantic) ───────────────────────────────────── */
-  --color-status-info: #38bdf8;
-  --color-status-success: #22c55e;
-  --color-status-warning: #f59e0b;
-  --color-status-error: #ef4444;
-
-  /* ── Surfaces & backgrounds ──────────────────────────────── */
-  --color-background-main: #f8fafc;
-  --color-surface-white: #ffffff;
-  --color-surface-raised: #ffffff;
-  --color-surface-sunken: #f1f5f9;
-  --color-surface-glass: rgba(255, 255, 255, 0.6);
-
-  /* ── Borders ─────────────────────────────────────────────── */
-  --color-border-light: #e2e8f0;
-  --color-border-default: #cbd5e1;
-  --color-border-focus: #6366f1;
+  /* ── Border ──────────────────────────────────────────────── */
+  --g-border:       #282839;
+  --g-border-hover: #363850;
+  --g-border-focus: #6467f2;
 
   /* ── Text ────────────────────────────────────────────────── */
-  --color-text-slate-dark: #0f172a;
-  --color-text-slate-muted: #64748b;
-  --color-text-slate-faint: #94a3b8;
+  --g-text:         #ffffff;   /* Primary text                  */
+  --g-text-2:       #9d9db9;   /* Muted / secondary text        */
+  --g-text-3:       #6b6b7f;   /* Faint / placeholder text      */
+  --g-text-inverse: #101122;   /* Text on light/accent bg       */
 
-  /* ── Gamification / XP ───────────────────────────────────── */
-  --color-xp-gold: #eab308;
-  --color-xp-silver: #94a3b8;
-  --color-xp-bronze: #d97706;
-
-  /* ── Voice UI ────────────────────────────────────────────── */
-  --color-voice-active: #6366f1;
-  --color-voice-idle: #94a3b8;
-  --color-voice-listening: #22c55e;
-
-  /* ── Shadows ─────────────────────────────────────────────── */
-  --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.01);
-  --shadow-glow: 0 0 20px -5px rgba(99, 102, 241, 0.4);
-  --shadow-card: 0 25px 50px -12px rgba(99, 102, 241, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.02);
-  --shadow-float: 0 20px 40px -8px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --shadow-inset: inset 0 2px 4px 0 rgba(0, 0, 0, 0.04);
-
-  /* ── Animation durations ─────────────────────────────────── */
-  --duration-fast: 150ms;
-  --duration-normal: 300ms;
-  --duration-slow: 500ms;
-
-  /* ── Radii ───────────────────────────────────────────────── */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.25rem;
-  --radius-full: 9999px;
+  /* ── Scrollbar ───────────────────────────────────────────── */
+  --g-scroll:       #282839;
+  --g-scroll-hover: #363850;
 }
 
-/* ── Base reset ──────────────────────────────────────────────── */
+/* ─── Tailwind v4 @theme tokens ──────────────────────────────── */
+@theme {
+
+  /* ── Typography ──────────────────────────────────────────── */
+  --font-sans:    "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, monospace;
+
+  /* ── Brand / Primary ─────────────────────────────────────── */
+  --color-primary:        #6467f2;   /* CTA, nav active, links  */
+  --color-primary-hover:  #5053cc;   /* Button hover state      */
+  --color-primary-muted:  rgba(100, 103, 242, 0.15); /* Bg tint */
+
+  /* ── Accents ─────────────────────────────────────────────── */
+  /*  accent-blue  → Progress, "Mastered", AI pulse, info       */
+  /*  accent-coral → Streaks, "Review Now", destructive actions  */
+  /*  accent-green → Completed, passing grades, online status    */
+  --color-accent-blue:    #38BDF8;
+  --color-accent-coral:   #FF8787;
+  --color-accent-green:   #22C55E;
+
+  /* ── Accent muted (10-15% opacity backgrounds) ───────────── */
+  --color-accent-blue-muted:  rgba(56, 189, 248, 0.12);
+  --color-accent-coral-muted: rgba(255, 135, 135, 0.12);
+  --color-accent-green-muted: rgba(34, 197, 94, 0.12);
+
+  /* ── Status (semantic aliases) ───────────────────────────── */
+  --color-info:           #38BDF8;
+  --color-success:        #22C55E;
+  --color-warning:        #F59E0B;
+  --color-error:          #EF4444;
+  --color-warning-muted:  rgba(245, 158, 11, 0.12);
+  --color-error-muted:    rgba(239, 68, 68, 0.12);
+
+  /* ── Surfaces ────────────────────────────────────────────── */
+  --color-background:     var(--g-bg);
+  --color-surface:        var(--g-surface);
+  --color-raised:         var(--g-raised);
+  --color-sunken:         var(--g-sunken);
+  --color-overlay:        var(--g-overlay);
+  --color-glass:          var(--g-glass);
+  --color-glass-heavy:    var(--g-glass-heavy);
+
+  /* ── Border ──────────────────────────────────────────────── */
+  --color-border:         var(--g-border);
+  --color-border-hover:   var(--g-border-hover);
+  --color-border-focus:   var(--g-border-focus);
+
+  /* ── Text ────────────────────────────────────────────────── */
+  --color-foreground:     var(--g-text);
+  --color-muted:          var(--g-text-2);
+  --color-faint:          var(--g-text-3);
+  --color-inverse:        var(--g-text-inverse);
+
+  /* ── Voice UI ────────────────────────────────────────────── */
+  --color-voice-active:   #6467f2;
+  --color-voice-idle:     #9d9db9;
+  --color-voice-listening:#22C55E;
+
+  /* ── Shadows ─────────────────────────────────────────────── */
+  --shadow-soft:   0 1px 3px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.08);
+  --shadow-glow:   0 0 20px -5px rgba(100, 103, 242, 0.3);
+  --shadow-float:  0 12px 32px -8px rgba(0,0,0,0.25);
+  --shadow-glass:  0 4px 30px rgba(0, 0, 0, 0.1);
+  --shadow-inset:  inset 0 1px 2px rgba(0,0,0,0.3);
+
+  /* ── Radii ───────────────────────────────────────────────── */
+  --radius-xs:    0.375rem;  /*  6px — checkboxes, small chips     */
+  --radius-sm:    0.5rem;    /*  8px — inputs, tags                */
+  --radius-md:    0.75rem;   /* 12px — buttons, small cards        */
+  --radius-lg:    1rem;      /* 16px — panels, modals              */
+  --radius-xl:    1.5rem;    /* 24px — bento cards, sections       */
+  --radius-2xl:   2rem;      /* 32px — hero containers             */
+  --radius-pill:  9999px;    /* pills, status tags, toggles        */
+
+  /* ── Timing ──────────────────────────────────────────────── */
+  --duration-fast:    150ms;
+  --duration-normal:  250ms;
+  --duration-slow:    400ms;
+
+  /* ── Easing ──────────────────────────────────────────────── */
+  --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ── Z-index scale ───────────────────────────────────────── */
+  --z-dropdown:  50;
+  --z-sticky:    100;
+  --z-overlay:   200;
+  --z-modal:     300;
+  --z-toast:     400;
+
+  /* ── Spacing scale (extends Tailwind defaults) ───────────── */
+  --spacing-18:  4.5rem;
+  --spacing-88:  22rem;
+  --spacing-112: 28rem;
+  --spacing-128: 32rem;
+}
+
+/* ─── Base reset ─────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body, #root {
@@ -85,48 +141,12 @@ html, body, #root {
 }
 
 body {
-  background-color: var(--color-background-main);
-  color: var(--color-text-slate-dark);
-  font-family: var(--font-display);
+  background-color: var(--g-bg);
+  color: var(--g-text);
+  font-family: var(--font-sans);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-/* ── Component utilities ─────────────────────────────────────── */
-.card-solid {
-  background: #ffffff;
-  border: 1px solid #f1f5f9;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.02);
-}
-
-.blue-gradient-text {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-/* ── Scrollbar (chromium) ────────────────────────────────────── */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* ── Custom keyframes ────────────────────────────────────────── */
-
-@keyframes typing-dot {
-  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
-  30%           { opacity: 1;   transform: translateY(-4px); }
-}
-
-@keyframes voice-pulse {
-  0%, 100% { transform: scale(1);   opacity: 1; }
-  50%      { transform: scale(1.08); opacity: 0.85; }
 }
 
