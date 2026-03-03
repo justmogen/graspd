@@ -41,12 +41,12 @@
   background: linear-gradient(135deg, #6467f2 0%, #8B5CF6 100%);
 }
 
-/* Surface gradient (subtle top-down shine for cards) */
+/* Surface gradient (subtle brand tint for light-mode cards) */
 .gradient-surface {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.05) 0%,
-    rgba(255, 255, 255, 0.02) 100%
+    rgba(100, 103, 242, 0.04) 0%,
+    rgba(100, 103, 242, 0.01) 100%
   );
 }
 
