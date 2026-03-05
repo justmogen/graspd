@@ -80,4 +80,34 @@
   background: var(--g-scroll-hover);
 }
 
-* { scrollbar-width: thin; scrollbar-color: var(--g-scroll) transparent; }
+/* thin/color settings only when the browser actually understands them */
+@supports (scrollbar-width: thin) {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--g-scroll) transparent;
+  }
+}
+
+
+/* Hide scrollbar while preserving scroll functionality (e.g. grade strip) */
+.scrollbar-hide {
+  -ms-overflow-style: none;  /* IE / Edge */
+  /* Firefox may support scrollbar-width:none; include it only when supported */
+}
+@supports (scrollbar-width: none) {
+  .scrollbar-hide {
+    scrollbar-width: none;     /* Firefox   */
+  }
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;             /* Chrome / Safari / Opera */
+}
+
+/**
+ * Fades out the right edge of a horizontally-scrollable strip to indicate
+ * that more content exists off-screen (e.g., the grade card carousel).
+ * Uses the same glass-heavy token as glass-card so it blends seamlessly.
+ */
+.scroll-fade-right {
+  background: linear-gradient(to left, var(--g-glass-heavy), transparent);
+}
