@@ -1,8 +1,8 @@
 /**
- * Graspd — dark-only design system.
+ * Graspd — light-mode design system.
  *
  * All tokens are set on :root. No .dark class needed.
- * color-scheme: dark is set in index.html.
+ * color-scheme: light is set in index.html.
  *
  * This file exports palette constants for use in JS/TS
  * (e.g. chart libraries, canvas, dynamic styles).
@@ -12,7 +12,7 @@ export const palette = {
   // Brand
   primary:       '#6467f2',
   primaryHover:  '#5053cc',
-  primaryMuted:  'rgba(100, 103, 242, 0.15)',
+  primaryMuted:  'rgba(100, 103, 242, 0.12)',
 
   // Accents
   accentBlue:    '#38BDF8',
@@ -20,19 +20,19 @@ export const palette = {
   accentGreen:   '#22C55E',
 
   // Surfaces
-  bg:            '#101122',
-  surface:       '#1b1c2e',
-  raised:        '#232438',
-  sunken:        '#0c0d1a',
+  bg:            '#f5f4ff',
+  surface:       '#ffffff',
+  raised:        '#f0eeff',
+  sunken:        '#ede8ff',
 
   // Text
-  text:          '#ffffff',
-  textMuted:     '#9d9db9',
-  textFaint:     '#6b6b7f',
+  text:          '#13122b',
+  textMuted:     '#6e6d8f',
+  textFaint:     '#9d9cb8',
 
   // Border
-  border:        '#282839',
-  borderHover:   '#363850',
+  border:        '#e2dff5',
+  borderHover:   '#c8c4e8',
 
   // Status
   info:          '#38BDF8',

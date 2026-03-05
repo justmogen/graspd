@@ -3,23 +3,23 @@
 /* Glass panels — blurred translucent containers */
 .glass-panel {
   background: var(--g-glass);
-  backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border: 1px solid var(--g-border);
 }
 
 .glass-panel-heavy {
   background: var(--g-glass-heavy);
-  backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
   border: 1px solid var(--g-border);
 }
 
 /* Glass badge — compact blurred element */
 .glass-badge {
   background: var(--g-glass);
-  backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   border: 1px solid var(--g-border);
 }
 
@@ -41,12 +41,12 @@
   background: linear-gradient(135deg, #6467f2 0%, #8B5CF6 100%);
 }
 
-/* Surface gradient (subtle top-down shine for cards) */
+/* Surface gradient (subtle brand tint for light-mode cards) */
 .gradient-surface {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.05) 0%,
-    rgba(255, 255, 255, 0.02) 100%
+    rgba(100, 103, 242, 0.04) 0%,
+    rgba(100, 103, 242, 0.01) 100%
   );
 }
 
@@ -54,6 +54,19 @@
 .focus-ring {
   outline: none;
   box-shadow: 0 0 0 2px var(--g-bg), 0 0 0 4px #6467f2;
+}
+
+/* Glassmorphism card — reusable panel with heavy blur + decorative shadow */
+.glass-card {
+  background: var(--g-glass-heavy);
+  border: 1px solid var(--g-border);
+  border-radius: 24px;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.55) inset,
+    0 8px 48px rgba(100, 103, 242, 0.13),
+    0 2px 8px rgba(19, 18, 43, 0.06);
 }
 
 /* ── Scrollbar (Chromium + Firefox) ──────────────────────────── */
@@ -67,4 +80,34 @@
   background: var(--g-scroll-hover);
 }
 
-* { scrollbar-width: thin; scrollbar-color: var(--g-scroll) transparent; }
+/* thin/color settings only when the browser actually understands them */
+@supports (scrollbar-width: thin) {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--g-scroll) transparent;
+  }
+}
+
+
+/* Hide scrollbar while preserving scroll functionality (e.g. grade strip) */
+.scrollbar-hide {
+  -ms-overflow-style: none;  /* IE / Edge */
+  /* Firefox may support scrollbar-width:none; include it only when supported */
+}
+@supports (scrollbar-width: none) {
+  .scrollbar-hide {
+    scrollbar-width: none;     /* Firefox   */
+  }
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;             /* Chrome / Safari / Opera */
+}
+
+/**
+ * Fades out the right edge of a horizontally-scrollable strip to indicate
+ * that more content exists off-screen (e.g., the grade card carousel).
+ * Uses the same glass-heavy token as glass-card so it blends seamlessly.
+ */
+.scroll-fade-right {
+  background: linear-gradient(to left, var(--g-glass-heavy), transparent);
+}

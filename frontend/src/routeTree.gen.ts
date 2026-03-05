@@ -10,12 +10,30 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as UploadDashboardIndexRouteImport } from './routes/uploadDashboard/index'
+import { Route as SessionConfigIndexRouteImport } from './routes/sessionConfig/index'
+import { Route as OnBoardingFormIndexRouteImport } from './routes/onBoardingForm/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UploadDashboardIndexRoute = UploadDashboardIndexRouteImport.update({
+  id: '/uploadDashboard/',
+  path: '/uploadDashboard/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionConfigIndexRoute = SessionConfigIndexRouteImport.update({
+  id: '/sessionConfig/',
+  path: '/sessionConfig/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnBoardingFormIndexRoute = OnBoardingFormIndexRouteImport.update({
+  id: '/onBoardingForm/',
+  path: '/onBoardingForm/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
@@ -33,30 +51,61 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth/': typeof AuthIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/onBoardingForm/': typeof OnBoardingFormIndexRoute
+  '/sessionConfig/': typeof SessionConfigIndexRoute
+  '/uploadDashboard/': typeof UploadDashboardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthIndexRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/onBoardingForm': typeof OnBoardingFormIndexRoute
+  '/sessionConfig': typeof SessionConfigIndexRoute
+  '/uploadDashboard': typeof UploadDashboardIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auth/': typeof AuthIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/onBoardingForm/': typeof OnBoardingFormIndexRoute
+  '/sessionConfig/': typeof SessionConfigIndexRoute
+  '/uploadDashboard/': typeof UploadDashboardIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth/' | '/dashboard/'
+  fullPaths:
+    | '/'
+    | '/auth/'
+    | '/dashboard/'
+    | '/onBoardingForm/'
+    | '/sessionConfig/'
+    | '/uploadDashboard/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/dashboard'
-  id: '__root__' | '/' | '/auth/' | '/dashboard/'
+  to:
+    | '/'
+    | '/auth'
+    | '/dashboard'
+    | '/onBoardingForm'
+    | '/sessionConfig'
+    | '/uploadDashboard'
+  id:
+    | '__root__'
+    | '/'
+    | '/auth/'
+    | '/dashboard/'
+    | '/onBoardingForm/'
+    | '/sessionConfig/'
+    | '/uploadDashboard/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthIndexRoute: typeof AuthIndexRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
+  OnBoardingFormIndexRoute: typeof OnBoardingFormIndexRoute
+  SessionConfigIndexRoute: typeof SessionConfigIndexRoute
+  UploadDashboardIndexRoute: typeof UploadDashboardIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -66,6 +115,27 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/uploadDashboard/': {
+      id: '/uploadDashboard/'
+      path: '/uploadDashboard'
+      fullPath: '/uploadDashboard/'
+      preLoaderRoute: typeof UploadDashboardIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessionConfig/': {
+      id: '/sessionConfig/'
+      path: '/sessionConfig'
+      fullPath: '/sessionConfig/'
+      preLoaderRoute: typeof SessionConfigIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onBoardingForm/': {
+      id: '/onBoardingForm/'
+      path: '/onBoardingForm'
+      fullPath: '/onBoardingForm/'
+      preLoaderRoute: typeof OnBoardingFormIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard/': {
@@ -89,6 +159,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthIndexRoute: AuthIndexRoute,
   DashboardIndexRoute: DashboardIndexRoute,
+  OnBoardingFormIndexRoute: OnBoardingFormIndexRoute,
+  SessionConfigIndexRoute: SessionConfigIndexRoute,
+  UploadDashboardIndexRoute: UploadDashboardIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
