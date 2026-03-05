@@ -97,7 +97,7 @@ export function OnboardingForm() {
           </div>
         </div>
 
-        {/* Step progress dots */}
+        {/* Step progress dots */ }
         <div className="mt-6 flex justify-center gap-2" aria-hidden="true">
           <div className="w-2 h-2 rounded-full bg-primary" />
           <div className="w-2 h-2 rounded-full bg-border" />
