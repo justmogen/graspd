@@ -15,19 +15,21 @@
 import { generateText, Output, embedMany } from 'ai';
 import { textModel, embeddingModel } from './models.js';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.js';
 import { curriculumChunks, syntheticQaPairs } from '../../db/schema.js';
-import type {  InferInsertModel } from 'drizzle-orm';
 
 type QaInsert = InferInsertModel<typeof syntheticQaPairs>;
 
 const QaPairSchema = z.object({
-  question:    z.string().describe('A clear, grade-appropriate question in English'),
+  question: z.string().describe('A clear, grade-appropriate question in English'),
   idealAnswer: z.string().describe('The ideal student answer, without unnecessary padding'),
-  bloomsLevel: z.number().int().min(1).max(6).describe(
-    '1=Remember 2=Understand 3=Apply 4=Analyze 5=Evaluate 6=Create',
-  ),
+  bloomsLevel: z
+    .number()
+    .int()
+    .min(1)
+    .max(6)
+    .describe('1=Remember 2=Understand 3=Apply 4=Analyze 5=Evaluate 6=Create'),
 });
 
 const QaBatchSchema = z.object({
@@ -36,14 +38,14 @@ const QaBatchSchema = z.object({
 
 // ─── Config ──────────────────────────────────────────────────────────────────
 
-const QA_PER_CHUNK = 3;   // number of QA pairs to generate per chunk
+const QA_PER_CHUNK = 3; // number of QA pairs to generate per chunk
 const GRADE_BLOOMS_MAP: Record<number, number[]> = {
-  4:  [1, 2],        // Remember + Understand
-  5:  [1, 2, 3],
-  6:  [2, 3],
-  7:  [2, 3, 4],
-  8:  [3, 4],
-  9:  [3, 4, 5],
+  4: [1, 2], // Remember + Understand
+  5: [1, 2, 3],
+  6: [2, 3],
+  7: [2, 3, 4],
+  8: [3, 4],
+  9: [3, 4, 5],
   10: [4, 5, 6],
 };
 
@@ -156,18 +158,17 @@ RULES:
     }
 
     const rows: QaInsert[] = result.pairs.map((pair, i) => ({
-      chunkId:           chunk.id,
-      grade:             chunk.grade,
-      subject:           chunk.subject,
-      contentType:       chunk.contentType,
-      strand:            chunk.strand,
-      subStrand:         chunk.subStrand,
-      question:          pair.question,
-      idealAnswer:       pair.idealAnswer,
-      bloomsLevel:       pair.bloomsLevel,
-      questionEmbedding: questionEmbeddings[i]!.length > 0
-        ? (questionEmbeddings[i] as number[])
-        : undefined,
+      chunkId: chunk.id,
+      grade: chunk.grade,
+      subject: chunk.subject,
+      contentType: chunk.contentType,
+      strand: chunk.strand,
+      subStrand: chunk.subStrand,
+      question: pair.question,
+      idealAnswer: pair.idealAnswer,
+      bloomsLevel: pair.bloomsLevel,
+      questionEmbedding:
+        questionEmbeddings[i]!.length > 0 ? (questionEmbeddings[i] as number[]) : undefined,
     }));
 
     if (rows.length > 0) {

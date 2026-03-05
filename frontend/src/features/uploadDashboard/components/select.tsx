@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import { useId } from 'react';
 
 export interface SelectOption {
   label: string;
@@ -28,7 +28,9 @@ export function Select({ label, options, value, onChange }: SelectProps) {
           className="w-full bg-sunken border border-border rounded-lg px-4 py-2.5 text-sm appearance-none focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all cursor-pointer text-foreground"
         >
           {options.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
           ))}
         </select>
         <span className="material-symbols-outlined absolute right-3 top-2.5 text-faint pointer-events-none select-none">

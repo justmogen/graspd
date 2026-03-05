@@ -33,21 +33,21 @@ export interface StatefulButtonProps {
 const variants = {
   initial: { opacity: 0, y: 6 },
   animate: { opacity: 1, y: 0 },
-  exit:    { opacity: 0, y: -6 },
+  exit: { opacity: 0, y: -6 },
 };
 
 const successVariants = {
   initial: { opacity: 0, scale: 0.82 },
   animate: { opacity: 1, scale: 1 },
-  exit:    { opacity: 0, scale: 0.9 },
+  exit: { opacity: 0, scale: 0.9 },
 };
 
 /* ─── Variant base classes ──────────────────────────────────────── */
 
 const variantBase: Record<StatefulButtonVariant, string> = {
   primary: 'animated-border-btn-primary w-full h-12 text-sm font-semibold',
-  ghost:   'animated-border-btn w-full h-12 text-sm font-medium',
-  link:    'text-sm font-medium text-primary bg-transparent border-none p-0 cursor-pointer transition-opacity hover:opacity-75',
+  ghost: 'animated-border-btn w-full h-12 text-sm font-medium',
+  link: 'text-sm font-medium text-primary bg-transparent border-none p-0 cursor-pointer transition-opacity hover:opacity-75',
 };
 
 export function StatefulButton({
@@ -79,7 +79,9 @@ export function StatefulButton({
 
   return (
     <button
-      onClick={handleClick}
+      onClick={() => {
+        void handleClick();
+      }}
       disabled={isDisabled}
       type="button"
       className={`${variantBase[variant]} ${className}`}

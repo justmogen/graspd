@@ -24,8 +24,12 @@ import { rerankChunks } from './reranker.js';
 // ─── Defaults ─────────────────────────────────────────────────────────────────
 
 const DEFAULT_BUCKET_TOP_K: Record<string, number> = {
-  notes: 4, curriculum_design: 2, knec_exam: 3,
-  knec_scoring_guide: 2, scheme_of_work: 1, lesson_plan: 1,
+  notes: 4,
+  curriculum_design: 2,
+  knec_exam: 3,
+  knec_scoring_guide: 2,
+  scheme_of_work: 1,
+  lesson_plan: 1,
 };
 
 /** RRF merge constant — standard value from the original RRF paper. */
@@ -48,20 +52,20 @@ export interface RetrievalInput {
 }
 
 export interface RetrievedChunk {
-  chunkText:      string;
-  chunkType:      'text' | 'image' | 'table';
-  contentType:    string;
+  chunkText: string;
+  chunkType: 'text' | 'image' | 'table';
+  contentType: string;
   sectionHeading: string | null;
-  strand:         string | null;
-  subStrand:      string | null;
-  score:          number;
+  strand: string | null;
+  subStrand: string | null;
+  score: number;
   /** Present only for image chunks. */
   image?: {
-    imageId:      string;
-    storagePath:  string | null;
-    caption:      string;
-    tags:         string[] | null;
-    mimeType:     string;
+    imageId: string;
+    storagePath: string | null;
+    caption: string;
+    tags: string[] | null;
+    mimeType: string;
   };
 }
 
@@ -69,15 +73,15 @@ export interface RetrievedChunk {
 
 interface RawRow {
   [key: string]: unknown;
-  id:              string;
-  chunk_text:      string;
-  chunk_type:      string;
-  content_type:    string;
+  id: string;
+  chunk_text: string;
+  chunk_type: string;
+  content_type: string;
   section_heading: string | null;
-  strand:          string | null;
-  sub_strand:      string | null;
-  image_id:        string | null;
-  rank_score:      number;
+  strand: string | null;
+  sub_strand: string | null;
+  image_id: string | null;
+  rank_score: number;
 }
 
 // ─── RRF merge ────────────────────────────────────────────────────────────────
@@ -90,7 +94,7 @@ function rrfMerge(vectorRows: RawRow[], ftsRows: RawRow[]): MergedCandidate[] {
   const scoreMap = new Map<string, MergedCandidate>();
 
   const addScores = (rows: RawRow[]) => {
-    rows.forEach((row, rank) => {
+    for (const [rank, row] of rows.entries()) {
       const existing = scoreMap.get(row.id);
       const increment = 1 / (RRF_K + rank + 1);
       if (existing) {
@@ -98,7 +102,7 @@ function rrfMerge(vectorRows: RawRow[], ftsRows: RawRow[]): MergedCandidate[] {
       } else {
         scoreMap.set(row.id, { ...row, rrfScore: increment });
       }
-    });
+    }
   };
 
   addScores(vectorRows);
@@ -212,15 +216,24 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
   }
 
   // Batch-fetch image metadata in one query if needed
-  const imageMap = new Map<string, {
-    storagePath: string | null; caption: string; tags: string[] | null; mimeType: string;
-  }>();
+  const imageMap = new Map<
+    string,
+    {
+      storagePath: string | null;
+      caption: string;
+      tags: string[] | null;
+      mimeType: string;
+    }
+  >();
 
   if (imageIds.size > 0) {
     const idList = [...imageIds].map((id) => `'${id}'`).join(',');
     const imgRows = await db.execute<{
-      id: string; storage_path: string | null; caption: string;
-      tags: string[] | null; mime_type: string;
+      id: string;
+      storage_path: string | null;
+      caption: string;
+      tags: string[] | null;
+      mime_type: string;
     }>(sql`
       SELECT id, storage_path, caption, tags, mime_type
       FROM ${curriculumImages}
@@ -228,8 +241,10 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
     `);
     for (const r of imgRows.rows) {
       imageMap.set(r.id, {
-        storagePath: r.storage_path, caption: r.caption,
-        tags: r.tags, mimeType: r.mime_type,
+        storagePath: r.storage_path,
+        caption: r.caption,
+        tags: r.tags,
+        mimeType: r.mime_type,
       });
     }
   }
@@ -245,12 +260,12 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
     seen.add(key);
 
     const chunk: RetrievedChunk = {
-      chunkText:      c.chunk_text,
-      chunkType:      c.chunk_type as RetrievedChunk['chunkType'],
-      contentType:    c.content_type,
+      chunkText: c.chunk_text,
+      chunkType: c.chunk_type as RetrievedChunk['chunkType'],
+      contentType: c.content_type,
       sectionHeading: c.section_heading,
-      strand:         c.strand,
-      subStrand:      c.sub_strand,
+      strand: c.strand,
+      subStrand: c.sub_strand,
       score,
     };
 
@@ -258,11 +273,11 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
       const img = imageMap.get(c.image_id);
       if (img) {
         chunk.image = {
-          imageId:     c.image_id,
+          imageId: c.image_id,
           storagePath: img.storagePath,
-          caption:     img.caption,
-          tags:        img.tags,
-          mimeType:    img.mimeType,
+          caption: img.caption,
+          tags: img.tags,
+          mimeType: img.mimeType,
         };
       }
     }

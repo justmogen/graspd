@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 interface StorageStatusProps {
   /** Total storage limit in GB */
@@ -10,10 +10,7 @@ interface StorageStatusProps {
 export function StorageStatus({ limit, used }: StorageStatusProps) {
   const percentage = Math.min((used / limit) * 100, 100);
   // Reflect warning/danger state through the bar color
-  const barColor =
-    percentage >= 90 ? 'bg-error' :
-    percentage >= 75 ? 'bg-amber-500' :
-    'bg-primary';
+  const barColor = percentage >= 90 ? 'bg-error' : percentage >= 75 ? 'bg-amber-500' : 'bg-primary';
 
   return (
     <div className="p-5 rounded-xl border border-border bg-sunken/50">
@@ -22,15 +19,18 @@ export function StorageStatus({ limit, used }: StorageStatusProps) {
         <span className="text-xs font-bold uppercase tracking-wider">Storage Usage</span>
       </div>
       <div className="flex justify-between items-end mb-2">
-        <p className="text-xs text-muted">{used} GB / {limit} GB used</p>
+        <p className="text-xs text-muted">
+          {used} GB / {limit} GB used
+        </p>
         <p className="text-xs font-bold text-foreground">{percentage.toFixed(0)}%</p>
       </div>
       <div className="w-full bg-border rounded-full h-2 overflow-hidden">
         {/* CSS custom property drives the dynamic width — avoids inline style lint warning */}
         <div
           className={`${barColor} h-full transition-all duration-1000 w-(--bar-width)`}
-          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-          {...({ style: { '--bar-width': `${percentage}%` } } as React.HTMLAttributes<HTMLDivElement>)}
+          {...({
+            style: { '--bar-width': `${percentage}%` },
+          } as React.HTMLAttributes<HTMLDivElement>)}
         />
       </div>
     </div>

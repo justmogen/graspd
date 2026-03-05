@@ -1,4 +1,4 @@
-import React, { useState, type DragEvent } from 'react';
+import { useState, type DragEvent } from 'react';
 import { ACCEPTED_EXTENSIONS, MAX_FILE_SIZE_MB } from '../../../stores/uploadStore';
 
 interface FileDropzoneProps {
@@ -33,7 +33,9 @@ export function FileDropzone({ onFileSelect, selectedFile }: FileDropzoneProps) 
 
   const zoneClass = [
     'border-2 border-dashed rounded-xl p-12 flex flex-col items-center text-center transition-all cursor-pointer',
-    isDragging   ? 'border-primary bg-primary-muted' : 'border-border bg-sunken hover:border-primary/50',
+    isDragging
+      ? 'border-primary bg-primary-muted'
+      : 'border-border bg-sunken hover:border-primary/50',
     selectedFile ? 'border-accent-green bg-accent-green-muted' : '',
   ].join(' ');
 
@@ -52,11 +54,15 @@ export function FileDropzone({ onFileSelect, selectedFile }: FileDropzoneProps) 
           type="file"
           accept={ACCEPTED_EXTENSIONS}
           title="Upload curriculum file"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) handleFile(f);
+          }}
           className="sr-only"
         />
 
-        <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 transition-colors
+        <div
+          className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 transition-colors
           ${selectedFile ? 'bg-accent-green-muted text-accent-green' : 'bg-primary-muted text-primary'}`}
         >
           <span className="material-symbols-outlined text-3xl">
@@ -72,7 +78,9 @@ export function FileDropzone({ onFileSelect, selectedFile }: FileDropzoneProps) 
         {selectedFile && (
           <div className="mt-5 inline-flex items-center gap-2 px-3 py-1.5 bg-surface border border-border rounded-full shadow-sm">
             <span className="material-symbols-outlined text-primary text-sm">description</span>
-            <span className="text-xs font-mono font-medium truncate max-w-48">{selectedFile.name}</span>
+            <span className="text-xs font-mono font-medium truncate max-w-48">
+              {selectedFile.name}
+            </span>
           </div>
         )}
       </label>
@@ -83,7 +91,10 @@ export function FileDropzone({ onFileSelect, selectedFile }: FileDropzoneProps) 
           <button
             type="button"
             aria-label="Remove selected file"
-            onClick={() => { onFileSelect(null); setSizeError(null); }}
+            onClick={() => {
+              onFileSelect(null);
+              setSizeError(null);
+            }}
             className="text-xs text-muted hover:text-error transition-colors flex items-center gap-1"
           >
             <span className="material-symbols-outlined text-sm">close</span>

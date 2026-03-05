@@ -17,25 +17,30 @@ import { retrieveContext } from './retriever.js';
 import { buildSystemPrompt } from './promptBuilder.js';
 import { chatModel } from './models.js';
 
-// ─── Validation ───────────────────────────────────────────────────────────────
-
 const MessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string().min(1).max(4000),
 });
 
 const AskBodySchema = z.object({
-  query:   z.string().min(1).max(2000),
-  grade:   z.coerce.number().int().min(4).max(10),
+  query: z.string().min(1).max(2000),
+  grade: z.coerce.number().int().min(4).max(10),
   subject: z.enum([
-    'mathematics', 'english', 'kiswahili', 'integrated_science',
-    'social_studies', 'agriculture_and_nutrition', 'creative_arts_and_sports',
-    'pre_technical_studies', 'cre', 'ire', 'hre', 'general',
+    'mathematics',
+    'english',
+    'kiswahili',
+    'integrated_science',
+    'social_studies',
+    'agriculture_and_nutrition',
+    'creative_arts_and_sports',
+    'pre_technical_studies',
+    'cre',
+    'ire',
+    'hre',
+    'general',
   ]),
   history: z.array(MessageSchema).max(10).optional().default([]),
 });
-
-// ─── Controller ───────────────────────────────────────────────────────────────
 
 export async function ask(req: Request, res: Response, next: NextFunction) {
   try {
@@ -59,12 +64,12 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
 
     // 2. Hybrid retrieval (always with reranking for production quality)
     const chunks = await retrieveContext({
-      query:         rewrittenQuery,
+      query: rewrittenQuery,
       grade,
       subject,
       bucketWeights,
-      totalLimit:    8,
-      enableRerank:  true,
+      totalLimit: 8,
+      enableRerank: true,
     });
 
     // 3. Build Socratic system prompt
@@ -82,12 +87,9 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
 
     // 4. Stream response
     const result = streamText({
-      model:    chatModel,
-      system:   systemPrompt,
-      messages: [
-        ...history,
-        { role: 'user', content: query },
-      ],
+      model: chatModel,
+      system: systemPrompt,
+      messages: [...history, { role: 'user', content: query }],
       maxOutputTokens: 2048,
     });
 

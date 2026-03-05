@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { DocumentStatus } from '../../../stores/uploadStore';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -21,9 +21,9 @@ interface ProcessingQueueProps {
 // ─── Placeholder data (replace with real Supabase subscription) ───────────────
 
 const PLACEHOLDER_ITEMS: QueueItem[] = [
-  { id: '1', name: 'Algebra_Notes.pdf',  status: 'processing', progress: 62 },
-  { id: '2', name: 'History_T2.docx',    status: 'completed',  detail: '124 QA pairs' },
-  { id: '3', name: 'Science_Ch3.pdf',    status: 'pending' },
+  { id: '1', name: 'Algebra_Notes.pdf', status: 'processing', progress: 62 },
+  { id: '2', name: 'History_T2.docx', status: 'completed', detail: '124 QA pairs' },
+  { id: '3', name: 'Science_Ch3.pdf', status: 'pending' },
 ];
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
@@ -79,8 +79,9 @@ function ProcessingItem({ item }: { item: QueueItem }) {
           {/* CSS custom property drives the dynamic width — avoids inline style lint warning */}
           <div
             className="bg-primary h-full transition-all duration-500 w-(--progress)"
-            // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-            {...({ style: { '--progress': `${progress}%` } } as React.HTMLAttributes<HTMLDivElement>)}
+            {...({
+              style: { '--progress': `${progress}%` },
+            } as React.HTMLAttributes<HTMLDivElement>)}
           />
         </div>
       )}
@@ -108,7 +109,9 @@ export function ProcessingQueue({ items = PLACEHOLDER_ITEMS }: ProcessingQueuePr
         <p className="text-sm text-muted text-center py-6">No documents in queue.</p>
       ) : (
         <div className="space-y-3">
-          {items.map((item) => <ProcessingItem key={item.id} item={item} />)}
+          {items.map((item) => (
+            <ProcessingItem key={item.id} item={item} />
+          ))}
         </div>
       )}
     </div>

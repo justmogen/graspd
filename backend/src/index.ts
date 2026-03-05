@@ -19,11 +19,13 @@ const PORT = parseInt(process.env.PORT ?? '8080', 10);
 
 // ─── Global middleware ───────────────────────────────────────────────────────
 
-app.use(cors({
-  origin: process.env.FRONTEND_URL ?? '*',
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-}));
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL ?? '*',
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  }),
+);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -34,15 +36,13 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/admin', adminRoutes);
-app.use('/api/rag',   ragRoutes);
+app.use('/api/rag', ragRoutes);
 
 // ─── Error handling ──────────────────────────────────────────────────────────
 
 app.use(errorHandler);
 
 // ─── Graceful shutdown ───────────────────────────────────────────────────────
-
-let server: ReturnType<typeof app.listen>;
 
 async function shutdown(signal: string) {
   console.log(`[server] ${signal} received — shutting down…`);
@@ -64,7 +64,7 @@ async function shutdown(signal: string) {
 }
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT',  () => shutdown('SIGINT'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 // Catch fire-and-forget promise rejections (e.g. from fireIngest)
 process.on('unhandledRejection', (reason) => {
@@ -82,7 +82,7 @@ process.on('uncaughtException', (err) => {
 
 // ─── Start ───────────────────────────────────────────────────────────────────
 
-server = app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`[server] Graspd backend → http://localhost:${PORT}`);
 });
 

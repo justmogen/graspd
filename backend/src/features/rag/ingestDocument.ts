@@ -15,32 +15,52 @@
  */
 
 import fs from 'fs/promises';
-import { eq } from 'drizzle-orm';
+import { eq, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.js';
-import { curriculumDocuments } from '../../db/schema.js';
+import { curriculumDocuments, type curriculumChunks } from '../../db/schema.js';
 import { chunkPdf } from './pdfChunker.js';
 import { captionAllImages } from './imageCaptioner.js';
 import { embedAndStoreChunks } from './embedder.js';
 import { generateQaPairsForDocument } from './qaGenerator.js';
 
-import type { InferInsertModel } from 'drizzle-orm';
-import type { curriculumChunks } from '../../db/schema.js';
-
-type ChunkMeta = Pick<InferInsertModel<typeof curriculumChunks>, 'grade' | 'subject' | 'contentType' | 'term' | 'year'>;
-type PipelineStep = 'uploading' | 'queued' | 'parsing' | 'chunked' | 'captioning' | 'embedding' | 'qa_generating' | 'done' | 'failed';
+type ChunkMeta = Pick<
+  InferInsertModel<typeof curriculumChunks>,
+  'grade' | 'subject' | 'contentType' | 'term' | 'year'
+>;
+type PipelineStep =
+  | 'uploading'
+  | 'queued'
+  | 'parsing'
+  | 'chunked'
+  | 'captioning'
+  | 'embedding'
+  | 'qa_generating'
+  | 'done'
+  | 'failed';
 
 async function cleanupDir(dirPath: string): Promise<void> {
-  try { await fs.rm(dirPath, { recursive: true, force: true }); }
-  catch { /* best-effort cleanup */ }
+  try {
+    await fs.rm(dirPath, { recursive: true, force: true });
+  } catch {
+    /* best-effort cleanup */
+  }
 }
 
-async function updateStep(documentId: string, step: PipelineStep, extra: Record<string, unknown> = {}): Promise<void> {
+async function updateStep(
+  documentId: string,
+  step: PipelineStep,
+  extra: Record<string, unknown> = {},
+): Promise<void> {
   try {
-    await db.update(curriculumDocuments)
+    await db
+      .update(curriculumDocuments)
       .set({ pipelineStep: step, updatedAt: new Date(), ...extra })
       .where(eq(curriculumDocuments.id, documentId));
   } catch (dbErr) {
-    console.error(`[ingest-doc] Step update to '${step}' failed:`, dbErr instanceof Error ? dbErr.message : dbErr);
+    console.error(
+      `[ingest-doc] Step update to '${step}' failed:`,
+      dbErr instanceof Error ? dbErr.message : dbErr,
+    );
   }
 }
 
@@ -114,11 +134,11 @@ export async function ingestSingleDocument(
     const embedResult = await embedAndStoreChunks(
       documentId,
       {
-        grade:       meta.grade,
-        subject:     meta.subject,
+        grade: meta.grade,
+        subject: meta.subject,
         contentType: meta.contentType,
-        term:        meta.term ?? undefined,
-        year:        meta.year ?? undefined,
+        term: meta.term ?? undefined,
+        year: meta.year ?? undefined,
       } as ChunkMeta,
       textChunks,
       captionedImages,

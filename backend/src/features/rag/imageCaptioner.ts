@@ -48,35 +48,52 @@ export interface CaptionedImage {
 // ─── Zod schema for structured VLM output ────────────────────────────────────
 
 const CaptionSchema = z.object({
-  caption: z.string().describe(
-    'A detailed educational description of the image (2-4 sentences). ' +
-    'Describe what the image shows, its educational purpose, and key visual elements. ' +
-    'Use language appropriate for Kenyan CBC students.',
-  ),
-  tags: z.array(z.string()).min(1).max(8).describe(
-    'Searchable tags: topic keywords, image type (diagram/photo/chart/map/illustration), ' +
-    'and the CBC concept depicted.',
-  ),
-  imageType: z.enum([
-    'diagram', 'photograph', 'chart', 'map', 'illustration',
-    'table', 'graph', 'flowchart', 'other',
-  ]).describe('The visual category of this image.'),
+  caption: z
+    .string()
+    .describe(
+      'A detailed educational description of the image (2-4 sentences). ' +
+        'Describe what the image shows, its educational purpose, and key visual elements. ' +
+        'Use language appropriate for Kenyan CBC students.',
+    ),
+  tags: z
+    .array(z.string())
+    .min(1)
+    .max(8)
+    .describe(
+      'Searchable tags: topic keywords, image type (diagram/photo/chart/map/illustration), ' +
+        'and the CBC concept depicted.',
+    ),
+  imageType: z
+    .enum([
+      'diagram',
+      'photograph',
+      'chart',
+      'map',
+      'illustration',
+      'table',
+      'graph',
+      'flowchart',
+      'other',
+    ])
+    .describe('The visual category of this image.'),
 });
 
 // ─── Config ──────────────────────────────────────────────────────────────────
 
-const MAX_IMAGE_SIZE   = 5 * 1024 * 1024;  // 5MB limit for API
-const MIN_IMAGE_SIZE   = 5_000;            // <5KB = decorative borders, bullets, icons
-const MIN_DIMENSION    = 80;               // px — logos & tiny icons are usually <80px
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB limit for API
+const MIN_IMAGE_SIZE = 5_000; // <5KB = decorative borders, bullets, icons
+const MIN_DIMENSION = 80; // px — logos & tiny icons are usually <80px
 // Gemini free tier: 15 RPM. Each retry must wait for the full RPM window to reset.
 // The API itself asks for ~41s on a 429 — we use 45s to be safe.
-const RETRY_LIMIT      = 3;
-const RETRY_DELAY_MS   = 45_000;  // 45s — matches Gemini's retryDelay hint
+const RETRY_LIMIT = 3;
+const RETRY_DELAY_MS = 45_000; // 45s — matches Gemini's retryDelay hint
 
 /** Skip images that are too small, too large, or below minimum dimensions. */
 function shouldSkip(img: ExtractedImage): boolean {
   if (img.fileSizeBytes > MAX_IMAGE_SIZE) {
-    console.warn(`[captioner] Skipping oversized image: ${img.filePath} (${img.fileSizeBytes} bytes)`);
+    console.warn(
+      `[captioner] Skipping oversized image: ${img.filePath} (${img.fileSizeBytes} bytes)`,
+    );
     return true;
   }
   if (img.fileSizeBytes < MIN_IMAGE_SIZE) return true;
@@ -111,26 +128,28 @@ async function captionImage(image: ExtractedImage): Promise<CaptionedImage | nul
         model: visionModel,
         maxRetries: 0,
         output: Output.object({ schema: CaptionSchema }),
-        messages: [{
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: `You are captioning an image from a Kenyan CBC curriculum document.
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: `You are captioning an image from a Kenyan CBC curriculum document.
 
 CONTEXT: ${context}
 
 Describe this image for educational search. Be specific (e.g. "diagram of soil layers" not "a picture"). Include concept names students might search for. Use Kenyan terminology where relevant.`,
-            },
-            { type: 'image', image: dataUri },
-          ],
-        }],
+              },
+              { type: 'image', image: dataUri },
+            ],
+          },
+        ],
       });
 
       return {
         source: image,
-        caption: output!.caption,
-        tags: [...output!.tags, output!.imageType],
+        caption: output.caption,
+        tags: [...output.tags, output.imageType],
         base64Data,
       };
     } catch (err) {

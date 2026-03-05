@@ -8,4 +8,4 @@ export default {
   useTabs: false,
   bracketSameLine: false,
   arrowParens: 'always',
-}
+};

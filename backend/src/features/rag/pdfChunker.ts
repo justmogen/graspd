@@ -5,8 +5,6 @@ import { basename, dirname } from 'node:path';
 import { LlamaCloud, toFile } from '@llamaindex/llama-cloud';
 import { estimateTokens } from './utils.js';
 
-// ─── Types ───────────────────────────────────────────────────────────────────
-
 export interface TextChunk {
   chunkIndex: number;
   chunkType: 'text' | 'image' | 'table';
@@ -50,7 +48,10 @@ const MAX_CHUNK_TOKENS = 1_500;
 
 /** Split markdown by heading hierarchy. Large sections are sub-split at paragraph breaks. */
 function toChunks(md: string): TextChunk[] {
-  const sections = md.replace(/\r\n/g, '\n').split(/(?=^#{1,3}\s)/m).filter((s) => s.trim());
+  const sections = md
+    .replace(/\r\n/g, '\n')
+    .split(/(?=^#{1,3}\s)/m)
+    .filter((s) => s.trim());
 
   let strand: string | null = null;
   let subStrand: string | null = null;
@@ -74,8 +75,12 @@ function toChunks(md: string): TextChunk[] {
     const heading = m?.[2]?.trim() ?? null;
     const level = m?.[1]?.length ?? 0;
 
-    if (level <= 2) { strand = heading; subStrand = null; }
-    else if (level === 3) { subStrand = heading; }
+    if (level <= 2) {
+      strand = heading;
+      subStrand = null;
+    } else if (level === 3) {
+      subStrand = heading;
+    }
 
     const body = section.replace(/^#{1,3}\s+.+\n?/, '').trim();
     if (!body) continue;

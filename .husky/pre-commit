@@ -1,0 +1,4 @@
+#!/bin/sh
+# pre-commit: lint + format only the staged files using lint-staged.
+# This is fast — it runs in ~seconds, not minutes.
+pnpm lint-staged

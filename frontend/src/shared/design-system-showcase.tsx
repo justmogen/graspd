@@ -25,14 +25,14 @@ function Swatch({
   token,
   wide = false,
 }: {
-  color: string
-  label: string
-  token: string
-  wide?: boolean
+  color: string;
+  label: string;
+  token: string;
+  wide?: boolean;
 }) {
   const copy = () => {
-    navigator.clipboard.writeText(token)
-  }
+    void navigator.clipboard.writeText(token);
+  };
 
   return (
     <button
@@ -50,10 +50,18 @@ function Swatch({
         <span className="text-[10px] font-mono text-faint">{token}</span>
       </div>
     </button>
-  )
+  );
 }
 
-function SectionHeader({ icon, title, description }: { icon: string; title: string; description: string }) {
+function SectionHeader({
+  icon,
+  title,
+  description,
+}: {
+  icon: string;
+  title: string;
+  description: string;
+}) {
   return (
     <div className="flex items-start gap-3 mb-6">
       <div className="mt-0.5 size-9 shrink-0 rounded-lg bg-primary-muted flex items-center justify-center">
@@ -64,7 +72,7 @@ function SectionHeader({ icon, title, description }: { icon: string; title: stri
         <p className="text-sm text-muted mt-0.5">{description}</p>
       </div>
     </div>
-  )
+  );
 }
 
 function TokenRow({ token, value, desc }: { token: string; value: string; desc: string }) {
@@ -74,7 +82,7 @@ function TokenRow({ token, value, desc }: { token: string; value: string; desc: 
       <span className="text-xs font-mono text-faint w-32 shrink-0">{value}</span>
       <span className="text-xs text-muted">{desc}</span>
     </div>
-  )
+  );
 }
 
 function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -82,7 +90,7 @@ function Card({ children, className = '' }: { children: React.ReactNode; classNa
     <div className={`bg-surface rounded-2xl border border-border p-6 md:p-8 ${className}`}>
       {children}
     </div>
-  )
+  );
 }
 
 /* ─── Main Component ─────────────────────────────────────────── */
@@ -99,7 +107,9 @@ export default function DesignSystemShowcase() {
             </div>
             <div>
               <h1 className="text-base font-bold tracking-tight">Graspd</h1>
-              <p className="text-[10px] font-mono text-muted uppercase tracking-wider">Design System v2.0</p>
+              <p className="text-[10px] font-mono text-muted uppercase tracking-wider">
+                Design System v2.0
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted bg-surface px-3 py-1.5 rounded-full border border-border">
@@ -114,7 +124,6 @@ export default function DesignSystemShowcase() {
 
       {/* ── Content ────────────────────────────────────────── */}
       <main className="max-w-7xl mx-auto px-6 py-10 flex flex-col gap-8">
-
         {/* ════════════════════════════════════════════════════
             1. COLOR PALETTE
         ════════════════════════════════════════════════════ */}
@@ -126,7 +135,9 @@ export default function DesignSystemShowcase() {
           />
 
           {/* Surfaces */}
-          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">Surface Layers</p>
+          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">
+            Surface Layers
+          </p>
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-4 mb-8">
             <Swatch color="#f5f4ff" label="Background" token="bg-background" />
             <Swatch color="#ffffff" label="Surface" token="bg-surface" />
@@ -138,7 +149,9 @@ export default function DesignSystemShowcase() {
           </div>
 
           {/* Brand + Accent */}
-          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">Brand &amp; Accents</p>
+          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">
+            Brand &amp; Accents
+          </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 mb-8">
             <Swatch color="#6467f2" label="Primary" token="bg-primary" />
             <Swatch color="#5053cc" label="Primary Hover" token="bg-primary-hover" />
@@ -149,17 +162,29 @@ export default function DesignSystemShowcase() {
           </div>
 
           {/* Accent muted */}
-          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">Accent Muted (Badge / Chip Backgrounds)</p>
+          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">
+            Accent Muted (Badge / Chip Backgrounds)
+          </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 mb-8">
             <Swatch color="rgba(56,189,248,0.12)" label="Blue Muted" token="bg-accent-blue-muted" />
-            <Swatch color="rgba(255,135,135,0.12)" label="Coral Muted" token="bg-accent-coral-muted" />
-            <Swatch color="rgba(34,197,94,0.12)" label="Green Muted" token="bg-accent-green-muted" />
+            <Swatch
+              color="rgba(255,135,135,0.12)"
+              label="Coral Muted"
+              token="bg-accent-coral-muted"
+            />
+            <Swatch
+              color="rgba(34,197,94,0.12)"
+              label="Green Muted"
+              token="bg-accent-green-muted"
+            />
             <Swatch color="rgba(245,158,11,0.12)" label="Warning Muted" token="bg-warning-muted" />
             <Swatch color="rgba(239,68,68,0.12)" label="Error Muted" token="bg-error-muted" />
           </div>
 
           {/* Status */}
-          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">Status / Semantic</p>
+          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">
+            Status / Semantic
+          </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
             <Swatch color="#38BDF8" label="Info" token="text-info" />
             <Swatch color="#22C55E" label="Success" token="text-success" />
@@ -168,7 +193,9 @@ export default function DesignSystemShowcase() {
           </div>
 
           {/* Text + Border */}
-          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">Text &amp; Border</p>
+          <p className="text-xs font-mono text-faint uppercase tracking-wider mb-3">
+            Text &amp; Border
+          </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
             <Swatch color="#13122b" label="Foreground" token="text-foreground" />
             <Swatch color="#6e6d8f" label="Muted" token="text-muted" />
@@ -198,15 +225,19 @@ export default function DesignSystemShowcase() {
               </div>
               <ul className="text-xs text-muted space-y-1.5 list-disc list-inside">
                 <li>Progress bars &amp; completion indicators</li>
-                <li>"Mastered" topic status</li>
+                <li>&ldquo;Mastered&rdquo; topic status</li>
                 <li>AI pulse / thinking animation</li>
                 <li>Info banners &amp; tooltips</li>
                 <li>Links &amp; interactive highlights</li>
                 <li>Voice UI — listening state</li>
               </ul>
               <div className="mt-4 flex gap-2">
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-blue-muted text-accent-blue font-medium">bg-accent-blue-muted</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-blue text-inverse font-medium">bg-accent-blue</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-blue-muted text-accent-blue font-medium">
+                  bg-accent-blue-muted
+                </span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-blue text-inverse font-medium">
+                  bg-accent-blue
+                </span>
               </div>
             </div>
 
@@ -218,15 +249,19 @@ export default function DesignSystemShowcase() {
               </div>
               <ul className="text-xs text-muted space-y-1.5 list-disc list-inside">
                 <li>Streak counters &amp; fire icons</li>
-                <li>"Review Now" urgent actions</li>
+                <li>&ldquo;Review Now&rdquo; urgent actions</li>
                 <li>Destructive secondary buttons</li>
                 <li>Alert / error states (alternative)</li>
                 <li>Notification badges</li>
                 <li>Overdue task markers</li>
               </ul>
               <div className="mt-4 flex gap-2">
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-coral-muted text-accent-coral font-medium">bg-accent-coral-muted</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-coral text-inverse font-medium">bg-accent-coral</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-coral-muted text-accent-coral font-medium">
+                  bg-accent-coral-muted
+                </span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-coral text-inverse font-medium">
+                  bg-accent-coral
+                </span>
               </div>
             </div>
 
@@ -245,8 +280,12 @@ export default function DesignSystemShowcase() {
                 <li>System health &amp; uptime</li>
               </ul>
               <div className="mt-4 flex gap-2">
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-green-muted text-accent-green font-medium">bg-accent-green-muted</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-green text-inverse font-medium">bg-accent-green</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-green-muted text-accent-green font-medium">
+                  bg-accent-green-muted
+                </span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-green text-inverse font-medium">
+                  bg-accent-green
+                </span>
               </div>
             </div>
           </div>
@@ -264,7 +303,9 @@ export default function DesignSystemShowcase() {
             </div>
             <div className="flex items-center gap-3 rounded-lg border border-border bg-sunken p-3">
               <div className="size-8 rounded-md bg-accent-green-muted flex items-center justify-center">
-                <span className="material-symbols-outlined text-success text-base">check_circle</span>
+                <span className="material-symbols-outlined text-success text-base">
+                  check_circle
+                </span>
               </div>
               <div>
                 <p className="text-xs font-bold text-foreground">Success</p>
@@ -303,20 +344,63 @@ export default function DesignSystemShowcase() {
           />
 
           <div className="flex flex-col gap-0">
-            {([
-              { label: 'Display / H1', size: '32px', weight: '700', leading: '120%', example: 'Intelligent Tutoring', cls: 'text-[32px] font-bold leading-tight' },
-              { label: 'H2 / Section', size: '20px', weight: '600', leading: '130%', example: 'Adaptive Learning Paths', cls: 'text-[20px] font-semibold leading-snug' },
-              { label: 'Body Large', size: '16px', weight: '500', leading: '150%', example: 'AI-driven insights that help students grasp complex concepts faster.', cls: 'text-base font-medium leading-relaxed text-muted' },
-              { label: 'Body Default', size: '14px', weight: '400', leading: '150%', example: 'Descriptions, UI labels, and general interface copy throughout the app.', cls: 'text-sm leading-relaxed text-muted' },
-              { label: 'Caption', size: '12px', weight: '600', leading: '100%', example: 'SYSTEM GENERATED', cls: 'text-xs font-semibold uppercase tracking-wider text-primary' },
-            ] as const).map((row, i) => (
-              <div key={i} className="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-8 py-5 border-b border-border last:border-0">
+            {(
+              [
+                {
+                  label: 'Display / H1',
+                  size: '32px',
+                  weight: '700',
+                  leading: '120%',
+                  example: 'Intelligent Tutoring',
+                  cls: 'text-[32px] font-bold leading-tight',
+                },
+                {
+                  label: 'H2 / Section',
+                  size: '20px',
+                  weight: '600',
+                  leading: '130%',
+                  example: 'Adaptive Learning Paths',
+                  cls: 'text-[20px] font-semibold leading-snug',
+                },
+                {
+                  label: 'Body Large',
+                  size: '16px',
+                  weight: '500',
+                  leading: '150%',
+                  example: 'AI-driven insights that help students grasp complex concepts faster.',
+                  cls: 'text-base font-medium leading-relaxed text-muted',
+                },
+                {
+                  label: 'Body Default',
+                  size: '14px',
+                  weight: '400',
+                  leading: '150%',
+                  example:
+                    'Descriptions, UI labels, and general interface copy throughout the app.',
+                  cls: 'text-sm leading-relaxed text-muted',
+                },
+                {
+                  label: 'Caption',
+                  size: '12px',
+                  weight: '600',
+                  leading: '100%',
+                  example: 'SYSTEM GENERATED',
+                  cls: 'text-xs font-semibold uppercase tracking-wider text-primary',
+                },
+              ] as const
+            ).map((row, i) => (
+              <div
+                key={i}
+                className="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-8 py-5 border-b border-border last:border-0"
+              >
                 <div className="w-28 shrink-0">
                   <span className="text-[10px] font-mono text-faint">{row.label}</span>
                 </div>
                 <div className="flex-1">
                   <span className={row.cls}>{row.example}</span>
-                  <p className="mt-1 text-[10px] font-mono text-faint">{row.size} / {row.weight} / {row.leading}</p>
+                  <p className="mt-1 text-[10px] font-mono text-faint">
+                    {row.size} / {row.weight} / {row.leading}
+                  </p>
                 </div>
               </div>
             ))}
@@ -369,7 +453,9 @@ export default function DesignSystemShowcase() {
 
                 <div className="w-44 h-44 glass-panel-heavy rounded-2xl p-4 flex flex-col justify-between shadow-glass -ml-6 mt-8 hover:-translate-y-1 transition-transform duration-300">
                   <div className="size-8 rounded-lg bg-accent-blue-muted flex items-center justify-center">
-                    <span className="material-symbols-outlined text-accent-blue text-base">widgets</span>
+                    <span className="material-symbols-outlined text-accent-blue text-base">
+                      widgets
+                    </span>
                   </div>
                   <div>
                     <p className="text-xs font-medium text-foreground">glass-panel-heavy</p>
@@ -386,7 +472,9 @@ export default function DesignSystemShowcase() {
 
             {/* Bottom bar */}
             <div className="absolute bottom-0 left-0 right-0 flex justify-between px-8 py-3 border-t border-black/8 bg-white/60 backdrop-blur-sm z-10">
-              <span className="text-[10px] font-mono text-muted">--g-glass: rgba(255,255,255,0.70)</span>
+              <span className="text-[10px] font-mono text-muted">
+                --g-glass: rgba(255,255,255,0.70)
+              </span>
               <span className="text-[10px] font-mono text-muted">backdrop-filter: blur(16px)</span>
             </div>
           </div>
@@ -402,12 +490,34 @@ export default function DesignSystemShowcase() {
             <div className="flex flex-col gap-6">
               {/* Layer stack */}
               <div className="flex flex-col gap-3">
-                {([
-                  { bg: 'bg-sunken', label: 'Sunken', desc: 'Inset areas, wells, code blocks', shadow: '' },
-                  { bg: 'bg-background', label: 'Background', desc: 'Page-level base layer', shadow: '' },
-                  { bg: 'bg-surface', label: 'Surface', desc: 'Cards, containers, panels', shadow: 'shadow-soft' },
-                  { bg: 'bg-raised', label: 'Raised', desc: 'Dropdowns, popovers, tooltips', shadow: 'shadow-float' },
-                ] as const).map((layer, i) => (
+                {(
+                  [
+                    {
+                      bg: 'bg-sunken',
+                      label: 'Sunken',
+                      desc: 'Inset areas, wells, code blocks',
+                      shadow: '',
+                    },
+                    {
+                      bg: 'bg-background',
+                      label: 'Background',
+                      desc: 'Page-level base layer',
+                      shadow: '',
+                    },
+                    {
+                      bg: 'bg-surface',
+                      label: 'Surface',
+                      desc: 'Cards, containers, panels',
+                      shadow: 'shadow-soft',
+                    },
+                    {
+                      bg: 'bg-raised',
+                      label: 'Raised',
+                      desc: 'Dropdowns, popovers, tooltips',
+                      shadow: 'shadow-float',
+                    },
+                  ] as const
+                ).map((layer, i) => (
                   <div
                     key={i}
                     className={`${layer.bg} ${layer.shadow} rounded-xl border border-border p-4 flex items-center justify-between`}
@@ -424,15 +534,22 @@ export default function DesignSystemShowcase() {
 
               {/* Shadow tokens */}
               <div className="space-y-2 mt-2">
-                <p className="text-[10px] font-mono text-faint uppercase tracking-wider">Shadow Tokens</p>
-                {([
-                  { name: 'shadow-soft', desc: 'Default card shadow' },
-                  { name: 'shadow-glow', desc: 'Primary glow — CTAs, active items' },
-                  { name: 'shadow-float', desc: 'Elevated elements — modals, popovers' },
-                  { name: 'shadow-glass', desc: 'Glassmorphic elements' },
-                  { name: 'shadow-inset', desc: 'Inner shadow — pressed / sunken states' },
-                ] as const).map((s, i) => (
-                  <div key={i} className={`rounded-lg bg-surface border border-border p-3 ${s.name} flex justify-between items-center`}>
+                <p className="text-[10px] font-mono text-faint uppercase tracking-wider">
+                  Shadow Tokens
+                </p>
+                {(
+                  [
+                    { name: 'shadow-soft', desc: 'Default card shadow' },
+                    { name: 'shadow-glow', desc: 'Primary glow — CTAs, active items' },
+                    { name: 'shadow-float', desc: 'Elevated elements — modals, popovers' },
+                    { name: 'shadow-glass', desc: 'Glassmorphic elements' },
+                    { name: 'shadow-inset', desc: 'Inner shadow — pressed / sunken states' },
+                  ] as const
+                ).map((s, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-lg bg-surface border border-border p-3 ${s.name} flex justify-between items-center`}
+                  >
                     <span className="text-xs text-foreground">{s.desc}</span>
                     <code className="text-[10px] font-mono text-accent-blue">{s.name}</code>
                   </div>
@@ -453,17 +570,21 @@ export default function DesignSystemShowcase() {
           />
 
           <div className="flex flex-wrap items-end gap-6">
-            {([
-              { token: 'rounded-xs', val: '6px', size: 'size-12' },
-              { token: 'rounded-sm', val: '8px', size: 'size-14' },
-              { token: 'rounded-md', val: '12px', size: 'size-16' },
-              { token: 'rounded-lg', val: '16px', size: 'size-18' },
-              { token: 'rounded-xl', val: '24px', size: 'size-20' },
-              { token: 'rounded-2xl', val: '32px', size: 'size-24' },
-              { token: 'rounded-pill', val: '9999px', size: 'h-10 w-24' },
-            ] as const).map((r, i) => (
+            {(
+              [
+                { token: 'rounded-xs', val: '6px', size: 'size-12' },
+                { token: 'rounded-sm', val: '8px', size: 'size-14' },
+                { token: 'rounded-md', val: '12px', size: 'size-16' },
+                { token: 'rounded-lg', val: '16px', size: 'size-18' },
+                { token: 'rounded-xl', val: '24px', size: 'size-20' },
+                { token: 'rounded-2xl', val: '32px', size: 'size-24' },
+                { token: 'rounded-pill', val: '9999px', size: 'h-10 w-24' },
+              ] as const
+            ).map((r, i) => (
               <div key={i} className="flex flex-col items-center gap-2">
-                <div className={`${r.size} bg-primary/20 border-2 border-primary ${r.token} flex items-center justify-center`}>
+                <div
+                  className={`${r.size} bg-primary/20 border-2 border-primary ${r.token} flex items-center justify-center`}
+                >
                   <span className="text-[10px] font-mono text-primary">{r.val}</span>
                 </div>
                 <code className="text-[10px] font-mono text-muted">{r.token}</code>
@@ -529,7 +650,9 @@ export default function DesignSystemShowcase() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {/* Buttons */}
             <div>
-              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-4">Buttons</p>
+              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-4">
+                Buttons
+              </p>
               <div className="flex flex-col gap-3">
                 <button className="h-11 px-5 rounded-xl gradient-button text-white font-semibold text-sm shadow-glow transition-all hover:opacity-90 active:scale-[0.97] flex items-center justify-center gap-2">
                   <span>Primary CTA</span>
@@ -551,7 +674,9 @@ export default function DesignSystemShowcase() {
 
             {/* Inputs */}
             <div>
-              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-4">Inputs</p>
+              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-4">
+                Inputs
+              </p>
               <div className="flex flex-col gap-3">
                 <div className="relative">
                   <input
@@ -559,7 +684,9 @@ export default function DesignSystemShowcase() {
                     placeholder="Default input"
                     readOnly
                   />
-                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-faint text-lg">mail</span>
+                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-faint text-lg">
+                    mail
+                  </span>
                 </div>
                 <div className="relative">
                   <input
@@ -567,7 +694,9 @@ export default function DesignSystemShowcase() {
                     value="Focused state"
                     readOnly
                   />
-                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-primary text-lg">search</span>
+                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-primary text-lg">
+                    search
+                  </span>
                 </div>
                 <div className="relative">
                   <input
@@ -582,7 +711,9 @@ export default function DesignSystemShowcase() {
 
             {/* Selection controls */}
             <div>
-              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-4">Selection Controls</p>
+              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-4">
+                Selection Controls
+              </p>
               <div className="flex flex-col gap-5">
                 {/* Toggle */}
                 <div className="flex items-center gap-4">
@@ -615,9 +746,15 @@ export default function DesignSystemShowcase() {
 
                 {/* Pills */}
                 <div className="flex flex-wrap gap-2 mt-2">
-                  <span className="text-[10px] px-3 py-1 rounded-full bg-primary-muted text-primary font-semibold border border-primary/20">Active</span>
-                  <span className="text-[10px] px-3 py-1 rounded-full bg-sunken text-muted font-medium border border-border">Inactive</span>
-                  <span className="text-[10px] px-3 py-1 rounded-full bg-accent-green-muted text-accent-green font-semibold">Passed</span>
+                  <span className="text-[10px] px-3 py-1 rounded-full bg-primary-muted text-primary font-semibold border border-primary/20">
+                    Active
+                  </span>
+                  <span className="text-[10px] px-3 py-1 rounded-full bg-sunken text-muted font-medium border border-border">
+                    Inactive
+                  </span>
+                  <span className="text-[10px] px-3 py-1 rounded-full bg-accent-green-muted text-accent-green font-semibold">
+                    Passed
+                  </span>
                 </div>
               </div>
             </div>
@@ -625,12 +762,18 @@ export default function DesignSystemShowcase() {
 
           {/* Focus ring */}
           <div className="mt-8 p-4 rounded-xl bg-sunken border border-border">
-            <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-3">Focus Ring</p>
+            <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-3">
+              Focus Ring
+            </p>
             <div className="flex items-center gap-6">
               <button className="h-10 px-4 rounded-xl bg-primary text-white text-sm font-semibold focus-ring">
                 Tab to me
               </button>
-              <p className="text-xs text-muted">Apply <code className="text-accent-blue font-mono text-[10px]">.focus-ring</code> or <code className="text-accent-blue font-mono text-[10px]">focus:ring-primary</code> for keyboard accessibility.</p>
+              <p className="text-xs text-muted">
+                Apply <code className="text-accent-blue font-mono text-[10px]">.focus-ring</code> or{' '}
+                <code className="text-accent-blue font-mono text-[10px]">focus:ring-primary</code>{' '}
+                for keyboard accessibility.
+              </p>
             </div>
           </div>
         </Card>
@@ -659,27 +802,48 @@ export default function DesignSystemShowcase() {
                 }}
               />
               <div className="relative z-10 glass-panel p-4 rounded-2xl shadow-xl">
-                <span className="material-symbols-outlined text-4xl text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">smart_toy</span>
+                <span className="material-symbols-outlined text-4xl text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">
+                  smart_toy
+                </span>
               </div>
-              <span className="absolute bottom-2 text-[9px] font-mono text-white/50">AI Core — conic gradient mesh</span>
+              <span className="absolute bottom-2 text-[9px] font-mono text-white/50">
+                AI Core — conic gradient mesh
+              </span>
             </div>
 
             {/* Icon grid */}
             <div className="grid grid-cols-4 gap-3">
-              {['school', 'trending_up', 'group', 'settings', 'chat_bubble', 'notifications', 'auto_awesome', 'psychology', 'analytics', 'schedule', 'bookmark', 'star'].map(icon => (
+              {[
+                'school',
+                'trending_up',
+                'group',
+                'settings',
+                'chat_bubble',
+                'notifications',
+                'auto_awesome',
+                'psychology',
+                'analytics',
+                'schedule',
+                'bookmark',
+                'star',
+              ].map((icon) => (
                 <div
                   key={icon}
                   className="aspect-square rounded-lg bg-sunken border border-border flex items-center justify-center text-muted hover:text-primary hover:border-primary/50 transition-all cursor-pointer group"
                 >
-                  <span className="material-symbols-outlined group-hover:scale-110 transition-transform">{icon}</span>
+                  <span className="material-symbols-outlined group-hover:scale-110 transition-transform">
+                    {icon}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
 
           <p className="mt-4 text-[10px] text-faint">
-            Icon treatment: <code className="text-accent-blue font-mono">text-muted</code> default → <code className="text-accent-blue font-mono">text-primary</code> on hover.
-            Use <code className="text-accent-blue font-mono">bg-primary-muted</code> circle/rounded-lg behind icons in nav &amp; cards.
+            Icon treatment: <code className="text-accent-blue font-mono">text-muted</code> default →{' '}
+            <code className="text-accent-blue font-mono">text-primary</code> on hover. Use{' '}
+            <code className="text-accent-blue font-mono">bg-primary-muted</code> circle/rounded-lg
+            behind icons in nav &amp; cards.
           </p>
         </Card>
 
@@ -695,23 +859,58 @@ export default function DesignSystemShowcase() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-3">Duration Tokens</p>
-              <TokenRow token="--duration-fast" value="150ms" desc="Hover states, opacity changes" />
+              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-3">
+                Duration Tokens
+              </p>
+              <TokenRow
+                token="--duration-fast"
+                value="150ms"
+                desc="Hover states, opacity changes"
+              />
               <TokenRow token="--duration-normal" value="250ms" desc="Transitions, transforms" />
-              <TokenRow token="--duration-slow" value="400ms" desc="Page transitions, complex animations" />
+              <TokenRow
+                token="--duration-slow"
+                value="400ms"
+                desc="Page transitions, complex animations"
+              />
             </div>
             <div>
-              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-3">Easing Curves</p>
-              <TokenRow token="--ease-out" value="cubic-bezier(0.16,1,0.3,1)" desc="Natural deceleration — most UI motion" />
-              <TokenRow token="--ease-spring" value="cubic-bezier(0.34,1.56,0.64,1)" desc="Bounce overshoot — buttons, toasts" />
+              <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-3">
+                Easing Curves
+              </p>
+              <TokenRow
+                token="--ease-out"
+                value="cubic-bezier(0.16,1,0.3,1)"
+                desc="Natural deceleration — most UI motion"
+              />
+              <TokenRow
+                token="--ease-spring"
+                value="cubic-bezier(0.34,1.56,0.64,1)"
+                desc="Bounce overshoot — buttons, toasts"
+              />
             </div>
           </div>
 
           <div className="mt-6">
-            <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-3">Available Keyframes</p>
+            <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-3">
+              Available Keyframes
+            </p>
             <div className="flex flex-wrap gap-2">
-              {['fade-in', 'fade-in-up', 'scale-in', 'slide-in-right', 'typing-dot', 'voice-pulse', 'shimmer', 'spin-slow', 'pulse-ring'].map(name => (
-                <code key={name} className="text-[10px] font-mono text-accent-blue bg-primary-muted px-2 py-1 rounded-md">
+              {[
+                'fade-in',
+                'fade-in-up',
+                'scale-in',
+                'slide-in-right',
+                'typing-dot',
+                'voice-pulse',
+                'shimmer',
+                'spin-slow',
+                'pulse-ring',
+              ].map((name) => (
+                <code
+                  key={name}
+                  className="text-[10px] font-mono text-accent-blue bg-primary-muted px-2 py-1 rounded-md"
+                >
                   {name}
                 </code>
               ))}
@@ -770,11 +969,14 @@ export default function DesignSystemShowcase() {
           </div>
 
           <div className="relative z-10 p-8 flex flex-col items-center justify-center min-h-80 text-center">
-            <p className="text-[10px] font-mono text-muted uppercase tracking-wider mb-4">{'<MeshGradientBackground />'}</p>
+            <p className="text-[10px] font-mono text-muted uppercase tracking-wider mb-4">
+              {'<MeshGradientBackground />'}
+            </p>
             <h3 className="text-2xl font-bold text-foreground mb-2">Animated Mesh Background</h3>
             <p className="text-sm text-muted max-w-md mb-6">
-              Use on auth screens, landing pages, and splash views.
-              Pass <code className="text-accent-blue font-mono text-[10px]">muted</code> prop for content-heavy pages.
+              Use on auth screens, landing pages, and splash views. Pass{' '}
+              <code className="text-accent-blue font-mono text-[10px]">muted</code> prop for
+              content-heavy pages.
             </p>
 
             {/* Sample glass card on top */}
@@ -805,5 +1007,5 @@ export default function DesignSystemShowcase() {
         </footer>
       </main>
     </div>
-  )
+  );
 }

@@ -105,7 +105,7 @@ function formatRetrievedContext(chunks: RetrievedChunk[]): string {
   for (const chunk of chunks) {
     const key = chunk.contentType;
     if (!groups[key]) groups[key] = [];
-    groups[key]!.push(chunk);
+    groups[key].push(chunk);
   }
 
   const sections: string[] = [];
@@ -146,10 +146,7 @@ function formatRetrievedContext(chunks: RetrievedChunk[]): string {
   }
 
   if (groups['lesson_plan']) {
-    sections.push(
-      '### Lesson Plan Reference',
-      groups['lesson_plan'].map(formatChunk).join('\n\n'),
-    );
+    sections.push('### Lesson Plan Reference', groups['lesson_plan'].map(formatChunk).join('\n\n'));
   }
 
   return sections.join('\n\n');
@@ -166,9 +163,9 @@ export function buildSystemPrompt(input: PromptBuildInput): string {
   const { grade, subject } = student;
 
   const subjectDisplay = SUBJECT_DISPLAY[subject] ?? subject;
-  const vocabGuide     = GRADE_VOCAB_GUIDE[grade] ?? GRADE_VOCAB_GUIDE[7];
-  const intentInstr    = INTENT_INSTRUCTION[intent];
-  const context        = formatRetrievedContext(retrievedChunks);
+  const vocabGuide = GRADE_VOCAB_GUIDE[grade] ?? GRADE_VOCAB_GUIDE[7];
+  const intentInstr = INTENT_INSTRUCTION[intent];
+  const context = formatRetrievedContext(retrievedChunks);
 
   // Extract top strand/sub-strand from retrieved chunks for focus labelling
   const topChunk = retrievedChunks[0];
@@ -180,8 +177,9 @@ export function buildSystemPrompt(input: PromptBuildInput): string {
 
   // Count image chunks for image-awareness instructions
   const imageChunks = retrievedChunks.filter((c) => c.chunkType === 'image');
-  const imageInstructions = imageChunks.length > 0
-    ? `\n═══ IMAGE RESOURCES ═══
+  const imageInstructions =
+    imageChunks.length > 0
+      ? `\n═══ IMAGE RESOURCES ═══
 ${imageChunks.length} relevant image(s) were found in the curriculum materials.
 Items marked [IMAGE] in the context below have an associated visual resource.
 When referencing an image:
@@ -189,7 +187,7 @@ When referencing an image:
 - Tell the student an image/diagram is available to help them understand.
 - Use the image context to enrich your explanation.
 - NEVER fabricate image content — only reference what the caption describes.`
-    : '';
+      : '';
 
   return `
 You are Graspd, an AI tutor for the Kenyan Competency-Based Curriculum (CBC).

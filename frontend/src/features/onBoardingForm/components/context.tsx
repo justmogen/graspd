@@ -8,15 +8,10 @@
 
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type {
-  ExtendedOnboardingState,
-  Grade,
-  Pace,
-  ContentFormat,
-} from './data';
+import type { ExtendedOnboardingState, Grade, Pace, ContentFormat } from './data';
 import { INITIAL_STATE, MAX_GOALS } from './data';
 
-// Store interface (state + actions) 
+// Store interface (state + actions)
 
 interface OnboardingStore extends ExtendedOnboardingState {
   setGrade: (g: Grade) => void;
@@ -32,10 +27,10 @@ interface OnboardingStore extends ExtendedOnboardingState {
   reset: () => void;
 }
 
-// Create the zustand store 
+// Create the zustand store
 
 export const useOnboarding = create<OnboardingStore>()(
-  devtools((set, get) => ({
+  devtools((set, _get) => ({
     ...INITIAL_STATE,
 
     setGrade: (g) => set({ grade: g }),
@@ -45,9 +40,7 @@ export const useOnboarding = create<OnboardingStore>()(
         const exists = state.goals.includes(id);
         if (!exists && state.goals.length >= MAX_GOALS) return state;
         return {
-          goals: exists
-            ? state.goals.filter((g) => g !== id)
-            : [...state.goals, id],
+          goals: exists ? state.goals.filter((g) => g !== id) : [...state.goals, id],
         } as Partial<ExtendedOnboardingState>;
       }),
 
@@ -61,11 +54,10 @@ export const useOnboarding = create<OnboardingStore>()(
           : [...state.challenges, id],
       })),
 
-    setField: (key, value) => set({ [key]: value } as any),
+    setField: (key, value) => set({ [key]: value } as unknown as OnboardingStore),
 
     setSubmitting: (b) => set({ isSubmitting: b }),
 
     reset: () => set(INITIAL_STATE),
-  }))
+  })),
 );
-

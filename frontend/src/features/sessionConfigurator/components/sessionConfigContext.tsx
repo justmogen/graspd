@@ -1,10 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  useCallback,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
 import type { SessionModeId } from '../types/session';
 
 interface State {
@@ -25,7 +19,7 @@ export function SessionConfiguratorProvider({ children }: { children: ReactNode 
   const [subject, setSubject] = useState('Mathematics');
 
   const initializeSession = useCallback(() => {
-    console.log('start session', { activeMode, difficulty, subject });
+    console.warn('start session', { activeMode, difficulty, subject });
     // navigation / API call etc.
   }, [activeMode, difficulty, subject]);
 

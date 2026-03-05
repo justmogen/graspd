@@ -1,0 +1,23 @@
+# .editorconfig — universal baseline for every editor/IDE.
+# VS Code, WebStorm, Vim, etc. all respect this automatically.
+# Same indentation & line endings
+
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 2
+end_of_line = lf
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+[*.md]
+# Don't trim trailing spaces in markdown (two spaces = line break)
+trim_trailing_whitespace = false
+
+[*.{yml,yaml}]
+indent_size = 2
+
+[Makefile]
+indent_style = tab

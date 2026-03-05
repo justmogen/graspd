@@ -9,7 +9,8 @@
  *       already aligned with ExtendedOnboardingState.
  */
 
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { Sparkles, ArrowRight } from 'lucide-react';
 import { useOnboarding } from './context';
 import type { Grade, Pace, ContentFormat } from './data';
@@ -39,7 +40,7 @@ export function OnboardingForm() {
 
   // ── Submit handler ───────────────────────────────────────────────────────
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
     setSubmitting(true);
@@ -56,7 +57,7 @@ export function OnboardingForm() {
         platform: 'web-v1',
       };
 
-      console.log('🚀 Dispatching Onboarding Payload:', payload);
+      console.warn('🚀 Dispatching Onboarding Payload:', payload);
 
       // TODO: Uncomment when backend is ready:
       // await api.post('/api/user/onboarding', payload);
@@ -76,10 +77,8 @@ export function OnboardingForm() {
 
   return (
     <div className="w-full max-w-3xl animate-in fade-in slide-in-from-bottom-6 duration-700">
-
       {/* ── Glassmorphism container ── */}
       <div className="glass-card relative overflow-hidden p-8 sm:p-12">
-
         {/* Subtle brand accent — decorative only */}
         <div
           className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none select-none"
@@ -95,29 +94,20 @@ export function OnboardingForm() {
             graspd
           </div>
           <h1 className="text-4xl sm:text-5xl font-extrabold text-foreground tracking-tight mb-4">
-            Welcome to your{' '}
-            <span className="gradient-text">GeniusPath</span>!
+            Welcome to your <span className="gradient-text">GeniusPath</span>!
           </h1>
           <p className="text-muted text-base max-w-lg mx-auto leading-relaxed">
-            We’ll customize your AI tutor based on your grade, goals, and
-            unique learning style.
+            We’ll customize your AI tutor based on your grade, goals, and unique learning style.
           </p>
         </header>
 
         {/* ── Form ── */}
         <form onSubmit={handleSubmit} className="space-y-14 relative z-10">
-
           {/* 1. Grade selection */}
-          <GradeSelector
-            selected={grade}
-            onSelect={(val: Grade) => setGrade(val)}
-          />
+          <GradeSelector selected={grade} onSelect={(val: Grade) => setGrade(val)} />
 
           {/* 2. Goal selection (multi-select, max 3) */}
-          <GoalSelector
-            selected={goals}
-            onToggle={toggleGoal}
-          />
+          <GoalSelector selected={goals} onToggle={toggleGoal} />
 
           {/* 3. Learning-style preferences */}
           <PreferenceSelector
@@ -129,16 +119,11 @@ export function OnboardingForm() {
           />
 
           {/* 4. Challenge identification for personalised AI support */}
-          <ChallengeSelector
-            selected={challenges}
-            onToggle={toggleChallenge}
-          />
+          <ChallengeSelector selected={challenges} onToggle={toggleChallenge} />
 
           {/* ── CTA ── */}
           <div className="pt-6 border-t border-border">
-            {submitError && (
-              <p className="text-sm text-error text-center mb-4">{submitError}</p>
-            )}
+            {submitError && <p className="text-sm text-error text-center mb-4">{submitError}</p>}
 
             <button
               type="submit"
@@ -166,7 +151,6 @@ export function OnboardingForm() {
               )}
             </button>
           </div>
-
         </form>
       </div>
 
@@ -176,7 +160,6 @@ export function OnboardingForm() {
         <div className="w-2 h-2 rounded-full bg-border" />
         <div className="w-2 h-2 rounded-full bg-border" />
       </div>
-
     </div>
   );
 }
