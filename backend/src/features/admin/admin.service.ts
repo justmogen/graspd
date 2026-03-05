@@ -44,13 +44,13 @@ export async function uploadDocument(
   const [doc] = await db
     .insert(curriculumDocuments)
     .values({
-      filePath:     storagePath,
+      filePath:storagePath,
       fileHash,
-      grade:        body.grade,
-      subject:      body.subject,
-      contentType:  body.contentType,
-      term:         body.term,
-      year:         body.year,
+      grade:body.grade,
+      subject:body.subject,
+      contentType:body.contentType,
+      term:body.term,
+      year:body.year,
       title,
       storagePath,
       parseStatus:  'pending',

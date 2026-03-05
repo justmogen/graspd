@@ -1,7 +1,7 @@
 /**
- * client.ts
+ * .ts
  *
- * Single Drizzle ORM client instance shared across the entire backend.
+ * Single Drizzle ORM  instance shared across the entire backend.
  * Uses the `pg` pool (node-postgres) with the DATABASE_URL from environment.
  *
  * The pool is kept alive for the lifetime of the process — suitable for
@@ -14,7 +14,7 @@ import { Pool } from 'pg';
 import * as schema from './schema.js';
 
 if (!process.env.DATABASE_URL) {
-  throw new Error('[db/client] DATABASE_URL environment variable is not set.');
+  throw new Error('[db/] DATABASE_URL environment variable is not set.');
 }
 
 const pool = new Pool({
@@ -26,10 +26,10 @@ const pool = new Pool({
 });
 
 // Prevent uncaught pool errors from crashing the process.
-// Idle clients that encounter errors emit on the pool — without this
+// Idle s that encounter errors emit on the pool — without this
 // handler, Node treats them as unhandled and terminates.
 pool.on('error', (err) => {
-  console.error('[db/pool] Unexpected idle client error:', err.message);
+  console.error('[db/pool] Unexpected idle  error:', err.message);
 });
 
 const db = drizzle(pool, { schema });
