@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev, master]
+
+jobs:
+  lint-and-typecheck:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck frontend
+        run: pnpm --filter frontend typecheck
+
+      - name: Typecheck backend
+        run: pnpm --filter graspd typecheck
+
+      - name: Lint frontend
+        run: pnpm --filter frontend lint
+
+      - name: Lint backend
+        run: pnpm --filter graspd lint
+
+      - name: Format check
+        run: pnpm format:check

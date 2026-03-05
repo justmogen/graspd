@@ -62,12 +62,8 @@ export function LoginCard({ onContinue }: LoginCardProps) {
         <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20">
           <Sparkles size={22} className="text-primary" />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Welcome to Graspd
-        </h1>
-        <p className="mt-2 text-sm text-muted">
-          Sign in to continue your learning journey
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Welcome to Graspd</h1>
+        <p className="mt-2 text-sm text-muted">Sign in to continue your learning journey</p>
       </div>
 
       {/* ── Email input + Continue button ─────────────────────── */}
@@ -86,7 +82,7 @@ export function LoginCard({ onContinue }: LoginCardProps) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && email) handleSendCode();
+              if (e.key === 'Enter' && email) void handleSendCode();
             }}
             placeholder="student@university.edu"
             autoComplete="email"
@@ -121,17 +117,11 @@ export function LoginCard({ onContinue }: LoginCardProps) {
       {/* ── Legal ──────────────────────────────────────────────── */}
       <p className="mt-8 text-center text-xs leading-relaxed text-faint">
         By continuing you agree to our{' '}
-        <a
-          href="#"
-          className="text-primary underline-offset-4 hover:underline"
-        >
+        <a href="/terms" className="text-primary underline-offset-4 hover:underline">
           Terms
         </a>{' '}
         and{' '}
-        <a
-          href="#"
-          className="text-primary underline-offset-4 hover:underline"
-        >
+        <a href="/privacy" className="text-primary underline-offset-4 hover:underline">
           Privacy Policy
         </a>
       </p>

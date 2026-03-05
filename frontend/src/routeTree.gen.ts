@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as UploadDashboardIndexRouteImport } from './routes/uploadDashboard/index'
+import { Route as TutoringIndexRouteImport } from './routes/tutoring/index'
 import { Route as SessionConfigIndexRouteImport } from './routes/sessionConfig/index'
 import { Route as OnBoardingFormIndexRouteImport } from './routes/onBoardingForm/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const UploadDashboardIndexRoute = UploadDashboardIndexRouteImport.update({
   id: '/uploadDashboard/',
   path: '/uploadDashboard/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TutoringIndexRoute = TutoringIndexRouteImport.update({
+  id: '/tutoring/',
+  path: '/tutoring/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SessionConfigIndexRoute = SessionConfigIndexRouteImport.update({
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof DashboardIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
+  '/tutoring/': typeof TutoringIndexRoute
   '/uploadDashboard/': typeof UploadDashboardIndexRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardIndexRoute
   '/onBoardingForm': typeof OnBoardingFormIndexRoute
   '/sessionConfig': typeof SessionConfigIndexRoute
+  '/tutoring': typeof TutoringIndexRoute
   '/uploadDashboard': typeof UploadDashboardIndexRoute
 }
 export interface FileRoutesById {
@@ -70,6 +78,7 @@ export interface FileRoutesById {
   '/dashboard/': typeof DashboardIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
+  '/tutoring/': typeof TutoringIndexRoute
   '/uploadDashboard/': typeof UploadDashboardIndexRoute
 }
 export interface FileRouteTypes {
@@ -80,6 +89,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/onBoardingForm/'
     | '/sessionConfig/'
+    | '/tutoring/'
     | '/uploadDashboard/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -88,6 +98,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/onBoardingForm'
     | '/sessionConfig'
+    | '/tutoring'
     | '/uploadDashboard'
   id:
     | '__root__'
@@ -96,6 +107,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/onBoardingForm/'
     | '/sessionConfig/'
+    | '/tutoring/'
     | '/uploadDashboard/'
   fileRoutesById: FileRoutesById
 }
@@ -105,6 +117,7 @@ export interface RootRouteChildren {
   DashboardIndexRoute: typeof DashboardIndexRoute
   OnBoardingFormIndexRoute: typeof OnBoardingFormIndexRoute
   SessionConfigIndexRoute: typeof SessionConfigIndexRoute
+  TutoringIndexRoute: typeof TutoringIndexRoute
   UploadDashboardIndexRoute: typeof UploadDashboardIndexRoute
 }
 
@@ -122,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/uploadDashboard'
       fullPath: '/uploadDashboard/'
       preLoaderRoute: typeof UploadDashboardIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tutoring/': {
+      id: '/tutoring/'
+      path: '/tutoring'
+      fullPath: '/tutoring/'
+      preLoaderRoute: typeof TutoringIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sessionConfig/': {
@@ -161,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardIndexRoute: DashboardIndexRoute,
   OnBoardingFormIndexRoute: OnBoardingFormIndexRoute,
   SessionConfigIndexRoute: SessionConfigIndexRoute,
+  TutoringIndexRoute: TutoringIndexRoute,
   UploadDashboardIndexRoute: UploadDashboardIndexRoute,
 }
 export const routeTree = rootRouteImport

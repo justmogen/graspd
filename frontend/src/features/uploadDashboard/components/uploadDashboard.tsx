@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { StatCard } from './statCard';
 import { FileDropzone } from './fileDropZone';
 import { ProcessingQueue } from './processingQueue';
@@ -17,28 +17,28 @@ import {
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
 type UploadStatus = 'idle' | 'uploading' | 'success' | 'error';
-type RetryStatus  = 'idle' | 'retrying' | 'retried' | 'error';
+type RetryStatus = 'idle' | 'retrying' | 'retried' | 'error';
 
 // ─── Component ─────────────────────────────────────────────────────────────────
 
 export function UploadDashboard() {
   // Form state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [grade, setGrade]               = useState<GradeValue>(7);
-  const [subject, setSubject]           = useState<SubjectValue>('mathematics');
-  const [contentType, setContentType]   = useState<ContentTypeValue>('notes');
+  const [grade, setGrade] = useState<GradeValue>(7);
+  const [subject, setSubject] = useState<SubjectValue>('mathematics');
+  const [contentType, setContentType] = useState<ContentTypeValue>('notes');
 
   // Upload flow
-  const [status, setStatus]             = useState<UploadStatus>('idle');
+  const [status, setStatus] = useState<UploadStatus>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Track last uploaded document for Retry
-  const [lastDocId, setLastDocId]       = useState<string | null>(null);
-  const [pipelineRetryStatus, setPipelineRetryStatus]   = useState<RetryStatus>('idle');
+  const [lastDocId, setLastDocId] = useState<string | null>(null);
+  const [pipelineRetryStatus, setPipelineRetryStatus] = useState<RetryStatus>('idle');
   const [pipelineRetryMessage, setPipelineRetryMessage] = useState<string | null>(null);
 
   const isUploading = status === 'uploading';
-  const isRetrying  = pipelineRetryStatus === 'retrying';
+  const isRetrying = pipelineRetryStatus === 'retrying';
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -104,35 +104,54 @@ export function UploadDashboard() {
 
   return (
     <main className="flex-1 flex flex-col min-h-screen bg-background">
-
       {/* ── Header ── */}
       <header className="h-16 border-b border-border bg-glass backdrop-blur-md sticky top-0 z-40 px-8 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <h1 className="text-lg font-semibold text-foreground">Admin Document Portal</h1>
           <div className="flex items-center gap-2 px-3 py-1 bg-accent-green-muted rounded-full border border-accent-green/20">
             <span className="w-2 h-2 rounded-full bg-accent-green animate-pulse" />
-            <span className="text-[10px] uppercase tracking-wider font-bold text-accent-green">Pipeline Active</span>
+            <span className="text-[10px] uppercase tracking-wider font-bold text-accent-green">
+              Pipeline Active
+            </span>
           </div>
         </div>
       </header>
 
       <div className="p-8 space-y-8 max-w-7xl mx-auto w-full">
-
         {/* ── Stats ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="Total Docs"    value="1,248" trend="+12.5%"    icon="description" color="primary" />
-          <StatCard title="Vector Chunks" value="42.8k" subValue="v4.2"   icon="dataset"     color="amber"   />
-          <StatCard title="QA Pairs"      value="8,102" trend="98% Acc"   icon="psychology"  color="green"   />
-          <StatCard title="Parse Queue"   value="14"    subValue="3 Pending" icon="queue"    color="blue"    />
+          <StatCard
+            title="Total Docs"
+            value="1,248"
+            trend="+12.5%"
+            icon="description"
+            color="primary"
+          />
+          <StatCard
+            title="Vector Chunks"
+            value="42.8k"
+            subValue="v4.2"
+            icon="dataset"
+            color="amber"
+          />
+          <StatCard
+            title="QA Pairs"
+            value="8,102"
+            trend="98% Acc"
+            icon="psychology"
+            color="green"
+          />
+          <StatCard title="Parse Queue" value="14" subValue="3 Pending" icon="queue" color="blue" />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-
           {/* ── Upload Form ── */}
           <section className="lg:col-span-7 space-y-6">
             <div className="bg-surface border border-border rounded-xl p-8 shadow-soft">
               <div className="mb-8">
-                <h2 className="text-xl font-semibold text-foreground">Upload Curriculum Document</h2>
+                <h2 className="text-xl font-semibold text-foreground">
+                  Upload Curriculum Document
+                </h2>
                 <p className="text-sm text-muted mt-1">
                   Files will be automatically chunked and embedded for AI retrieval.
                 </p>
@@ -207,7 +226,9 @@ export function UploadDashboard() {
                   <button
                     type="button"
                     disabled={isUploading}
-                    onClick={handleIngest}
+                    onClick={() => {
+                      void handleIngest();
+                    }}
                     className="px-6 py-2.5 rounded-md border border-primary/40 text-primary hover:bg-primary-muted transition-all font-medium text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <span className="material-symbols-outlined text-sm">refresh</span>
@@ -220,7 +241,9 @@ export function UploadDashboard() {
                   <button
                     type="button"
                     disabled={pipelineRetryStatus === 'retrying' || isUploading}
-                    onClick={handlePipelineRetry}
+                    onClick={() => {
+                      void handlePipelineRetry();
+                    }}
                     className="px-6 py-2.5 rounded-md border border-primary/40 text-primary hover:bg-primary-muted transition-all font-medium text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {pipelineRetryStatus === 'retrying' ? (
@@ -240,7 +263,9 @@ export function UploadDashboard() {
                 <button
                   type="button"
                   disabled={isUploading || !selectedFile || isRetrying}
-                  onClick={handleIngest}
+                  onClick={() => {
+                    void handleIngest();
+                  }}
                   className="px-8 py-2.5 rounded-md bg-primary text-inverse hover:bg-primary-hover shadow-glow transition-all font-medium text-sm flex items-center gap-2 disabled:bg-muted disabled:shadow-none disabled:cursor-not-allowed"
                 >
                   {isUploading ? (
@@ -261,17 +286,22 @@ export function UploadDashboard() {
             {/* Live Pipeline Log (visual indicator) */}
             <div className="bg-surface rounded-xl p-6 border border-border">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xs font-bold text-foreground uppercase tracking-widest">Live Pipeline Logs</h3>
+                <h3 className="text-xs font-bold text-foreground uppercase tracking-widest">
+                  Live Pipeline Logs
+                </h3>
                 <div className="flex gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-border" />
                   <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                 </div>
               </div>
               <div className="font-mono text-[11px] text-muted space-y-1.5 bg-sunken p-4 rounded-lg">
-                <p><span className="text-primary/60">[14:02:11]</span> Worker #421 initialized curriculum_parser_v3.2</p>
                 <p>
-                  <span className="text-primary/60">[14:02:15]</span>{' '}
-                  PDF stream opened: {selectedFile?.name ?? 'idle'}
+                  <span className="text-primary/60">[14:02:11]</span> Worker #421 initialized
+                  curriculum_parser_v3.2
+                </p>
+                <p>
+                  <span className="text-primary/60">[14:02:15]</span> PDF stream opened:{' '}
+                  {selectedFile?.name ?? 'idle'}
                 </p>
               </div>
             </div>

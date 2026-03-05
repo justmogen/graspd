@@ -1,0 +1,23 @@
+#!/bin/sh
+# commit-msg: enforce Conventional Commits format.
+#
+# Valid types: feat, fix, chore, docs, style, refactor, perf, test, build, ci, revert
+# Examples:
+#   feat(tutoring): add streaming chat panel
+#   fix(auth): handle expired session tokens
+#   chore: update pnpm lockfile
+
+commit_regex='^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\([a-z0-9/-]+\))?(!)?: .{1,100}$'
+commit_msg=$(cat "$1")
+
+if ! echo "$commit_msg" | grep -qE "$commit_regex"; then
+  echo ""
+  echo "✗ Invalid commit message format."
+  echo ""
+  echo "  Expected: <type>(<scope>): <description>"
+  echo "  Example:  feat(tutoring): add streaming chat panel"
+  echo ""
+  echo "  Valid types: feat | fix | chore | docs | style | refactor | perf | test | build | ci | revert"
+  echo ""
+  exit 1
+fi

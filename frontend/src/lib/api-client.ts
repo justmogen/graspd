@@ -6,25 +6,33 @@
  * can display `error.message` directly.
  */
 
-const BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
+const BASE: string =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:8080';
 
 // ─── Error class ──────────────────────────────────────────────────────────────
 
 export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-    public details?: Record<string, unknown>,
-  ) {
+  status: number;
+  details?: Record<string, unknown>;
+
+  constructor(status: number, message: string, details?: Record<string, unknown>) {
     super(message);
     this.name = 'ApiError';
+    this.status = status;
+    this.details = details;
   }
 }
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
+interface ErrorBody {
+  error?: string;
+  message?: string;
+  details?: Record<string, unknown>;
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
-  const body = await res.json().catch(() => ({}));
+  const body = (await res.json().catch(() => ({}))) as ErrorBody;
 
   if (!res.ok) {
     throw new ApiError(
@@ -35,6 +43,36 @@ async function handleResponse<T>(res: Response): Promise<T> {
   }
 
   return body as T;
+}
+
+/**
+ * Stream a POST request and yield text chunks as they arrive.
+ * Uses native fetch so it works in the browser with ReadableStream.
+ */
+export async function* apiStream(
+  path: string,
+  body: unknown,
+): AsyncGenerator<string, void, unknown> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const errBody = (await res.json().catch(() => ({}))) as ErrorBody;
+    throw new ApiError(res.status, errBody.error ?? res.statusText, errBody.details);
+  }
+
+  const reader = res.body?.getReader();
+  if (!reader) throw new Error('No response body');
+
+  const decoder = new TextDecoder();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    yield decoder.decode(value, { stream: true });
+  }
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -67,3 +105,11 @@ export async function del<T = unknown>(path: string): Promise<T> {
   const res = await fetch(`${BASE}${path}`, { method: 'DELETE' });
   return handleResponse<T>(res);
 }
+
+// ─── Backwards-compatibility aliases ─────────────────────────────────────────
+
+/** Alias of {@link get} — kept for tutoring/upload consumers. */
+export const apiFetch = get;
+
+/** Alias of {@link post} — kept for upload consumers. */
+export const apiPost = post;

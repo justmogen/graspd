@@ -1,0 +1,19 @@
+# Build outputs
+frontend/dist
+backend/dist
+
+# Dependencies
+**/node_modules
+
+# Generated files
+frontend/src/routeTree.gen.ts
+
+# Drizzle migrations (SQL kept as-is)
+backend/drizzle
+
+# Lockfiles
+pnpm-lock.yaml
+
+# Env files
+.env
+.env.*
