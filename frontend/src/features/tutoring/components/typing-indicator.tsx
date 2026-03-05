@@ -11,7 +11,7 @@ export function TypingIndicator() {
   return (
     <div className="flex items-start gap-3.5 max-w-4xl">
       {/* Bot avatar — dimmed to suggest "thinking" */}
-      <div className="gradient-primary flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl opacity-70 shadow-md shadow-primary/15">
+      <div className="gradient-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl opacity-70 shadow-md shadow-primary/15">
         <Bot size={18} className="text-inverse" />
       </div>
 

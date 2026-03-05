@@ -1,4 +1,5 @@
 import type { ChangeEvent } from 'react';
+import { StatefulButton } from '@/components/ui/stateful-button';
 
 export interface TuningPanelProps {
   difficulty: number;
@@ -42,13 +43,11 @@ export function TuningPanel({
   };
 
   return (
-    <section className="bg-surface rounded-xl p-6 lg:p-8 border border-border shadow-soft flex flex-col justify-between h-full">
+    <section className="bg-surface rounded-xl p-6 lg:p-8 border border-border shadow-soft flex flex-col">
       <div className="space-y-8">
         <div className="flex items-center gap-3">
           <span className="material-symbols-outlined text-accent-coral">tune</span>
-          <h2 className="text-lg font-bold text-foreground tracking-wide">
-            Fine‑Tuning
-          </h2>
+          <h2 className="text-lg font-bold text-foreground tracking-wide">Fine‑Tuning</h2>
           <div className="h-px flex-1 bg-border" />
         </div>
 
@@ -62,10 +61,10 @@ export function TuningPanel({
                 {difficulty >= 80
                   ? 'Expert'
                   : difficulty >= 50
-                  ? 'Advanced'
-                  : difficulty >= 25
-                  ? 'Intermediate'
-                  : 'Beginner'}
+                    ? 'Advanced'
+                    : difficulty >= 25
+                      ? 'Intermediate'
+                      : 'Beginner'}
               </span>
             </div>
             <input
@@ -90,7 +89,7 @@ export function TuningPanel({
               onChange={handleSubject}
               className="w-full bg-sunken border border-border rounded-sm p-3 text-foreground font-medium outline-none focus:border-primary transition-colors cursor-pointer"
             >
-              {subjects.map(s => (
+              {subjects.map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
@@ -110,15 +109,16 @@ export function TuningPanel({
           </span>
         </div>
 
-        <button
+        <StatefulButton
           onClick={() => onInitialize?.()}
-          className="w-full md:w-auto px-10 py-4 rounded-md bg-primary hover:bg-primary-hover text-inverse font-bold shadow-glow transition-all active:scale-95 flex items-center justify-center gap-2 group"
+          variant="primary"
+          className="w-full md:w-auto px-10 py-4 flex items-center justify-center gap-2"
         >
           Initialize Session
           <span className="material-symbols-outlined group-hover:translate-x-1 transition-transform">
             arrow_forward
           </span>
-        </button>
+        </StatefulButton>
       </div>
     </section>
   );

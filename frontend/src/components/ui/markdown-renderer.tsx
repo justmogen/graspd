@@ -104,7 +104,7 @@ const components = {
   // Blockquotes
   blockquote: ({ children, ...props }: ComponentPropsWithoutRef<'blockquote'>) => (
     <blockquote
-      className="mb-3 border-l-4 border-primary/40 bg-primary/[0.04] py-2 pl-4 pr-3 text-muted italic"
+      className="mb-3 border-l-4 border-primary/40 bg-primary/4 py-2 pl-4 pr-3 text-muted italic"
       {...props}
     >
       {children}
