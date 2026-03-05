@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { cn } from '@/lib/cn';
 import type { SessionModeId, AccentColor } from '../types/session';
 import { ACCENT_STYLES } from '../types/session';
 
@@ -12,8 +13,6 @@ interface Props {
   isActive: boolean;
   onSelect: (id: SessionModeId) => void;
 }
-
-const classNames = (...classes: string[]) => classes.filter(Boolean).join(' ');
 
 export const ModeCard = memo(function ModeCard({
   id,
@@ -36,7 +35,7 @@ export const ModeCard = memo(function ModeCard({
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') onSelect(id);
       }}
-      className={classNames(
+      className={cn(
         'relative p-6 cursor-pointer transition-all duration-normal border rounded-xl group',
         isActive
           ? 'bg-surface border-primary shadow-glow ring-2 ring-primary/5'
@@ -45,7 +44,7 @@ export const ModeCard = memo(function ModeCard({
     >
       <div className="absolute top-4 right-4">
         <div
-          className={classNames(
+          className={cn(
             'w-5 h-5 rounded-full border flex items-center justify-center transition-colors',
             isActive ? 'bg-primary border-primary' : 'border-border',
           )}
@@ -55,7 +54,7 @@ export const ModeCard = memo(function ModeCard({
       </div>
 
       <div
-        className={classNames(
+        className={cn(
           'w-12 h-12 rounded-md flex items-center justify-center mb-4 border transition-transform group-hover:scale-110',
           accentClass,
         )}

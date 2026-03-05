@@ -1,21 +1,21 @@
-/**
- * Calls GET /api/rag/topics?grade=X&subject=Y and returns
- * the strands/sub-strands populated from ingested curriculum data.
- *
- * Results are cached per grade+subject combination with a 5-minute
- * stale time (topic trees don't change often).
- */
-
 import { useQuery } from '@tanstack/react-query';
 
-import { apiFetch } from '@/lib/api-client';
-import type { TopicsResponse } from '../types';
+import * as ragApi from '@/features/rag/api/rag.api';
+
+// ─── Query Keys ───────────────────────────────────────────────────────────────
+// Centralised here so any hook can invalidate related keys.
+
+export const ragKeys = {
+  topics: (grade: number, subject: string) => ['rag', 'topics', grade, subject] as const,
+};
+
+// ─── Hooks ────────────────────────────────────────────────────────────────────
 
 export function useTopics(grade: number, subject: string) {
-  return useQuery<TopicsResponse>({
-    queryKey: ['topics', grade, subject],
-    queryFn: () => apiFetch<TopicsResponse>(`/rag/topics?grade=${grade}&subject=${subject}`),
-    staleTime: 5 * 60 * 1000, // 5 minutes
+  return useQuery({
+    queryKey: ragKeys.topics(grade, subject),
+    queryFn: () => ragApi.getTopics(grade, subject),
+    staleTime: 5 * 60 * 1000,
     enabled: !!grade && !!subject,
   });
 }

@@ -1,5 +1,4 @@
-
-
+import { cn } from '@/lib/cn';
 import { FileText, ImageIcon, Puzzle, Gauge } from 'lucide-react';
 import type { Pace, ContentFormat } from '../data';
 import { PACE_OPTIONS, FORMAT_OPTIONS } from '../data';
@@ -7,8 +6,8 @@ import type { ElementType } from 'react';
 
 // Icon map for content-format options (kept local — display concern)
 const FORMAT_ICONS: Record<ContentFormat, ElementType> = {
-  text:        FileText,
-  visual:      ImageIcon,
+  text: FileText,
+  visual: ImageIcon,
   interactive: Puzzle,
 };
 
@@ -27,7 +26,6 @@ export default function PreferenceSelector({ pace, format, onChange }: Props) {
       </h2>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
         {/* ── Pace ── */}
         <fieldset className="space-y-2">
           <legend className="text-xs font-bold text-faint uppercase tracking-widest mb-3">
@@ -40,24 +38,21 @@ export default function PreferenceSelector({ pace, format, onChange }: Props) {
               aria-checked={pace === item.id ? 'true' : 'false'}
               tabIndex={0}
               onClick={() => onChange('pace', item.id)}
-              onKeyDown={(e) =>
-                (e.key === 'Enter' || e.key === ' ') && onChange('pace', item.id)
-              }
-              className={`
-                flex items-center justify-between px-4 py-3 rounded-xl border-2
-                cursor-pointer outline-none transition-all duration-200
-                focus-visible:ring-2 focus-visible:ring-primary/30
-                ${
-                  pace === item.id
-                    ? 'border-primary bg-primary-muted'
-                    : 'border-border bg-surface hover:border-border-hover hover:bg-raised'
-                }
-              `}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onChange('pace', item.id)}
+              className={cn(
+                'flex items-center justify-between px-4 py-3 rounded-xl border-2',
+                'cursor-pointer outline-none transition-all duration-200',
+                'focus-visible:ring-2 focus-visible:ring-primary/30',
+                pace === item.id
+                  ? 'border-primary bg-primary-muted'
+                  : 'border-border bg-surface hover:border-border-hover hover:bg-raised',
+              )}
             >
               <span
-                className={`text-sm font-semibold ${
-                  pace === item.id ? 'text-primary' : 'text-foreground'
-                }`}
+                className={cn(
+                  'text-sm font-semibold',
+                  pace === item.id ? 'text-primary' : 'text-foreground',
+                )}
               >
                 {item.label}
               </span>
@@ -83,34 +78,30 @@ export default function PreferenceSelector({ pace, format, onChange }: Props) {
                 onKeyDown={(e) =>
                   (e.key === 'Enter' || e.key === ' ') && onChange('format', item.id)
                 }
-                className={`
-                  flex items-center justify-between px-4 py-3 rounded-xl border-2
-                  cursor-pointer outline-none transition-all duration-200
-                  focus-visible:ring-2 focus-visible:ring-primary/30
-                  ${
-                    format === item.id
-                      ? 'border-primary bg-primary-muted'
-                      : 'border-border bg-surface hover:border-border-hover hover:bg-raised'
-                  }
-                `}
+                className={cn(
+                  'flex items-center justify-between px-4 py-3 rounded-xl border-2',
+                  'cursor-pointer outline-none transition-all duration-200',
+                  'focus-visible:ring-2 focus-visible:ring-primary/30',
+                  format === item.id
+                    ? 'border-primary bg-primary-muted'
+                    : 'border-border bg-surface hover:border-border-hover hover:bg-raised',
+                )}
               >
                 <span
-                  className={`text-sm font-semibold ${
-                    format === item.id ? 'text-primary' : 'text-foreground'
-                  }`}
+                  className={cn(
+                    'text-sm font-semibold',
+                    format === item.id ? 'text-primary' : 'text-foreground',
+                  )}
                 >
                   {item.label}
                 </span>
                 <Icon
-                  className={`w-4 h-4 ${
-                    format === item.id ? 'text-primary' : 'text-faint'
-                  }`}
+                  className={cn('w-4 h-4', format === item.id ? 'text-primary' : 'text-faint')}
                 />
               </div>
             );
           })}
         </fieldset>
-
       </div>
     </section>
   );

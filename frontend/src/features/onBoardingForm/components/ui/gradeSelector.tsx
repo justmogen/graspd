@@ -12,6 +12,7 @@
 
 import { useRef } from 'react';
 import { School, Check } from 'lucide-react';
+import { cn } from '@/lib/cn';
 import type { Grade } from '../data';
 import { GRADE_CONFIGS } from '../data';
 
@@ -26,7 +27,6 @@ export default function GradeSelector({ selected, onSelect }: Props) {
 
   return (
     <section className="space-y-3">
-
       {/* ── Section header ── */}
       <div className="flex items-center justify-between px-1">
         <h2 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -58,17 +58,13 @@ export default function GradeSelector({ selected, onSelect }: Props) {
                 type="button"
                 onClick={() => onSelect(grade.id)}
                 aria-pressed={isActive ? 'true' : 'false'}
-                className={`
-                  shrink-0 w-32 snap-start relative p-5 rounded-xl
-                  border-2 cursor-pointer text-center
-                  outline-none focus-visible:ring-2 focus-visible:ring-primary/30
-                  transition-all duration-300
-                  ${
-                    isActive
-                      ? 'border-primary bg-primary-muted shadow-glow -translate-y-1'
-                      : 'border-border bg-surface hover:border-border-hover hover:bg-raised'
-                  }
-                `}
+                className={cn(
+                  'shrink-0 w-32 snap-start relative p-5 rounded-xl border-2 cursor-pointer text-center',
+                  'outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-all duration-300',
+                  isActive
+                    ? 'border-primary bg-primary-muted shadow-glow -translate-y-1'
+                    : 'border-border bg-surface hover:border-border-hover hover:bg-raised',
+                )}
               >
                 {/* Active check badge */}
                 {isActive && (
@@ -78,9 +74,10 @@ export default function GradeSelector({ selected, onSelect }: Props) {
                 )}
 
                 <span
-                  className={`block text-2xl font-black ${
-                    isActive ? 'text-primary' : 'text-foreground'
-                  }`}
+                  className={cn(
+                    'block text-2xl font-black',
+                    isActive ? 'text-primary' : 'text-foreground',
+                  )}
                 >
                   {grade.label}
                 </span>
@@ -95,7 +92,6 @@ export default function GradeSelector({ selected, onSelect }: Props) {
         {/* Right-side fade — visual cue indicating more content to the right */}
         <div className="absolute right-0 top-0 bottom-4 w-14 pointer-events-none scroll-fade-right" />
       </div>
-
     </section>
   );
 }
