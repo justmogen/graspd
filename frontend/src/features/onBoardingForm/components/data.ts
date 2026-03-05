@@ -10,9 +10,7 @@
 // ─── Primitive Types ────────────────────────────────────────────────────────
 
 /** Grade IDs correspond to Kenyan CBC levels G1–G10. */
-export type Grade =
-  | 'g1' | 'g2' | 'g3' | 'g4' | 'g5'
-  | 'g6' | 'g7' | 'g8' | 'g9' | 'g10';
+export type Grade = 'g1' | 'g2' | 'g3' | 'g4' | 'g5' | 'g6' | 'g7' | 'g8' | 'g9' | 'g10';
 
 export type Pace = 'fast' | 'moderate' | 'depth';
 export type ContentFormat = 'text' | 'visual' | 'interactive';
@@ -22,13 +20,17 @@ export type ContentFormat = 'text' | 'visual' | 'interactive';
 /** Core onboarding payload sent to the backend on submit. */
 export interface OnboardingState {
   grade: Grade;
-  goals: string[];       // IDs of selected goals (max MAX_GOALS)
+  goals: string[]; // IDs of selected goals (max MAX_GOALS)
   pace: Pace;
   format: ContentFormat;
-  challenges: string[];  // IDs of selected challenge pills
+  challenges: string[]; // IDs of selected challenge pills
 }
 
-/** Extended state — adds personal info fields + UI flags. */
+/**
+ * Extended state — adds personal info fields collected during onboarding.
+ * `isSubmitting` is intentionally excluded; it is UI state managed by
+ * StatefulButton, not domain state that belongs in the store or payload.
+ */
 export interface ExtendedOnboardingState extends OnboardingState {
   fullName: string;
   school: string;
@@ -36,7 +38,6 @@ export interface ExtendedOnboardingState extends OnboardingState {
   specificNeeds: string;
   strengthsInterests: string;
   consentEmail: boolean;
-  isSubmitting: boolean;
 }
 
 /** Prop interface kept for backwards-compatibility. */
@@ -48,18 +49,17 @@ export interface OnboardingProps {
 // ─── Initial / Default State ────────────────────────────────────────────────
 
 export const INITIAL_STATE: ExtendedOnboardingState = {
-  grade:             'g7',
-  goals:             ['goal-2'], // Default: 'Master Daily Lessons'
-  pace:              'moderate',
-  format:            'visual',
-  challenges:        [],
-  // fullName:          '',
-  // school:            '',
-  // parentName:        '',
-  // specificNeeds:     '',
-  // strengthsInterests: '',
-  // consentEmail:      false,
-  // isSubmitting:      false,
+  grade: 'g7',
+  goals: ['goal-2'], // Default: 'Master Daily Lessons'
+  pace: 'moderate',
+  format: 'visual',
+  challenges: [],
+  fullName: '',
+  school: '',
+  parentName: '',
+  specificNeeds: '',
+  strengthsInterests: '',
+  consentEmail: false,
 };
 
 // ─── Goal Options ────────────────────────────────────────────────────────────
@@ -73,11 +73,11 @@ export interface GoalOption {
 export const MAX_GOALS = 3;
 
 export const GOAL_OPTIONS: GoalOption[] = [
-  { id: 'goal-1', label: 'Ace Mock Exams'            },
-  { id: 'goal-2', label: 'Master Daily Lessons'      },
-  { id: 'goal-3', label: 'Deep Concept Mastery'      },
+  { id: 'goal-1', label: 'Ace Mock Exams' },
+  { id: 'goal-2', label: 'Master Daily Lessons' },
+  { id: 'goal-3', label: 'Deep Concept Mastery' },
   { id: 'goal-4', label: 'Improve Assignment Grades' },
-  { id: 'goal-5', label: 'Exam Anxiety Prep'         },
+  { id: 'goal-5', label: 'Exam Anxiety Prep' },
 ];
 
 // ─── Grade Config ─────────────────────────────────────────────────────────────
@@ -95,10 +95,7 @@ export interface GradeConfig {
  */
 export const GRADE_CONFIGS: GradeConfig[] = Array.from({ length: 10 }, (_, i) => {
   const level = i + 1;
-  const sub =
-    level <= 6 ? 'Primary' :
-    level <= 9 ? 'Junior Secondary' :
-    'Senior Secondary';
+  const sub = level <= 6 ? 'Primary' : level <= 9 ? 'Junior Secondary' : 'Senior Secondary';
   return { id: `g${level}` as Grade, label: `G${level}`, sub };
 });
 
@@ -111,9 +108,9 @@ export interface PaceOption {
 }
 
 export const PACE_OPTIONS: PaceOption[] = [
-  { id: 'fast',     label: 'Fast-paced', desc: 'Quick summaries'   },
-  { id: 'moderate', label: 'Moderate',   desc: 'Balanced depth'    },
-  { id: 'depth',    label: 'In-depth',   desc: 'Deep exploration'  },
+  { id: 'fast', label: 'Fast-paced', desc: 'Quick summaries' },
+  { id: 'moderate', label: 'Moderate', desc: 'Balanced depth' },
+  { id: 'depth', label: 'In-depth', desc: 'Deep exploration' },
 ];
 
 // ─── Format Options ───────────────────────────────────────────────────────────
@@ -124,8 +121,8 @@ export interface FormatOption {
 }
 
 export const FORMAT_OPTIONS: FormatOption[] = [
-  { id: 'text',        label: 'Text-heavy'  },
-  { id: 'visual',      label: 'Visual Aids' },
+  { id: 'text', label: 'Text-heavy' },
+  { id: 'visual', label: 'Visual Aids' },
   { id: 'interactive', label: 'Interactive' },
 ];
 
@@ -137,9 +134,9 @@ export interface ChallengeOption {
 }
 
 export const CHALLENGE_OPTIONS: ChallengeOption[] = [
-  { id: 'procrastination', label: 'Procrastination'  },
-  { id: 'time-mgmt',      label: 'Time Management'  },
-  { id: 'complex-topics', label: 'Complex Topics'   },
-  { id: 'staying-focused',label: 'Staying Focused'  },
-  { id: 'memory',         label: 'Remembering Info' },
+  { id: 'procrastination', label: 'Procrastination' },
+  { id: 'time-mgmt', label: 'Time Management' },
+  { id: 'complex-topics', label: 'Complex Topics' },
+  { id: 'staying-focused', label: 'Staying Focused' },
+  { id: 'memory', label: 'Remembering Info' },
 ];

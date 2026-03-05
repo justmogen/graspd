@@ -1,17 +1,9 @@
-/**
- * context.tsx — lightweight zustand store for the onboarding flow.
- *
- * Using zustand eliminates the need for a <Provider> wrapper and reduces
- * boilerplate compared with React context + useReducer. Components simply
- * call the exported `useOnboarding` hook to read values and dispatch actions.
- */
-
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { ExtendedOnboardingState, Grade, Pace, ContentFormat } from './data';
-import { INITIAL_STATE, MAX_GOALS } from './data';
+import type { ExtendedOnboardingState, Grade, Pace, ContentFormat } from '../components/data';
+import { INITIAL_STATE, MAX_GOALS } from '../components/data';
 
-// Store interface (state + actions)
+// ─── Store Interface ──────────────────────────────────────────────────────────
 
 interface OnboardingStore extends ExtendedOnboardingState {
   setGrade: (g: Grade) => void;
@@ -23,14 +15,13 @@ interface OnboardingStore extends ExtendedOnboardingState {
     key: K,
     value: ExtendedOnboardingState[K],
   ) => void;
-  setSubmitting: (b: boolean) => void;
   reset: () => void;
 }
 
-// Create the zustand store
+// ─── Store ────────────────────────────────────────────────────────────────────
 
 export const useOnboarding = create<OnboardingStore>()(
-  devtools((set, _get) => ({
+  devtools((set) => ({
     ...INITIAL_STATE,
 
     setGrade: (g) => set({ grade: g }),
@@ -41,7 +32,7 @@ export const useOnboarding = create<OnboardingStore>()(
         if (!exists && state.goals.length >= MAX_GOALS) return state;
         return {
           goals: exists ? state.goals.filter((g) => g !== id) : [...state.goals, id],
-        } as Partial<ExtendedOnboardingState>;
+        };
       }),
 
     setPace: (p) => set({ pace: p }),
@@ -55,8 +46,6 @@ export const useOnboarding = create<OnboardingStore>()(
       })),
 
     setField: (key, value) => set({ [key]: value } as unknown as OnboardingStore),
-
-    setSubmitting: (b) => set({ isSubmitting: b }),
 
     reset: () => set(INITIAL_STATE),
   })),
