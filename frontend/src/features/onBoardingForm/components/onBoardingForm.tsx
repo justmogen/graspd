@@ -53,11 +53,11 @@ export function OnboardingForm() {
         <div className="glass-card relative overflow-hidden p-8 sm:p-12">
           {/* ── Header ── */}
           <header className="text-center relative z-10 mb-14">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-muted text-primary text-xs font-bold uppercase tracking-wider mb-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-muted text-primary text-xs font-display uppercase tracking-wider mb-4">
               <Sparkles className="w-3 h-3" />
               graspd
             </div>
-            <h1 className="text-4xl sm:text-5xl font-extrabold text-foreground tracking-tight mb-4">
+            <h1 className="text-xl sm:text-5xl font-bold text-foreground tracking-tight mb-4">
               Welcome to your <span className="gradient-text">GeniusPath</span>!
             </h1>
             <p className="text-muted text-base max-w-lg mx-auto leading-relaxed">

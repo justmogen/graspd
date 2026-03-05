@@ -4,7 +4,9 @@ import { FileDropzone } from './fileDropZone';
 import { ProcessingQueue } from './processingQueue';
 import { Select } from './select';
 import { StorageStatus } from './storageStatus';
-import { ingestDocument, retryDocument, type UploadMetadata } from '@/features/admin/api/admin.api';
+import { type UploadMetadata } from '../api/upload.api';
+import { useIngestDocument, useRetryDocument } from '../hooks/useUploadMutations';
+import { useDocuments } from '../hooks/useDocuments';
 import {
   GRADE_OPTIONS,
   SUBJECT_OPTIONS,
@@ -13,11 +15,6 @@ import {
   type SubjectValue,
   type ContentTypeValue,
 } from '../constants';
-
-// ─── Types ─────────────────────────────────────────────────────────────────────
-
-type UploadStatus = 'idle' | 'uploading' | 'success' | 'error';
-type RetryStatus = 'idle' | 'retrying' | 'retried' | 'error';
 
 // ─── Component ─────────────────────────────────────────────────────────────────
 
@@ -28,76 +25,50 @@ export function UploadDashboard() {
   const [subject, setSubject] = useState<SubjectValue>('mathematics');
   const [contentType, setContentType] = useState<ContentTypeValue>('notes');
 
-  // Upload flow
-  const [status, setStatus] = useState<UploadStatus>('idle');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Queries — stat card data auto-refreshes every 5 s
+  const { data: docsData } = useDocuments();
+  const totalDocs = docsData?.count ?? '—';
+  const activeQueue = (docsData?.documents ?? []).filter(
+    (d) => d.pipelineStep !== 'done' && d.pipelineStep !== 'failed',
+  ).length;
+  const totalChunks = (docsData?.documents ?? []).reduce((sum, d) => sum + (d.chunkCount ?? 0), 0);
 
-  // Track last uploaded document for Retry
-  const [lastDocId, setLastDocId] = useState<string | null>(null);
-  const [pipelineRetryStatus, setPipelineRetryStatus] = useState<RetryStatus>('idle');
-  const [pipelineRetryMessage, setPipelineRetryMessage] = useState<string | null>(null);
+  // Mutations — loading/success/error state is owned by TanStack Query
+  const ingestMutation = useIngestDocument();
+  const retryMutation = useRetryDocument();
 
-  const isUploading = status === 'uploading';
-  const isRetrying = pipelineRetryStatus === 'retrying';
+  const isUploading = ingestMutation.isPending;
+  const isRetrying = retryMutation.isPending;
+  // Persist the last uploaded doc id from mutation data so retry button stays visible
+  const lastDocId = ingestMutation.data?.id ?? null;
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const handleFileSelect = (file: File | null) => {
     setSelectedFile(file);
-    if (status !== 'idle') setStatus('idle');
-    setErrorMessage(null);
-    // Reset retry state when picking a new file
-    setPipelineRetryStatus('idle');
-    setPipelineRetryMessage(null);
+    // Clear previous feedback when a new file is chosen
+    if (ingestMutation.isError) ingestMutation.reset();
+    retryMutation.reset();
   };
 
   const handleClear = () => {
     setSelectedFile(null);
-    setStatus('idle');
-    setErrorMessage(null);
-    setLastDocId(null);
-    setPipelineRetryStatus('idle');
-    setPipelineRetryMessage(null);
+    ingestMutation.reset();
+    retryMutation.reset();
   };
 
-  const handleIngest = async () => {
+  const handleIngest = () => {
     if (!selectedFile) return;
-
-    setStatus('uploading');
-    setErrorMessage(null);
-    setLastDocId(null);
-    setPipelineRetryStatus('idle');
-    setPipelineRetryMessage(null);
-
-    try {
-      const metadata: UploadMetadata = { grade, subject, contentType };
-      const result = await ingestDocument(selectedFile, metadata);
-      setSelectedFile(null);
-      setLastDocId(result.id);
-      setStatus('success');
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'An unexpected error occurred.';
-      setErrorMessage(message);
-      setStatus('error');
-    }
+    const metadata: UploadMetadata = { grade, subject, contentType };
+    ingestMutation.mutate(
+      { file: selectedFile, metadata },
+      { onSuccess: () => setSelectedFile(null) },
+    );
   };
 
-  // retry the backend pipeline for a document that already exists (used after success)
-  const handlePipelineRetry = async () => {
+  const handlePipelineRetry = () => {
     if (!lastDocId) return;
-
-    setPipelineRetryStatus('retrying');
-    setPipelineRetryMessage(null);
-
-    try {
-      const result = await retryDocument(lastDocId);
-      setPipelineRetryStatus('retried');
-      setPipelineRetryMessage(result.message);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Retry failed.';
-      setPipelineRetryStatus('error');
-      setPipelineRetryMessage(message);
-    }
+    retryMutation.mutate(lastDocId);
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -122,26 +93,24 @@ export function UploadDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             title="Total Docs"
-            value="1,248"
-            trend="+12.5%"
+            value={String(totalDocs)}
             icon="description"
             color="primary"
           />
           <StatCard
             title="Vector Chunks"
-            value="42.8k"
-            subValue="v4.2"
+            value={totalChunks > 0 ? totalChunks.toLocaleString() : '—'}
             icon="dataset"
             color="amber"
           />
+          <StatCard title="QA Pairs" value="—" icon="psychology" color="green" />
           <StatCard
-            title="QA Pairs"
-            value="8,102"
-            trend="98% Acc"
-            icon="psychology"
-            color="green"
+            title="Parse Queue"
+            value={String(activeQueue)}
+            subValue={activeQueue === 1 ? '1 Active' : `${activeQueue} Active`}
+            icon="queue"
+            color="blue"
           />
-          <StatCard title="Parse Queue" value="14" subValue="3 Pending" icon="queue" color="blue" />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -183,13 +152,13 @@ export function UploadDashboard() {
               <FileDropzone onFileSelect={handleFileSelect} selectedFile={selectedFile} />
 
               {/* Inline feedback banners */}
-              {status === 'error' && errorMessage && (
+              {ingestMutation.isError && (
                 <div className="mt-4 p-3 bg-error-muted border border-error/20 rounded-lg flex items-center gap-2 text-error text-sm">
                   <span className="material-symbols-outlined text-sm">error</span>
-                  {errorMessage}
+                  {ingestMutation.error.message}
                 </div>
               )}
-              {status === 'success' && (
+              {ingestMutation.isSuccess && (
                 <div className="mt-4 p-3 bg-accent-green-muted border border-accent-green/20 rounded-lg flex items-center gap-2 text-accent-green text-sm">
                   <span className="material-symbols-outlined text-sm">check_circle</span>
                   Ingestion started — the AI pipeline is now processing your document.
@@ -197,16 +166,16 @@ export function UploadDashboard() {
               )}
 
               {/* Pipeline retry feedback (only after successful upload) */}
-              {pipelineRetryStatus === 'retried' && pipelineRetryMessage && (
+              {retryMutation.isSuccess && (
                 <div className="mt-2 p-3 bg-accent-blue-muted border border-accent-blue/20 rounded-lg flex items-center gap-2 text-accent-blue text-sm">
                   <span className="material-symbols-outlined text-sm">refresh</span>
-                  {pipelineRetryMessage}
+                  {retryMutation.data.message}
                 </div>
               )}
-              {pipelineRetryStatus === 'error' && pipelineRetryMessage && (
+              {retryMutation.isError && (
                 <div className="mt-2 p-3 bg-error-muted border border-error/20 rounded-lg flex items-center gap-2 text-error text-sm">
                   <span className="material-symbols-outlined text-sm">error</span>
-                  {pipelineRetryMessage}
+                  {retryMutation.error.message}
                 </div>
               )}
 
@@ -222,12 +191,12 @@ export function UploadDashboard() {
                 </button>
 
                 {/* Retry upload button shown when last attempt failed */}
-                {status === 'error' && selectedFile && (
+                {ingestMutation.isError && selectedFile && (
                   <button
                     type="button"
                     disabled={isUploading}
                     onClick={() => {
-                      void handleIngest();
+                      handleIngest();
                     }}
                     className="px-6 py-2.5 rounded-md border border-primary/40 text-primary hover:bg-primary-muted transition-all font-medium text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -240,13 +209,13 @@ export function UploadDashboard() {
                 {lastDocId && (
                   <button
                     type="button"
-                    disabled={pipelineRetryStatus === 'retrying' || isUploading}
+                    disabled={isRetrying || isUploading}
                     onClick={() => {
-                      void handlePipelineRetry();
+                      handlePipelineRetry();
                     }}
                     className="px-6 py-2.5 rounded-md border border-primary/40 text-primary hover:bg-primary-muted transition-all font-medium text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {pipelineRetryStatus === 'retrying' ? (
+                    {isRetrying ? (
                       <>
                         <span className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
                         Retrying...
@@ -264,7 +233,7 @@ export function UploadDashboard() {
                   type="button"
                   disabled={isUploading || !selectedFile || isRetrying}
                   onClick={() => {
-                    void handleIngest();
+                    handleIngest();
                   }}
                   className="px-8 py-2.5 rounded-md bg-primary text-inverse hover:bg-primary-hover shadow-glow transition-all font-medium text-sm flex items-center gap-2 disabled:bg-muted disabled:shadow-none disabled:cursor-not-allowed"
                 >
