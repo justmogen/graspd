@@ -1,67 +1,76 @@
-/**
- * api-client.ts — Lightweight wrapper around fetch for the Graspd backend.
- *
- * Base URL defaults to the local dev server; override via VITE_API_BASE_URL.
- * All JSON helpers throw an `ApiError` on non-2xx responses so callers
- * can display `error.message` directly.
- */
-
-const BASE: string =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:8080';
-
-// ─── Error class ──────────────────────────────────────────────────────────────
+import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 
 export class ApiError extends Error {
-  status: number;
-  details?: Record<string, unknown>;
+  readonly status: number;
+  /** Typed error code forwarded from the backend (e.g. 'NOT_FOUND') */
+  readonly code: string | undefined;
+  readonly body: unknown;
 
-  constructor(status: number, message: string, details?: Record<string, unknown>) {
+  constructor(status: number, message: string, body?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
-    this.details = details;
+    this.code = (body as { code?: string } | undefined)?.code;
+    this.body = body;
   }
 }
 
-// ─── Internal helpers ─────────────────────────────────────────────────────────
+const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api';
 
-interface ErrorBody {
-  error?: string;
-  message?: string;
-  details?: Record<string, unknown>;
-}
+export const api: AxiosInstance = axios.create({
+  baseURL: BASE_URL,
+  timeout: 30_000,
+  headers: { 'Content-Type': 'application/json' },
+});
 
-async function handleResponse<T>(res: Response): Promise<T> {
-  const body = (await res.json().catch(() => ({}))) as ErrorBody;
+export default api;
 
-  if (!res.ok) {
-    throw new ApiError(
-      res.status,
-      body.error ?? body.message ?? `Request failed (${res.status})`,
-      body.details,
-    );
-  }
+// ─── Request: inject Supabase access token ────────────────────────────────────
 
-  return body as T;
-}
+api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  // TODO: make async + uncomment once Supabase auth is wired
+  // const { data } = await supabase.auth.getSession();
+  // const token = data.session?.access_token;
+  // if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
-/**
- * Stream a POST request and yield text chunks as they arrive.
- * Uses native fetch so it works in the browser with ReadableStream.
- */
+// ─── Response: normalise all errors into ApiError ─────────────────────────────
+
+api.interceptors.response.use(
+  (res) => res,
+  (err: AxiosError<{ error?: string; message?: string; code?: string }>) => {
+    const status = err.response?.status ?? 0;
+    const body = err.response?.data;
+    const message = body?.error ?? body?.message ?? err.message ?? 'Network error';
+    return Promise.reject(new ApiError(status, message, body));
+  },
+);
+
+// ─── Streaming ────────────────────────────────────────────────────────────────
+// Native fetch — axios doesn't expose ReadableStream in the browser.
+// Auth header is kept in sync with the interceptor above manually.
+
 export async function* apiStream(
   path: string,
   body: unknown,
 ): AsyncGenerator<string, void, unknown> {
-  const res = await fetch(`${BASE}${path}`, {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+
+  // TODO: uncomment once Supabase auth is wired
+  // const { data } = await supabase.auth.getSession();
+  // const token = data.session?.access_token;
+  // if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(`${BASE_URL}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
   });
 
   if (!res.ok) {
-    const errBody = (await res.json().catch(() => ({}))) as ErrorBody;
-    throw new ApiError(res.status, errBody.error ?? res.statusText, errBody.details);
+    const errBody = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    throw new ApiError(res.status, errBody.error ?? res.statusText, errBody);
   }
 
   const reader = res.body?.getReader();
@@ -74,42 +83,3 @@ export async function* apiStream(
     yield decoder.decode(value, { stream: true });
   }
 }
-
-// ─── Public API ───────────────────────────────────────────────────────────────
-
-/** GET request returning parsed JSON. */
-export async function get<T = unknown>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`);
-  return handleResponse<T>(res);
-}
-
-/** POST JSON body. */
-export async function post<T = unknown>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-  return handleResponse<T>(res);
-}
-
-/** POST multipart/form-data (e.g. file uploads). */
-export async function postForm<T = unknown>(path: string, form: FormData): Promise<T> {
-  // Don't set Content-Type — the browser adds the boundary automatically.
-  const res = await fetch(`${BASE}${path}`, { method: 'POST', body: form });
-  return handleResponse<T>(res);
-}
-
-/** DELETE request. */
-export async function del<T = unknown>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { method: 'DELETE' });
-  return handleResponse<T>(res);
-}
-
-// ─── Backwards-compatibility aliases ─────────────────────────────────────────
-
-/** Alias of {@link get} — kept for tutoring/upload consumers. */
-export const apiFetch = get;
-
-/** Alias of {@link post} — kept for upload consumers. */
-export const apiPost = post;

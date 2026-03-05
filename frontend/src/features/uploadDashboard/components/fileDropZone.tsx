@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { ACCEPTED_EXTENSIONS, MAX_FILE_SIZE_MB } from '../../../stores/uploadStore';
+import { ACCEPTED_EXTENSIONS, MAX_FILE_SIZE_MB } from '@/features/admin/api/admin.api';
 
 interface FileDropzoneProps {
   onFileSelect: (file: File | null) => void;

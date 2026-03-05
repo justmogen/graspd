@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { DocumentStatus } from '../../../stores/uploadStore';
+import type { DocumentStatus } from '@/features/admin/api/admin.api';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 

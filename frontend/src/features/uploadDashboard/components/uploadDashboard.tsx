@@ -4,7 +4,7 @@ import { FileDropzone } from './fileDropZone';
 import { ProcessingQueue } from './processingQueue';
 import { Select } from './select';
 import { StorageStatus } from './storageStatus';
-import { DocumentService, type UploadMetadata } from '../../../stores/uploadStore';
+import { ingestDocument, retryDocument, type UploadMetadata } from '@/features/admin/api/admin.api';
 import {
   GRADE_OPTIONS,
   SUBJECT_OPTIONS,
@@ -71,7 +71,7 @@ export function UploadDashboard() {
 
     try {
       const metadata: UploadMetadata = { grade, subject, contentType };
-      const result = await DocumentService.ingestDocument(selectedFile, metadata);
+      const result = await ingestDocument(selectedFile, metadata);
       setSelectedFile(null);
       setLastDocId(result.id);
       setStatus('success');
@@ -90,7 +90,7 @@ export function UploadDashboard() {
     setPipelineRetryMessage(null);
 
     try {
-      const result = await DocumentService.retryDocument(lastDocId);
+      const result = await retryDocument(lastDocId);
       setPipelineRetryStatus('retried');
       setPipelineRetryMessage(result.message);
     } catch (err: unknown) {
