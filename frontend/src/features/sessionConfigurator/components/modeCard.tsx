@@ -8,7 +8,6 @@ interface Props {
   title: string;
   icon: string;
   description: string;
-  tags: string[];
   accentColor: AccentColor;
   isActive: boolean;
   onSelect: (id: SessionModeId) => void;
@@ -19,7 +18,6 @@ export const ModeCard = memo(function ModeCard({
   title,
   icon,
   description,
-  tags,
   accentColor,
   isActive,
   onSelect,
@@ -36,45 +34,40 @@ export const ModeCard = memo(function ModeCard({
         if (e.key === 'Enter' || e.key === ' ') onSelect(id);
       }}
       className={cn(
-        'relative p-6 cursor-pointer transition-all duration-normal border rounded-xl group',
+        'relative p-4 sm:p-6 cursor-pointer transition-all duration-normal border rounded-xl group',
         isActive
           ? 'bg-surface border-primary shadow-glow ring-2 ring-primary/5'
           : 'bg-surface border-border hover:border-border-hover hover:shadow-float hover:-translate-y-1',
       )}
     >
-      <div className="absolute top-4 right-4">
+      {/* Selection indicator */}
+      <div className="absolute top-3 right-3 sm:top-4 sm:right-4">
         <div
           className={cn(
-            'w-5 h-5 rounded-full border flex items-center justify-center transition-colors',
+            'w-4 h-4 sm:w-5 sm:h-5 rounded-full border flex items-center justify-center transition-colors',
             isActive ? 'bg-primary border-primary' : 'border-border',
           )}
         >
-          {isActive && <div className="w-2 h-2 bg-white rounded-full" />}
+          {isActive && <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-white rounded-full" />}
         </div>
       </div>
 
+      {/* Icon */}
       <div
         className={cn(
-          'w-12 h-12 rounded-md flex items-center justify-center mb-4 border transition-transform group-hover:scale-110',
+          'w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center mb-3 sm:mb-4 border transition-transform group-hover:scale-110',
           accentClass,
         )}
       >
-        <span className="material-symbols-outlined text-2xl">{icon}</span>
+        <span className="material-symbols-outlined text-lg sm:text-2xl">{icon}</span>
       </div>
 
-      <h3 className="text-xl font-bold text-foreground mb-2">{title}</h3>
-      <p className="text-sm text-muted leading-relaxed mb-4">{description}</p>
-
-      <div className="flex gap-2">
-        {tags.map((tag) => (
-          <span
-            key={tag}
-            className="text-[10px] uppercase font-bold text-faint bg-sunken px-2 py-1 rounded-xs"
-          >
-            {tag}
-          </span>
-        ))}
-      </div>
+      <h3 className="text-sm sm:text-xl font-bold text-foreground mb-1 sm:mb-2 leading-snug">
+        {title}
+      </h3>
+      <p className="text-[11px] sm:text-sm text-muted leading-relaxed mb-3 sm:mb-4 line-clamp-2">
+        {description}
+      </p>
     </div>
   );
 });

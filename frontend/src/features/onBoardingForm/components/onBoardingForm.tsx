@@ -1,111 +1,129 @@
-/**
- * onBoardingForm.tsx — Root form component for the onboarding flow.
- *
- * State lives in useOnboarding (Zustand) — no prop drilling, no Provider.
- *
- * TODO: Connect handleSubmit → POST /api/user/onboarding once the
- *       backend onboarding endpoint is ready.
- */
+//handles the the three onboarding sequence steps (identity, grade, goals) and the progress bar.
 
-import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import { StatefulButton } from '@/components/ui/stateful-button';
-import { useOnboarding } from '../store/useOnboardingStore';
-import type { Grade, Pace, ContentFormat } from './data';
-import GradeSelector from './ui/gradeSelector';
-import GoalSelector from './ui/goalSelector';
-import PreferenceSelector from './ui/preferenceSelector';
-import ChallengeSelector from './ui/challengeSelector';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Lock } from 'lucide-react';
 
-export function OnboardingForm() {
-  const grade = useOnboarding((s) => s.grade);
-  const goals = useOnboarding((s) => s.goals);
-  const pace = useOnboarding((s) => s.pace);
-  const format = useOnboarding((s) => s.format);
-  const challenges = useOnboarding((s) => s.challenges);
-  const setGrade = useOnboarding((s) => s.setGrade);
-  const toggleGoal = useOnboarding((s) => s.toggleGoal);
-  const setPace = useOnboarding((s) => s.setPace);
-  const setFormat = useOnboarding((s) => s.setFormat);
-  const toggleChallenge = useOnboarding((s) => s.toggleChallenge);
+import { GlassCard } from '@/components/ui/glass-card';
+import { TopBar } from '@/components/ui/top-bar';
 
-  // submitError is UI-only — intentionally kept local, not in the store
-  const [submitError, setSubmitError] = useState<string | null>(null);
+import type { OnboardingStep } from '../store/useOnboardingStore';
+import { useOnboardingStore } from '../store/useOnboardingStore';
+import { STEP_LABELS, STEP_ORDER, type ProgressStep } from './data';
+import { GradePage } from './GradePage';
+import { GoalsPage } from './GoalsPage';
+import { IdentityPage } from './IdentityPage';
+import { SuccessPage } from './SuccessPage';
 
-  // ── Submit ───────────────────────────────────────────────────────────────
+// ─── Type guard ───────────────────────────────────────────────────────────────
 
-  const handleSubmit = (): Promise<void> => {
-    setSubmitError(null);
+function isProgressStep(s: OnboardingStep): s is ProgressStep {
+  return (STEP_ORDER as readonly string[]).includes(s);
+}
 
-    const payload = { grade, goals, pace, format, challenges };
-    console.warn('🚀 Onboarding payload:', payload);
+// ─── Progress bar ─────────────────────────────────────────────────────────────
 
-    // TODO: replace with real call when backend is ready:
-    // return api.post('/api/user/onboarding', payload).then(() => navigate({ to: '/dashboard' }));
-    return Promise.resolve();
-  };
-
-  // ── Render ───────────────────────────────────────────────────────────────
+function ProgressBar({ step }: { step: ProgressStep }) {
+  const idx = STEP_ORDER.indexOf(step);
+  const total = STEP_ORDER.length;
+  const pct = Math.round(((idx + 1) / total) * 100);
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 md:p-8">
-      <div className="w-full max-w-3xl animate-in fade-in slide-in-from-bottom-6 duration-700">
-        <div className="glass-card relative overflow-hidden p-8 sm:p-12">
-          {/* ── Header ── */}
-          <header className="text-center relative z-10 mb-14">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-muted text-primary text-xs font-display uppercase tracking-wider mb-4">
-              <Sparkles className="w-3 h-3" />
-              graspd
-            </div>
-            <h1 className="text-xl sm:text-5xl font-bold text-foreground tracking-tight mb-4">
-              Welcome to your <span className="gradient-text">GeniusPath</span>!
-            </h1>
-            <p className="text-muted text-base max-w-lg mx-auto leading-relaxed">
-              We’ll customize your AI tutor based on your grade, goals, and unique learning style.
-            </p>
-          </header>
-
-          <div className="space-y-14 relative z-10">
-            {/* 1. Grade selection */}
-            <GradeSelector selected={grade} onSelect={(val: Grade) => setGrade(val)} />
-
-            {/* 2. Goal selection (multi-select, max 3) */}
-            <GoalSelector selected={goals} onToggle={toggleGoal} />
-
-            {/* 3. Learning-style preferences */}
-            <PreferenceSelector
-              pace={pace}
-              format={format}
-              onChange={(field, val) =>
-                field === 'pace' ? setPace(val as Pace) : setFormat(val as ContentFormat)
-              }
-            />
-
-            {/* 4. Challenge identification for personalised AI support */}
-            <ChallengeSelector selected={challenges} onToggle={toggleChallenge} />
-
-            <div className="pt-6 border-t border-border space-y-4">
-              {submitError && <p className="text-sm text-error text-center">{submitError}</p>}
-              <StatefulButton
-                onClick={handleSubmit}
-                successLabel="Learning path ready!"
-                loadingLabel="Initializing..."
-              >
-                Initialize My Learning Path
-              </StatefulButton>
-            </div>
-          </div>
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">
+            Step {idx + 1} of {total}
+          </p>
+          <p className="mt-0.5 text-sm font-semibold text-muted">{STEP_LABELS[step]}</p>
         </div>
-
-        {/* Step progress dots */ }
-        <div className="mt-6 flex justify-center gap-2" aria-hidden="true">
-          <div className="w-2 h-2 rounded-full bg-primary" />
-          <div className="w-2 h-2 rounded-full bg-border" />
-          <div className="w-2 h-2 rounded-full bg-border" />
-        </div>
+        <span className="text-2xl font-black tabular-nums text-primary">{pct}%</span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-sunken">
+        <div
+          className="progress-bar-fill h-full rounded-full transition-all duration-700 ease-out"
+          style={{ '--progress-pct': `${pct}%` } as React.CSSProperties}
+        />
       </div>
     </div>
   );
 }
 
-export default OnboardingForm;
+// ─── Page transition config ───────────────────────────────────────────────────
+
+const pageVariants = {
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+};
+
+const pageTransition = { duration: 0.25, ease: [0.16, 1, 0.3, 1] as const };
+
+// ─── Main component ───────────────────────────────────────────────────────────
+
+export function OnboardingForm() {
+  const step = useOnboardingStore((s) => s.step);
+  const showFooter = step !== 'success';
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      {/* Subtle ambient gradient overlay */}
+      <div aria-hidden className="onboarding-overlay pointer-events-none fixed inset-0" />
+
+      {/* Header */}
+      <TopBar />
+
+      {/* Main content */}
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
+        <div className="w-full max-w-lg">
+          <GlassCard className="p-8 sm:p-10">
+            <div className="flex flex-col gap-7">
+              {/* Progress — only during form steps */}
+              {isProgressStep(step) && <ProgressBar step={step} />}
+
+              {/* Animated step content */}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={step}
+                  variants={pageVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  transition={pageTransition}
+                >
+                  {step === 'identity' && <IdentityPage />}
+                  {step === 'grade' && <GradePage />}
+                  {step === 'goals' && <GoalsPage />}
+                  {step === 'success' && <SuccessPage />}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </GlassCard>
+
+          {/* Footer links */}
+          {showFooter && (
+            <footer className="mt-5 flex flex-col items-center justify-between gap-2 px-2 sm:flex-row">
+              <p className="flex items-center gap-1.5 text-xs text-faint">
+                <Lock size={12} />
+                Your data is encrypted and never shared.
+              </p>
+              <div className="flex gap-4">
+                <button
+                  type="button"
+                  className="text-xs text-faint transition-colors hover:text-muted"
+                >
+                  Privacy Policy
+                </button>
+                <button
+                  type="button"
+                  className="text-xs text-faint transition-colors hover:text-muted"
+                >
+                  Terms of Service
+                </button>
+              </div>
+            </footer>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

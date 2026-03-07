@@ -1,19 +1,25 @@
 import { create } from 'zustand';
-import type { SessionModeId } from '../types/session';
+import type { SessionModeId, DifficultyLevel } from '../types/session';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface SessionConfigState {
   activeMode: SessionModeId;
-  difficulty: number;
+  difficulty: DifficultyLevel;
   subject: string;
+  questionDensity: number;
+  aiHints: boolean;
+  strictTimer: boolean;
 }
 
 interface SessionConfigActions {
   setActiveMode: (id: SessionModeId) => void;
-  setDifficulty: (n: number) => void;
+  setDifficulty: (level: DifficultyLevel) => void;
   setSubject: (s: string) => void;
-  initializeSession: () => void;
+  setQuestionDensity: (n: number) => void;
+  toggleAiHints: () => void;
+  toggleStrictTimer: () => void;
+  initializeSession: () => Promise<void>;
 }
 
 type SessionConfigStore = SessionConfigState & SessionConfigActions;
@@ -23,17 +29,30 @@ type SessionConfigStore = SessionConfigState & SessionConfigActions;
 export const useSessionConfigStore = create<SessionConfigStore>((set, get) => ({
   // state
   activeMode: 'quickfire',
-  difficulty: 50,
+  difficulty: 'medium',
   subject: 'Mathematics',
+  questionDensity: 20,
+  aiHints: false,
+  strictTimer: false,
 
   // actions
   setActiveMode: (id) => set({ activeMode: id }),
-  setDifficulty: (n) => set({ difficulty: n }),
+  setDifficulty: (level) => set({ difficulty: level }),
   setSubject: (s) => set({ subject: s }),
+  setQuestionDensity: (n) => set({ questionDensity: n }),
+  toggleAiHints: () => set((s) => ({ aiHints: !s.aiHints })),
+  toggleStrictTimer: () => set((s) => ({ strictTimer: !s.strictTimer })),
 
   initializeSession: () => {
-    const { activeMode, difficulty, subject } = get();
+    const state = get();
     // TODO: replace with router navigation + API call
-    console.warn('start session', { activeMode, difficulty, subject });
+    console.warn('start session', {
+      activeMode: state.activeMode,
+      subject: state.subject,
+      questionDensity: state.questionDensity,
+      aiHints: state.aiHints,
+      strictTimer: state.strictTimer,
+    });
+    return Promise.resolve();
   },
 }));
