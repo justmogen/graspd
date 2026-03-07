@@ -1,15 +1,13 @@
 import { useState } from 'react';
 
+import { useNavigate } from '@tanstack/react-router';
+
 import { AnimatePresence, motion } from 'framer-motion';
 
 import { LoginCard } from './components/login-card';
 import { VerifyCard } from './components/verify-card';
 
-/* ─── Types ─────────────────────────────────────────────────────── */
-
 type AuthStep = 'login' | 'verify';
-
-/* ─── Animation variants ────────────────────────────────────────── */
 
 const enter = {
   initial: { opacity: 0, y: 28, scale: 0.97 },
@@ -18,8 +16,6 @@ const enter = {
 };
 
 const transition = { duration: 0.32, ease: [0.22, 1, 0.36, 1] as const };
-
-/* ─── Component ─────────────────────────────────────────────────── */
 
 export default function AuthPage() {
   const [step, setStep] = useState<AuthStep>('login');
@@ -30,9 +26,10 @@ export default function AuthPage() {
     setStep('verify');
   };
 
+  const navigate = useNavigate();
+
   const handleVerified = () => {
-    // TODO: navigate to /dashboard after verified
-    console.warn('[auth] verified —', email);
+    void navigate({ to: '/onBoardingForm' });
   };
 
   return (

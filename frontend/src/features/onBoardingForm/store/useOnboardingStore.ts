@@ -1,6 +1,6 @@
 //zustand store for onboarding form, managing state and actions for the multi‑step onboarding sequence.
 
-import { create } from 'zustand';
+import { create } from 'zustand/react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -14,7 +14,7 @@ export type LearningGoal = 'understand' | 'exams' | 'both';
 
 export type OnboardingStep = 'identity' | 'grade' | 'goals' | 'success';
 
-interface OnboardingStore {
+export interface OnboardingStore {
   // ── State ─────────────────────────────────────────────────────────────────
   step: OnboardingStep;
   identity: IdentityForm;
@@ -69,3 +69,12 @@ export const useOnboardingStore = create<OnboardingStore>((set, get) => ({
 
   reset: () => set(initialState),
 }));
+
+// ─── Typed selector hook ──────────────────────────────────────────────────────
+// Thin wrapper so consumers import one symbol and get full type inference
+// without depending on @typescript-eslint resolving Zustand's conditional
+// package exports (which fails under moduleResolution: "bundler").
+
+export function useOnboarding<T>(selector: (s: OnboardingStore) => T): T {
+  return useOnboardingStore(selector);
+}

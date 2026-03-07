@@ -1,10 +1,8 @@
-//handles the the three onboarding sequence steps (identity, grade, goals) and the progress bar.
+// Onboarding multi-step form — identity, grade, goals, success.
+// Full-page layout rendered over MeshGradientBackground injected by the route.
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Lock } from 'lucide-react';
-
-import { GlassCard } from '@/components/ui/glass-card';
-import { TopBar } from '@/components/ui/top-bar';
+import { Lock, Sparkles } from 'lucide-react';
 
 import type { OnboardingStep } from '../store/useOnboardingStore';
 import { useOnboardingStore } from '../store/useOnboardingStore';
@@ -36,7 +34,7 @@ function ProgressBar({ step }: { step: ProgressStep }) {
           </p>
           <p className="mt-0.5 text-sm font-semibold text-muted">{STEP_LABELS[step]}</p>
         </div>
-        <span className="text-2xl font-black tabular-nums text-primary">{pct}%</span>
+        <span className="text-xl font-black tabular-nums text-primary sm:text-2xl">{pct}%</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-sunken">
         <div
@@ -62,67 +60,77 @@ const pageTransition = { duration: 0.25, ease: [0.16, 1, 0.3, 1] as const };
 
 export function OnboardingForm() {
   const step = useOnboardingStore((s) => s.step);
+
   const showFooter = step !== 'success';
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      {/* Subtle ambient gradient overlay */}
-      <div aria-hidden className="onboarding-overlay pointer-events-none fixed inset-0" />
-
-      {/* Header */}
-      <TopBar />
-
-      {/* Main content */}
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
-        <div className="w-full max-w-lg">
-          <GlassCard className="p-8 sm:p-10">
-            <div className="flex flex-col gap-7">
-              {/* Progress — only during form steps */}
-              {isProgressStep(step) && <ProgressBar step={step} />}
-
-              {/* Animated step content */}
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={step}
-                  variants={pageVariants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  transition={pageTransition}
-                >
-                  {step === 'identity' && <IdentityPage />}
-                  {step === 'grade' && <GradePage />}
-                  {step === 'goals' && <GoalsPage />}
-                  {step === 'success' && <SuccessPage />}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </GlassCard>
-
-          {/* Footer links */}
-          {showFooter && (
-            <footer className="mt-5 flex flex-col items-center justify-between gap-2 px-2 sm:flex-row">
-              <p className="flex items-center gap-1.5 text-xs text-faint">
-                <Lock size={12} />
-                Your data is encrypted and never shared.
-              </p>
-              <div className="flex gap-4">
-                <button
-                  type="button"
-                  className="text-xs text-faint transition-colors hover:text-muted"
-                >
-                  Privacy Policy
-                </button>
-                <button
-                  type="button"
-                  className="text-xs text-faint transition-colors hover:text-muted"
-                >
-                  Terms of Service
-                </button>
-              </div>
-            </footer>
-          )}
+    <div className="relative z-10 flex min-h-screen flex-col">
+      {/* ── Floating header ── */}
+      <header className="flex items-center justify-between px-6 py-5 sm:px-10 lg:px-20">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary shadow-glow">
+            <Sparkles size={16} className="text-white" />
+          </div>
+          <span className="gradient-text text-xl font-bold tracking-tight">Graspd</span>
         </div>
+        {isProgressStep(step) && (
+          <span className="text-xs font-semibold text-muted">
+            {STEP_ORDER.indexOf(step) + 1}&thinsp;/&thinsp;{STEP_ORDER.length}
+          </span>
+        )}
+      </header>
+
+      {/* ── Main content ── */}
+      <main className="flex flex-1 flex-col items-center justify-start px-4 py-8 sm:justify-center sm:px-6 sm:py-12">
+        <div className="w-full max-w-4xl">
+          {/* Progress bar — all steps except success */}
+          {isProgressStep(step) && (
+            <div className="mb-6 sm:mb-8">
+              <ProgressBar step={step} />
+            </div>
+          )}
+
+          {/* Animated step content */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={step}
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={pageTransition}
+            >
+              {step === 'identity' && <IdentityPage />}
+              {step === 'grade' && <GradePage />}
+              {step === 'goals' && <GoalsPage />}
+              {step === 'success' && <SuccessPage />}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Footer links */}
+        {showFooter && (
+          <footer className="mt-6 flex flex-col items-center justify-between gap-2 px-2 sm:flex-row sm:gap-6">
+            <p className="flex items-center gap-1.5 text-xs text-faint">
+              <Lock size={12} />
+              Your data is encrypted and never shared.
+            </p>
+            <div className="flex gap-4">
+              <button
+                type="button"
+                className="text-xs text-faint transition-colors hover:text-muted"
+              >
+                Privacy Policy
+              </button>
+              <button
+                type="button"
+                className="text-xs text-faint transition-colors hover:text-muted"
+              >
+                Terms of Service
+              </button>
+            </div>
+          </footer>
+        )}
       </main>
     </div>
   );

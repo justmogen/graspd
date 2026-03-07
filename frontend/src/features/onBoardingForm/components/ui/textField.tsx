@@ -48,7 +48,7 @@ export function TextField({
         <input
           id={inputId}
           className={cn(
-            'h-12 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground',
+            'h-12 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium text-foreground',
             'placeholder:text-faint',
             'transition-colors hover:border-border-hover',
             'focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
