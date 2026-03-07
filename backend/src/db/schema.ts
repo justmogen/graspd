@@ -94,7 +94,7 @@ export const curriculumDocuments = pgTable(
     index('idx_curriculum_documents_grade_subject').on(t.grade, t.subject),
     index('idx_curriculum_documents_content_type').on(t.contentType),
   ],
-);
+).enableRLS();
 
 // Each document is split into semantic chunks after PDF → Markdown parsing.
 // The embedding column is used for pgvector ANN search.
@@ -138,13 +138,11 @@ export const curriculumChunks = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    // Composite index used by every RAG retrieval query
     index('idx_curriculum_chunks_grade_subject_type').on(t.grade, t.subject, t.contentType),
     index('idx_curriculum_chunks_document').on(t.documentId),
-    // HNSW index for pgvector cosine similarity (created via raw SQL in migration)
-    // CREATE INDEX idx_chunks_embedding ON curriculum_chunks USING hnsw (embedding vector_cosine_ops);
+    // HNSW and FTS indexes are managed by custom migration 0002 (pgvector-specific ops).
   ],
-);
+).enableRLS();
 
 // AI-generated question/answer pairs derived from curriculum chunks.
 // Used for: assessment generation, fine-tuning data, student practice drills.
@@ -182,7 +180,7 @@ export const syntheticQaPairs = pgTable(
     index('idx_qa_grade_subject').on(t.grade, t.subject),
     index('idx_qa_strand').on(t.strand, t.subStrand),
   ],
-);
+).enableRLS();
 
 // Stores images extracted from curriculum PDFs.
 // Each image is captioned by a VLM (Gemini 2.0 Flash) and the caption is
@@ -221,4 +219,4 @@ export const curriculumImages = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('idx_images_document').on(t.documentId)],
-);
+).enableRLS();

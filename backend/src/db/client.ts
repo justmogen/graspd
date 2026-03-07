@@ -11,7 +11,11 @@
 import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import * as schema from './schema.js';
+import * as contentSchema from './schema.js';
+import * as studentSchema from './student-profile.schema.js';
+
+// Merge both domain schemas so Drizzle query builder knows all tables.
+const schema = { ...contentSchema, ...studentSchema };
 
 if (!process.env.DATABASE_URL) {
   throw new Error('[db/] DATABASE_URL environment variable is not set.');

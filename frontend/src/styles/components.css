@@ -20,7 +20,7 @@
     from var(--border-angle, 0deg),
     transparent 40%,
     #6467f2 50%,
-    #38BDF8 55%,
+    #38bdf8 55%,
     transparent 60%
   );
   -webkit-mask:
@@ -42,7 +42,7 @@
 
 .animated-border-btn:hover {
   border-color: transparent;
-  box-shadow: 0 4px 20px rgba(100, 103, 242, 0.10);
+  box-shadow: 0 4px 20px rgba(100, 103, 242, 0.1);
   transform: translateY(-1px);
 }
 
@@ -56,17 +56,14 @@
   overflow: hidden;
   transition: all 0.3s ease;
   cursor: pointer;
+  box-shadow: 0 2px 16px rgba(100, 103, 242, 0.35);
 }
 
 .animated-border-btn-primary::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.18) 0%,
-    transparent 55%
-  );
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, transparent 55%);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -89,6 +86,12 @@
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
+}
+
+/* ─── Progress bar fill (uses --progress-pct CSS custom prop) ── */
+.progress-bar-fill {
+  width: var(--progress-pct, 0%);
+  background: linear-gradient(90deg, #6467f2 0%, #38bdf8 100%);
 }
 
 /* ─── Divider with centred text ──────────────────────────────── */

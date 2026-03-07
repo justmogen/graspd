@@ -954,13 +954,22 @@ export default function DesignSystemShowcase() {
         <div className="relative rounded-2xl border border-border overflow-hidden min-h-80">
           {/* Inline mesh gradient preview */}
           <div className="absolute inset-0 overflow-hidden">
-            <div className="absolute inset-0 bg-background" />
-            <div className="mesh-blob blob-1" />
-            <div className="mesh-blob blob-2" />
-            <div className="mesh-blob blob-3" />
-            <div className="mesh-blob blob-4" />
             <div
-              className="absolute inset-0 opacity-[0.035] mix-blend-overlay pointer-events-none"
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(135deg, rgba(100,103,242,0.03) 0%, rgba(56,189,248,0.02) 50%, rgba(139,92,246,0.03) 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 50%, rgba(100,103,242,0.04) 0%, transparent 70%)',
+              }}
+            />
+            <div
+              className="absolute inset-0 opacity-[0.02] mix-blend-multiply pointer-events-none"
               style={{
                 backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
                 backgroundSize: '128px 128px',
@@ -972,11 +981,12 @@ export default function DesignSystemShowcase() {
             <p className="text-[10px] font-mono text-muted uppercase tracking-wider mb-4">
               {'<MeshGradientBackground />'}
             </p>
-            <h3 className="text-2xl font-bold text-foreground mb-2">Animated Mesh Background</h3>
+            <h3 className="text-2xl font-bold text-foreground mb-2">
+              Lightweight Gradient Background
+            </h3>
             <p className="text-sm text-muted max-w-md mb-6">
-              Use on auth screens, landing pages, and splash views. Pass{' '}
-              <code className="text-accent-blue font-mono text-[10px]">muted</code> prop for
-              content-heavy pages.
+              Use on auth screens, landing pages, and splash views. Subtle gradient ensures
+              excellent text visibility for onboarding forms and content-heavy pages.
             </p>
 
             {/* Sample glass card on top */}

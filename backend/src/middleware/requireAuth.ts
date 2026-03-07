@@ -1,0 +1,78 @@
+/**
+ * requireAuth.ts — JWT verification via Supabase JWKS (asymmetric, rotation-safe).
+ *
+ * Supabase's new signing-key system publishes public keys at a JWKS endpoint.
+ * jose's createRemoteJWKSet fetches + caches them automatically, selects the
+ * correct key by `kid`, and re-fetches when it sees an unknown kid (zero-downtime
+ * key rotation — no env changes needed when Supabase rotates keys).
+ *
+ * Required env var:
+ *   SUPABASE_PROJECT_URL  — e.g. https://abcdefgh.supabase.co
+ *
+ * JWKS endpoint used:
+ *   ${SUPABASE_PROJECT_URL}/auth/v1/.well-known/jwks.json
+ */
+
+import type { Request, Response, NextFunction } from 'express';
+import { jwtVerify, createRemoteJWKSet, errors as joseErrors } from 'jose';
+import { AppError } from '../lib/AppError.js';
+
+if (!process.env.SUPABASE_PROJECT_URL) {
+  throw new Error('[requireAuth] SUPABASE_PROJECT_URL is not set.');
+}
+
+// createRemoteJWKSet returns a reusable key fetcher.
+// It caches the JWKS in-process and only re-fetches when a new kid appears
+// (key rotation) or the cache TTL lapses — no network call on every request.
+const JWKS = createRemoteJWKSet(
+  new URL(`${process.env.SUPABASE_PROJECT_URL}/auth/v1/.well-known/jwks.json`),
+);
+
+type AuthContext = { userId: string; email: string };
+type RequestWithAuth = Request & { auth?: AuthContext };
+
+/**
+ * Throws 401 if somehow called on a route that skipped requireAuth.
+ */
+export function getAuth(req: Request): { userId: string; email: string } {
+  const auth = (req as RequestWithAuth).auth;
+  if (!auth) throw AppError.unauthorized('No auth context on request.');
+  return { userId: auth.userId, email: auth.email };
+}
+
+// Middleware
+export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader?.startsWith('Bearer ')) {
+    return next(AppError.unauthorized('Missing or malformed Authorization header.'));
+  }
+
+  const token = authHeader.slice(7);
+
+  try {
+    const { payload } = await jwtVerify(token, JWKS);
+
+    const userId = payload.sub;
+    const email = payload['email'] as string | undefined;
+
+    if (!userId || !email) {
+      return next(AppError.unauthorized('JWT is missing required claims.'));
+    }
+
+    (req as RequestWithAuth).auth = { userId, email };
+    return next();
+  } catch (err) {
+    if (err instanceof joseErrors.JWTExpired) {
+      return next(AppError.unauthorized('Session expired. Please sign in again.'));
+    }
+    if (
+      err instanceof joseErrors.JWSSignatureVerificationFailed ||
+      err instanceof joseErrors.JWTInvalid ||
+      err instanceof joseErrors.JWSInvalid
+    ) {
+      return next(AppError.unauthorized('Invalid token.'));
+    }
+    return next(AppError.unauthorized('Token verification failed.'));
+  }
+}

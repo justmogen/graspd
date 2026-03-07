@@ -8,6 +8,34 @@
       "when": 1772221386222,
       "tag": "0000_lively_lyja",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1772885422849,
+      "tag": "0001_funny_frank_castle",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1772885500000,
+      "tag": "0002_foundation_indexes",
+      "breakpoints": false
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1772886534504,
+      "tag": "0003_clammy_christian_walker",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1772887901065,
+      "tag": "0004_skinny_bastion",
+      "breakpoints": true
     }
   ]
 }
