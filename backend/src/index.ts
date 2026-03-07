@@ -11,6 +11,7 @@ import express from 'express';
 import cors from 'cors';
 import adminRoutes from './features/admin/admin.routes.js';
 import ragRoutes from './features/rag/rag.routes.js';
+import studentRoutes from './features/student/student.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { pool } from './db/client.js';
 
@@ -37,6 +38,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/admin', adminRoutes);
 app.use('/api/rag', ragRoutes);
+app.use('/api/me', studentRoutes);
 
 // ─── Error handling ──────────────────────────────────────────────────────────
 

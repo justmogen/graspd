@@ -1,8 +1,13 @@
+/// <reference types="node" />
+import 'dotenv/config';
 import { defineConfig } from 'drizzle-kit';
-// import 'dotenv/config';
 
 export default defineConfig({
-  schema: './src/db/schema.ts', // Where we put the tables we wrote earlier
+  // Array picks up all domain schemas; new schemas go here as you add them.
+  schema: [
+    './src/db/schema.ts', // curriculum content (documents, chunks, qa pairs, images)
+    './src/db/student-profile.schema.ts', // user profiles
+  ],
   out: './drizzle', // Where the migration history lives
   dialect: 'postgresql',
   dbCredentials: {
