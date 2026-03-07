@@ -1,7 +1,7 @@
 // src/db/session.schema.ts
 
 import { pgTable, uuid, text, integer, timestamp, pgEnum, index } from 'drizzle-orm/pg-core';
-import { subjectEnum } from './schema.js';
+import { subjectEnum } from './schema.ts';
 
 // ─── Session mode ─────────────────────────────────────────────
 export const sessionModeEnum = pgEnum('session_mode', ['deep_dive', 'quickfire']);

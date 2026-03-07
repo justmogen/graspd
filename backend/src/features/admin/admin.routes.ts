@@ -6,15 +6,15 @@
  */
 
 import { Router } from 'express';
-import { pdfUpload } from '../../middleware/upload.js';
-import * as ctrl from './admin.controller.js';
+import { pdfUpload } from '../../middleware/upload.ts';
+import * as ctrl from './admin.controller.ts';
 
 const router = Router();
 
-router.post('/upload',               pdfUpload.single('file'), ctrl.upload);
-router.get('/documents',             ctrl.list);
-router.get('/documents/:id',         ctrl.getOne);
-router.post('/documents/:id/retry',  ctrl.retry);
-router.delete('/documents/:id',      ctrl.remove);
+router.post('/upload', pdfUpload.single('file'), ctrl.upload);
+router.get('/documents', ctrl.list);
+router.get('/documents/:id', ctrl.getOne);
+router.post('/documents/:id/retry', ctrl.retry);
+router.delete('/documents/:id', ctrl.remove);
 
 export default router;

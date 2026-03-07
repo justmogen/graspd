@@ -11,9 +11,9 @@
 import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import * as contentSchema from './schema.js';
-import * as studentSchema from './student-profile.schema.js';
-import * as sessionSchema from './session.schema.js';
+import * as contentSchema from './schema.ts';
+import * as studentSchema from './student-profile.schema.ts';
+import * as sessionSchema from './session.schema.ts';
 
 // Merge both domain schemas so Drizzle query builder knows all tables.
 const schema = { ...contentSchema, ...studentSchema, ...sessionSchema };

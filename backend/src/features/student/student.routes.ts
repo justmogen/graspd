@@ -10,8 +10,8 @@
  */
 
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/requireAuth.js';
-import * as ctrl from './student.controller.js';
+import { requireAuth } from '../../middleware/requireAuth.ts';
+import * as ctrl from './student.controller.ts';
 
 const router = Router();
 

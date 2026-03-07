@@ -14,9 +14,9 @@
  *   5. Grade-appropriate vocabulary (calibrated per grade band).
  */
 
-import type { RetrievedChunk } from './retriever.js';
-import type { InteractionIntent } from './queryRewriter.js';
-import { SUBJECT_LABELS } from './utils.js';
+import type { RetrievedChunk } from './retriever.ts';
+import type { InteractionIntent } from './queryRewriter.ts';
+import { SUBJECT_LABELS } from './utils.ts';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 

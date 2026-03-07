@@ -6,10 +6,10 @@
  */
 
 import { eq } from 'drizzle-orm';
-import db from '../../db/client.js';
-import { studentProfiles } from '../../db/student-profile.schema.js';
-import { AppError } from '../../lib/AppError.js';
-import type { CreateProfileInput, UpdateProfileInput } from './student.schema.js';
+import db from '../../db/client.ts';
+import { studentProfiles } from '../../db/student-profile.schema.ts';
+import { AppError } from '../../lib/AppError.ts';
+import type { CreateProfileInput, UpdateProfileInput } from './student.schema.ts';
 
 type CurriculumType = 'cbc_primary' | 'cbc_junior_secondary' | 'kcse_secondary';
 type DefaultMode = 'deep_dive' | 'quickfire';

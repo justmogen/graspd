@@ -12,10 +12,10 @@
 import type { Request, Response, NextFunction } from 'express';
 import { streamText } from 'ai';
 import { z } from 'zod';
-import { rewriteQuery } from './queryRewriter.js';
-import { retrieveContext } from './retriever.js';
-import { buildSystemPrompt } from './promptBuilder.js';
-import { chatModel } from './models.js';
+import { rewriteQuery } from './queryRewriter.ts';
+import { retrieveContext } from './retriever.ts';
+import { buildSystemPrompt } from './promptBuilder.ts';
+import { chatModel } from './models.ts';
 
 const MessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
