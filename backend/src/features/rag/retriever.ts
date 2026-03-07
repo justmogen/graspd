@@ -14,12 +14,12 @@
  * intent classification (tutoring / exam_practice / explanation / check_work).
  */
 
-import { embeddingModel } from './models.js';
+import { embeddingModel } from './models.ts';
 import { embed } from 'ai';
 import { sql } from 'drizzle-orm';
-import db from '../../db/client.js';
-import { curriculumChunks, curriculumImages } from '../../db/schema.js';
-import { rerankChunks } from './reranker.js';
+import db from '../../db/client.ts';
+import { curriculumChunks, curriculumImages } from '../../db/schema.ts';
+import { rerankChunks } from './reranker.ts';
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
 

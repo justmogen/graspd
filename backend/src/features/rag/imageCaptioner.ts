@@ -26,11 +26,11 @@
 
 import fs from 'fs/promises';
 import { generateText, Output } from 'ai';
-import { visionModel } from './models.js';
+import { visionModel } from './models.ts';
 import { z } from 'zod';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-import type { ExtractedImage } from './pdfChunker.js';
+import type { ExtractedImage } from './pdfChunker.ts';
 
 // ─── Output types ────────────────────────────────────────────────────────────
 

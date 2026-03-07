@@ -10,11 +10,11 @@ import path from 'path';
 import fs from 'fs/promises';
 import os from 'os';
 import { eq, desc, and, type SQL } from 'drizzle-orm';
-import db from '../../db/client.js';
-import { curriculumDocuments, curriculumChunks } from '../../db/schema.js';
-import { uploadPdf, downloadPdf, supabase, PDF_BUCKET } from '../../lib/supabase.js';
-import { ingestSingleDocument } from '../rag/ingestDocument.js';
-import type { UploadBody, ListDocumentsQuery, RetryBody } from './admin.schema.js';
+import db from '../../db/client.ts';
+import { curriculumDocuments, curriculumChunks } from '../../db/schema.ts';
+import { uploadPdf, downloadPdf, supabase, PDF_BUCKET } from '../../lib/supabase.ts';
+import { ingestSingleDocument } from '../rag/ingestDocument.ts';
+import type { UploadBody, ListDocumentsQuery, RetryBody } from './admin.schema.ts';
 
 // ─── Upload + Ingest ─────────────────────────────────────────────────────────
 
@@ -44,17 +44,17 @@ export async function uploadDocument(
   const [doc] = await db
     .insert(curriculumDocuments)
     .values({
-      filePath:storagePath,
+      filePath: storagePath,
       fileHash,
-      grade:body.grade,
-      subject:body.subject,
-      contentType:body.contentType,
-      term:body.term,
-      year:body.year,
+      grade: body.grade,
+      subject: body.subject,
+      contentType: body.contentType,
+      term: body.term,
+      year: body.year,
       title,
       storagePath,
-      parseStatus:  'pending',
-      embedStatus:  'pending',
+      parseStatus: 'pending',
+      embedStatus: 'pending',
       pipelineStep: 'queued',
     })
     .returning({ id: curriculumDocuments.id });
@@ -66,11 +66,20 @@ export async function uploadDocument(
   const tmpPath = path.join(tmpDir, originalName);
   await fs.writeFile(tmpPath, fileBuffer);
 
-  fireIngest(doc.id, tmpPath, {
-    grade: body.grade, subject: body.subject, contentType: body.contentType,
-    term: body.term ?? null, year: body.year ?? null,
-    skipImages: body.skipImages, skipQa: body.skipQa,
-  }, tmpDir);
+  fireIngest(
+    doc.id,
+    tmpPath,
+    {
+      grade: body.grade,
+      subject: body.subject,
+      contentType: body.contentType,
+      term: body.term ?? null,
+      year: body.year ?? null,
+      skipImages: body.skipImages,
+      skipQa: body.skipQa,
+    },
+    tmpDir,
+  );
 
   return { id: doc.id, storagePath };
 }
@@ -80,12 +89,16 @@ export async function uploadDocument(
 export async function listDocuments(q: ListDocumentsQuery) {
   const conditions: SQL[] = [];
 
-  if (q.grade !== undefined)        conditions.push(eq(curriculumDocuments.grade, q.grade));
-  if (q.subject !== undefined)      conditions.push(eq(curriculumDocuments.subject, q.subject));
-  if (q.contentType !== undefined)  conditions.push(eq(curriculumDocuments.contentType, q.contentType));
-  if (q.parseStatus !== undefined)  conditions.push(eq(curriculumDocuments.parseStatus, q.parseStatus));
-  if (q.embedStatus !== undefined)  conditions.push(eq(curriculumDocuments.embedStatus, q.embedStatus));
-  if (q.pipelineStep !== undefined) conditions.push(eq(curriculumDocuments.pipelineStep, q.pipelineStep));
+  if (q.grade !== undefined) conditions.push(eq(curriculumDocuments.grade, q.grade));
+  if (q.subject !== undefined) conditions.push(eq(curriculumDocuments.subject, q.subject));
+  if (q.contentType !== undefined)
+    conditions.push(eq(curriculumDocuments.contentType, q.contentType));
+  if (q.parseStatus !== undefined)
+    conditions.push(eq(curriculumDocuments.parseStatus, q.parseStatus));
+  if (q.embedStatus !== undefined)
+    conditions.push(eq(curriculumDocuments.embedStatus, q.embedStatus));
+  if (q.pipelineStep !== undefined)
+    conditions.push(eq(curriculumDocuments.pipelineStep, q.pipelineStep));
 
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -120,8 +133,11 @@ export async function retryDocument(id: string, opts: RetryBody) {
   await db
     .update(curriculumDocuments)
     .set({
-      parseStatus: 'pending', embedStatus: 'pending',
-      pipelineStep: 'queued', errorMessage: null, updatedAt: new Date(),
+      parseStatus: 'pending',
+      embedStatus: 'pending',
+      pipelineStep: 'queued',
+      errorMessage: null,
+      updatedAt: new Date(),
     })
     .where(eq(curriculumDocuments.id, id));
 
@@ -143,10 +159,17 @@ export async function retryDocument(id: string, opts: RetryBody) {
   }
 
   fireIngest(
-    id, absolutePath,
-    { grade: doc.grade, subject: doc.subject as string, contentType: doc.contentType as string,
-      term: doc.term, year: doc.year,
-      skipImages: opts.skipImages, skipQa: opts.skipQa },
+    id,
+    absolutePath,
+    {
+      grade: doc.grade,
+      subject: doc.subject as string,
+      contentType: doc.contentType as string,
+      term: doc.term,
+      year: doc.year,
+      skipImages: opts.skipImages,
+      skipQa: opts.skipQa,
+    },
     tmpDir,
   );
 
@@ -161,9 +184,12 @@ export async function deleteDocument(id: string) {
 
   // Remove from Supabase Storage
   if (doc.storagePath) {
-    await supabase.storage.from(PDF_BUCKET).remove([doc.storagePath]).catch((err) => {
-      console.warn(`[admin-service] Storage delete failed: ${doc.storagePath}`, err);
-    });
+    await supabase.storage
+      .from(PDF_BUCKET)
+      .remove([doc.storagePath])
+      .catch((err) => {
+        console.warn(`[admin-service] Storage delete failed: ${doc.storagePath}`, err);
+      });
   }
 
   // DB cascade handles chunks + images
@@ -176,9 +202,15 @@ export async function deleteDocument(id: string) {
 function fireIngest(
   documentId: string,
   absolutePath: string,
-  body: { grade: number; subject: string; contentType: string;
-    term?: number | null | undefined; year?: number | null | undefined;
-    skipImages?: boolean | undefined; skipQa?: boolean | undefined },
+  body: {
+    grade: number;
+    subject: string;
+    contentType: string;
+    term?: number | null | undefined;
+    year?: number | null | undefined;
+    skipImages?: boolean | undefined;
+    skipQa?: boolean | undefined;
+  },
   tmpDir?: string,
 ) {
   const cleanup = () => {
@@ -189,15 +221,20 @@ function fireIngest(
     documentId,
     absolutePath,
     meta: {
-      grade: body.grade, subject: body.subject, contentType: body.contentType,
-      term: body.term ?? null, year: body.year ?? null,
+      grade: body.grade,
+      subject: body.subject,
+      contentType: body.contentType,
+      term: body.term ?? null,
+      year: body.year ?? null,
     },
-    skipQaGen:  body.skipQa ?? false,
+    skipQaGen: body.skipQa ?? false,
     skipImages: body.skipImages ?? false,
   })
     .then((r) => {
       if (r.success) {
-        console.log(`[admin-service] Ingest ${documentId.slice(0, 8)}: OK (${r.textChunksWritten} text, ${r.imageChunksWritten} img)`);
+        console.log(
+          `[admin-service] Ingest ${documentId.slice(0, 8)}: OK (${r.textChunksWritten} text, ${r.imageChunksWritten} img)`,
+        );
       } else {
         console.error(`[admin-service] Ingest ${documentId.slice(0, 8)}: FAILED — ${r.error}`);
       }

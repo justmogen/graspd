@@ -9,11 +9,11 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import adminRoutes from './features/admin/admin.routes.js';
-import ragRoutes from './features/rag/rag.routes.js';
-import studentRoutes from './features/student/student.routes.js';
-import { errorHandler } from './middleware/errorHandler.js';
-import { pool } from './db/client.js';
+import adminRoutes from './features/admin/admin.routes.ts';
+import ragRoutes from './features/rag/rag.routes.ts';
+import studentRoutes from './features/student/student.routes.ts';
+import { errorHandler } from './middleware/errorHandler.ts';
+import { pool } from './db/client.ts';
 
 const app = express();
 const PORT = parseInt(process.env.PORT ?? '8080', 10);

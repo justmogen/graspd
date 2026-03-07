@@ -10,7 +10,7 @@
  */
 
 import type { Request, Response, NextFunction } from 'express';
-import { AppError } from '../lib/AppError.js';
+import { AppError } from '../lib/AppError.ts';
 
 export function errorHandler(err: Error, req: Request, res: Response, _next: NextFunction) {
   if (res.headersSent) return _next(err);
@@ -53,12 +53,10 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
 
   if (err.message.includes('ECONNREFUSED') || err.message.includes('connection timeout')) {
     console.error(`[server] 503 ${method} ${path} — DB connection error:`, err.message);
-    res
-      .status(503)
-      .json({
-        error: 'Service temporarily unavailable. Please try again.',
-        code: 'INTERNAL_ERROR',
-      });
+    res.status(503).json({
+      error: 'Service temporarily unavailable. Please try again.',
+      code: 'INTERNAL_ERROR',
+    });
     return;
   }
 

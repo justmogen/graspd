@@ -5,7 +5,7 @@
  */
 
 import { generateText } from 'ai';
-import { chatModel } from './models.js';
+import { chatModel } from './models.ts';
 
 export type InteractionIntent = 'tutoring' | 'exam_practice' | 'explanation' | 'check_work';
 export interface ConversationMessage {
@@ -21,13 +21,46 @@ export interface QueryRewriteResult {
 }
 
 const BUCKET_WEIGHTS: Record<InteractionIntent, Record<string, number>> = {
-  tutoring:      { notes: 4, knec_exam: 3, curriculum_design: 2, knec_scoring_guide: 2, scheme_of_work: 1, lesson_plan: 1 },
-  exam_practice: { knec_exam: 5, knec_scoring_guide: 3, notes: 2, curriculum_design: 1, scheme_of_work: 1, lesson_plan: 0 },
-  explanation:   { notes: 5, curriculum_design: 3, knec_exam: 1, knec_scoring_guide: 1, scheme_of_work: 1, lesson_plan: 1 },
-  check_work:    { knec_scoring_guide: 4, notes: 3, knec_exam: 2, curriculum_design: 1, scheme_of_work: 1, lesson_plan: 1 },
+  tutoring: {
+    notes: 4,
+    knec_exam: 3,
+    curriculum_design: 2,
+    knec_scoring_guide: 2,
+    scheme_of_work: 1,
+    lesson_plan: 1,
+  },
+  exam_practice: {
+    knec_exam: 5,
+    knec_scoring_guide: 3,
+    notes: 2,
+    curriculum_design: 1,
+    scheme_of_work: 1,
+    lesson_plan: 0,
+  },
+  explanation: {
+    notes: 5,
+    curriculum_design: 3,
+    knec_exam: 1,
+    knec_scoring_guide: 1,
+    scheme_of_work: 1,
+    lesson_plan: 1,
+  },
+  check_work: {
+    knec_scoring_guide: 4,
+    notes: 3,
+    knec_exam: 2,
+    curriculum_design: 1,
+    scheme_of_work: 1,
+    lesson_plan: 1,
+  },
 };
 
-const VALID_INTENTS = new Set<InteractionIntent>(['tutoring', 'exam_practice', 'explanation', 'check_work']);
+const VALID_INTENTS = new Set<InteractionIntent>([
+  'tutoring',
+  'exam_practice',
+  'explanation',
+  'check_work',
+]);
 
 const SYSTEM_PROMPT = `You are a query-rewriting engine for a Kenyan CBC tutoring platform.
 You receive the student's latest message along with recent conversation history,
@@ -84,7 +117,10 @@ ${currentMessage}`;
 
   // Parse JSON from the plain text response
   try {
-    const cleaned = text.replace(/```json?\n?/g, '').replace(/```/g, '').trim();
+    const cleaned = text
+      .replace(/```json?\n?/g, '')
+      .replace(/```/g, '')
+      .trim();
     const parsed = JSON.parse(cleaned) as { rewrittenQuery?: string; intent?: string };
     const intent = VALID_INTENTS.has(parsed.intent as InteractionIntent)
       ? (parsed.intent as InteractionIntent)

@@ -3,8 +3,8 @@
  */
 
 import { Router } from 'express';
-import * as ctrl from './rag.controller.js';
-import * as ctrl_topics from './topics.controller.js';
+import * as ctrl from './rag.controller.ts';
+import * as ctrl_topics from './topics.controller.ts';
 
 const router = Router();
 

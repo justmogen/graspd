@@ -4,9 +4,9 @@
  */
 
 import type { Request, Response, NextFunction } from 'express';
-import { getAuth } from '../../middleware/requireAuth.js';
-import { CreateProfileSchema, UpdateProfileSchema } from './student.schema.js';
-import * as service from './student.service.js';
+import { getAuth } from '../../middleware/requireAuth.ts';
+import { CreateProfileSchema, UpdateProfileSchema } from './student.schema.ts';
+import * as service from './student.service.ts';
 
 // GET /api/me
 /**

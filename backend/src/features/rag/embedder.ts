@@ -6,13 +6,13 @@
  */
 
 import { embedMany } from 'ai';
-import { embeddingModel } from './models.js';
+import { embeddingModel } from './models.ts';
 import { eq, type InferInsertModel } from 'drizzle-orm';
-import db from '../../db/client.js';
-import { curriculumChunks, curriculumDocuments, curriculumImages } from '../../db/schema.js';
-import { estimateTokens, SUBJECT_LABELS } from './utils.js';
-import type { TextChunk } from './pdfChunker.js';
-import type { CaptionedImage } from './imageCaptioner.js';
+import db from '../../db/client.ts';
+import { curriculumChunks, curriculumDocuments, curriculumImages } from '../../db/schema.ts';
+import { estimateTokens, SUBJECT_LABELS } from './utils.ts';
+import type { TextChunk } from './pdfChunker.ts';
+import type { CaptionedImage } from './imageCaptioner.ts';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 

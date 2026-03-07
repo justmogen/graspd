@@ -3,7 +3,7 @@
  * cross-encoder reranker for precision-boosted ordering.
  */
 
-import { RERANK_MODEL } from './models.js';
+import { RERANK_MODEL } from './models.ts';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 

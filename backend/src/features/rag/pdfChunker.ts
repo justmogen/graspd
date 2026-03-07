@@ -3,7 +3,7 @@
 import { createReadStream } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { LlamaCloud, toFile } from '@llamaindex/llama-cloud';
-import { estimateTokens } from './utils.js';
+import { estimateTokens } from './utils.ts';
 
 export interface TextChunk {
   chunkIndex: number;

@@ -13,11 +13,11 @@
  */
 
 import { generateText, Output, embedMany } from 'ai';
-import { textModel, embeddingModel } from './models.js';
+import { textModel, embeddingModel } from './models.ts';
 import { z } from 'zod';
 import { eq, type InferInsertModel } from 'drizzle-orm';
-import db from '../../db/client.js';
-import { curriculumChunks, syntheticQaPairs } from '../../db/schema.js';
+import db from '../../db/client.ts';
+import { curriculumChunks, syntheticQaPairs } from '../../db/schema.ts';
 
 type QaInsert = InferInsertModel<typeof syntheticQaPairs>;
 

@@ -16,12 +16,12 @@
 
 import fs from 'fs/promises';
 import { eq, type InferInsertModel } from 'drizzle-orm';
-import db from '../../db/client.js';
-import { curriculumDocuments, type curriculumChunks } from '../../db/schema.js';
-import { chunkPdf } from './pdfChunker.js';
-import { captionAllImages } from './imageCaptioner.js';
-import { embedAndStoreChunks } from './embedder.js';
-import { generateQaPairsForDocument } from './qaGenerator.js';
+import db from '../../db/client.ts';
+import { curriculumDocuments, type curriculumChunks } from '../../db/schema.ts';
+import { chunkPdf } from './pdfChunker.ts';
+import { captionAllImages } from './imageCaptioner.ts';
+import { embedAndStoreChunks } from './embedder.ts';
+import { generateQaPairsForDocument } from './qaGenerator.ts';
 
 type ChunkMeta = Pick<
   InferInsertModel<typeof curriculumChunks>,

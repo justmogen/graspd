@@ -24,8 +24,8 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import db from '../../db/client.js';
-import { curriculumChunks } from '../../db/schema.js';
+import db from '../../db/client.ts';
+import { curriculumChunks } from '../../db/schema.ts';
 import { eq, and, isNotNull } from 'drizzle-orm';
 
 const TopicsQuerySchema = z.object({
