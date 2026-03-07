@@ -1,108 +1,74 @@
+//accessible radio option component for selecting user preferences (grade, goals, etc)
+
+import { CheckCircle2 } from 'lucide-react';
+
 import { cn } from '@/lib/cn';
-import { FileText, ImageIcon, Puzzle, Gauge } from 'lucide-react';
-import type { Pace, ContentFormat } from '../data';
-import { PACE_OPTIONS, FORMAT_OPTIONS } from '../data';
-import type { ElementType } from 'react';
 
-// Icon map for content-format options (kept local — display concern)
-const FORMAT_ICONS: Record<ContentFormat, ElementType> = {
-  text: FileText,
-  visual: ImageIcon,
-  interactive: Puzzle,
-};
+// ─── Types ──────────────────────────────────────────────────────────────────
 
-interface Props {
-  pace: Pace;
-  format: ContentFormat;
-  onChange: (field: 'pace' | 'format', value: string) => void;
+export interface PreferenceSelectorProps {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  selected: boolean;
+  onSelect: () => void;
+  accentColor: string;
+  bgColor: string;
+  borderColor: string;
 }
 
-export default function PreferenceSelector({ pace, format, onChange }: Props) {
+// ─── Component ──────────────────────────────────────────────────────────────
+
+export function PreferenceSelector({
+  icon,
+  title,
+  description,
+  selected,
+  onSelect,
+  accentColor,
+  bgColor,
+  borderColor,
+}: PreferenceSelectorProps) {
   return (
-    <section className="space-y-5">
-      <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-        <Gauge className="text-primary w-5 h-5" />
-        Learning Preferences
-      </h2>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* ── Pace ── */}
-        <fieldset className="space-y-2">
-          <legend className="text-xs font-bold text-faint uppercase tracking-widest mb-3">
-            Preferred Pace
-          </legend>
-          {PACE_OPTIONS.map((item) => (
-            <div
-              key={item.id}
-              role="radio"
-              aria-checked={pace === item.id ? 'true' : 'false'}
-              tabIndex={0}
-              onClick={() => onChange('pace', item.id)}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onChange('pace', item.id)}
-              className={cn(
-                'flex items-center justify-between px-4 py-3 rounded-xl border-2',
-                'cursor-pointer outline-none transition-all duration-200',
-                'focus-visible:ring-2 focus-visible:ring-primary/30',
-                pace === item.id
-                  ? 'border-primary bg-primary-muted'
-                  : 'border-border bg-surface hover:border-border-hover hover:bg-raised',
-              )}
-            >
-              <span
-                className={cn(
-                  'text-sm font-semibold',
-                  pace === item.id ? 'text-primary' : 'text-foreground',
-                )}
-              >
-                {item.label}
-              </span>
-              <span className="text-xs text-faint">{item.desc}</span>
-            </div>
-          ))}
-        </fieldset>
-
-        {/* ── Format ── */}
-        <fieldset className="space-y-2">
-          <legend className="text-xs font-bold text-faint uppercase tracking-widest mb-3">
-            Content Format
-          </legend>
-          {FORMAT_OPTIONS.map((item) => {
-            const Icon = FORMAT_ICONS[item.id];
-            return (
-              <div
-                key={item.id}
-                role="radio"
-                aria-checked={format === item.id ? 'true' : 'false'}
-                tabIndex={0}
-                onClick={() => onChange('format', item.id)}
-                onKeyDown={(e) =>
-                  (e.key === 'Enter' || e.key === ' ') && onChange('format', item.id)
-                }
-                className={cn(
-                  'flex items-center justify-between px-4 py-3 rounded-xl border-2',
-                  'cursor-pointer outline-none transition-all duration-200',
-                  'focus-visible:ring-2 focus-visible:ring-primary/30',
-                  format === item.id
-                    ? 'border-primary bg-primary-muted'
-                    : 'border-border bg-surface hover:border-border-hover hover:bg-raised',
-                )}
-              >
-                <span
-                  className={cn(
-                    'text-sm font-semibold',
-                    format === item.id ? 'text-primary' : 'text-foreground',
-                  )}
-                >
-                  {item.label}
-                </span>
-                <Icon
-                  className={cn('w-4 h-4', format === item.id ? 'text-primary' : 'text-faint')}
-                />
-              </div>
-            );
-          })}
-        </fieldset>
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        'group relative w-full rounded-xl border text-left',
+        'flex items-start gap-4 p-5',
+        'transition-all duration-200 hover:-translate-y-0.5',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+      )}
+      style={
+        selected
+          ? { background: bgColor, borderColor, borderWidth: '2px' }
+          : {
+              background: 'var(--g-surface)',
+              borderColor: 'var(--g-border)',
+              borderWidth: '1px',
+            }
+      }
+    >
+      {/* Icon bubble */}
+      <div
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105"
+        style={{ background: bgColor, color: accentColor }}
+      >
+        {icon}
       </div>
-    </section>
+
+      {/* Text */}
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-foreground">{title}</h3>
+          {selected && (
+            <CheckCircle2 size={18} className="shrink-0" style={{ color: accentColor }} />
+          )}
+        </div>
+        <p className="text-sm leading-relaxed text-muted">{description}</p>
+      </div>
+    </button>
   );
 }

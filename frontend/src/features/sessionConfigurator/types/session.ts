@@ -1,13 +1,14 @@
-export type SessionModeId = 'quickfire' | 'deep-dive' | 'mock-exam';
+export type SessionModeId = 'quickfire' | 'deep-dive' | 'mock-exam' | 'general';
 
-export type AccentColor = 'blue' | 'coral' | 'green';
+export type AccentColor = 'blue' | 'coral' | 'green' | 'amber';
+
+export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 
 export interface SessionMode {
   id: SessionModeId;
   title: string;
   icon: string;
   description: string;
-  tags: string[];
   accentColor: AccentColor;
 }
 
@@ -17,6 +18,7 @@ export const ACCENT_STYLES: Record<AccentColor, string> = {
   blue: 'text-accent-blue bg-accent-blue-muted border-accent-blue/10',
   coral: 'text-accent-coral bg-accent-coral-muted border-accent-coral/10',
   green: 'text-accent-green bg-accent-green-muted border-accent-green/10',
+  amber: 'text-warning bg-warning-muted border-warning/10',
 };
 
 // default mode list; pulled out of the component so it can be
@@ -27,7 +29,6 @@ export const SESSION_MODES: SessionMode[] = [
     title: 'Quickfire',
     icon: 'bolt',
     description: 'High‑intensity burst of questions. Best for rapid recall.',
-    tags: ['15 Mins', '20 Qs'],
     accentColor: 'coral',
   },
   {
@@ -35,15 +36,20 @@ export const SESSION_MODES: SessionMode[] = [
     title: 'Topic Deep Dive',
     icon: 'travel_explore',
     description: 'Comprehensive exploration of a single subject.',
-    tags: ['45 Mins', 'Essay'],
     accentColor: 'blue',
   },
   {
     id: 'mock-exam',
-    title: 'KNEC Mock Exam',
+    title: 'Mock Exam',
     icon: 'assignment',
     description: 'Full simulation of past papers under timed conditions.',
-    tags: ['2 Hrs', 'Graded'],
     accentColor: 'green',
+  },
+  {
+    id: 'general',
+    title: 'General Chat',
+    icon: 'forum',
+    description: 'Ask anything — quick Q&A, explanations, essays — and get instant AI feedback.',
+    accentColor: 'amber',
   },
 ];

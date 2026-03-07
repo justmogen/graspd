@@ -1,52 +1,71 @@
+//zustand store for onboarding form, managing state and actions for the multi‑step onboarding sequence.
+
 import { create } from 'zustand';
-import { devtools } from 'zustand/middleware';
-import type { ExtendedOnboardingState, Grade, Pace, ContentFormat } from '../components/data';
-import { INITIAL_STATE, MAX_GOALS } from '../components/data';
 
-// ─── Store Interface ──────────────────────────────────────────────────────────
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-interface OnboardingStore extends ExtendedOnboardingState {
-  setGrade: (g: Grade) => void;
-  toggleGoal: (id: string) => void;
-  setPace: (p: Pace) => void;
-  setFormat: (f: ContentFormat) => void;
-  toggleChallenge: (id: string) => void;
-  setField: <K extends keyof ExtendedOnboardingState>(
-    key: K,
-    value: ExtendedOnboardingState[K],
-  ) => void;
+export interface IdentityForm {
+  firstName: string;
+  lastName: string;
+  schoolName: string;
+}
+
+export type LearningGoal = 'understand' | 'exams' | 'both';
+
+export type OnboardingStep = 'identity' | 'grade' | 'goals' | 'success';
+
+interface OnboardingStore {
+  // ── State ─────────────────────────────────────────────────────────────────
+  step: OnboardingStep;
+  identity: IdentityForm;
+  grade: number | null;
+  goal: LearningGoal | null;
+  isSubmitting: boolean;
+
+  // ── Actions ───────────────────────────────────────────────────────────────
+  setStep: (step: OnboardingStep) => void;
+  setIdentity: (fields: Partial<IdentityForm>) => void;
+  setGrade: (grade: number) => void;
+  setGoal: (goal: LearningGoal) => void;
+  submit: () => Promise<void>;
   reset: () => void;
 }
 
+// ─── Initial state ────────────────────────────────────────────────────────────
+
+const initialState = {
+  step: 'identity' as OnboardingStep,
+  identity: { firstName: '', lastName: '', schoolName: '' },
+  grade: null,
+  goal: null,
+  isSubmitting: false,
+};
+
 // ─── Store ────────────────────────────────────────────────────────────────────
 
-export const useOnboarding = create<OnboardingStore>()(
-  devtools((set) => ({
-    ...INITIAL_STATE,
+export const useOnboardingStore = create<OnboardingStore>((set, get) => ({
+  ...initialState,
 
-    setGrade: (g) => set({ grade: g }),
+  setStep: (step) => set({ step }),
 
-    toggleGoal: (id) =>
-      set((state) => {
-        const exists = state.goals.includes(id);
-        if (!exists && state.goals.length >= MAX_GOALS) return state;
-        return {
-          goals: exists ? state.goals.filter((g) => g !== id) : [...state.goals, id],
-        };
-      }),
+  setIdentity: (fields) => set((s) => ({ identity: { ...s.identity, ...fields } })),
 
-    setPace: (p) => set({ pace: p }),
-    setFormat: (f) => set({ format: f }),
+  setGrade: (grade) => set({ grade }),
 
-    toggleChallenge: (id) =>
-      set((state) => ({
-        challenges: state.challenges.includes(id)
-          ? state.challenges.filter((c) => c !== id)
-          : [...state.challenges, id],
-      })),
+  setGoal: (goal) => set({ goal }),
 
-    setField: (key, value) => set({ [key]: value } as unknown as OnboardingStore),
+  submit: async () => {
+    set({ isSubmitting: true });
+    try {
+      // TODO: replace with real API call
+      await new Promise<void>((resolve) => setTimeout(resolve, 1800));
+      const { identity, grade, goal } = get();
+      console.warn('Onboarding complete:', { identity, grade, goal });
+      set({ step: 'success', isSubmitting: false });
+    } catch {
+      set({ isSubmitting: false });
+    }
+  },
 
-    reset: () => set(INITIAL_STATE),
-  })),
-);
+  reset: () => set(initialState),
+}));

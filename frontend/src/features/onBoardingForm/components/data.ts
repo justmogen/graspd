@@ -1,142 +1,57 @@
-/**
- * data.ts — Central type definitions and static option configs for the
- * onboarding flow. Keeping domain-level data here means components stay
- * thin and are easy to test or re-use in isolation.
- *
- * Grade uses a strict string-union so any invalid grade ID is caught at
- * compile time across the entire component tree.
- */
+// ─── Onboarding constants ────────────────────────────────────────────────────
 
-// ─── Primitive Types ────────────────────────────────────────────────────────
+export const SCHOOL_SEED: string[] = ['La Salle', 'Appleton Schools'];
 
-/** Grade IDs correspond to Kenyan CBC levels G1–G10. */
-export type Grade = 'g1' | 'g2' | 'g3' | 'g4' | 'g5' | 'g6' | 'g7' | 'g8' | 'g9' | 'g10';
+export const GRADES = Array.from({ length: 10 }, (_, i) => i + 1);
 
-export type Pace = 'fast' | 'moderate' | 'depth';
-export type ContentFormat = 'text' | 'visual' | 'interactive';
+// ─── Goal config ──────────────────────────────────────────────────────────────
 
-// ─── State Shapes ───────────────────────────────────────────────────────────
-
-/** Core onboarding payload sent to the backend on submit. */
-export interface OnboardingState {
-  grade: Grade;
-  goals: string[]; // IDs of selected goals (max MAX_GOALS)
-  pace: Pace;
-  format: ContentFormat;
-  challenges: string[]; // IDs of selected challenge pills
+export interface GoalConfig {
+  id: 'understand' | 'exams' | 'both';
+  title: string;
+  description: string;
+  accentColor: string;
+  bgColor: string;
+  borderColor: string;
 }
 
-/**
- * Extended state — adds personal info fields collected during onboarding.
- * `isSubmitting` is intentionally excluded; it is UI state managed by
- * StatefulButton, not domain state that belongs in the store or payload.
- */
-export interface ExtendedOnboardingState extends OnboardingState {
-  fullName: string;
-  school: string;
-  parentName: string;
-  specificNeeds: string;
-  strengthsInterests: string;
-  consentEmail: boolean;
-}
-
-/** Prop interface kept for backwards-compatibility. */
-export interface OnboardingProps {
-  initialStep?: number;
-  onComplete?: (data: OnboardingState) => void;
-}
-
-// ─── Initial / Default State ────────────────────────────────────────────────
-
-export const INITIAL_STATE: ExtendedOnboardingState = {
-  grade: 'g7',
-  goals: ['goal-2'], // Default: 'Master Daily Lessons'
-  pace: 'moderate',
-  format: 'visual',
-  challenges: [],
-  fullName: '',
-  school: '',
-  parentName: '',
-  specificNeeds: '',
-  strengthsInterests: '',
-  consentEmail: false,
-};
-
-// ─── Goal Options ────────────────────────────────────────────────────────────
-
-export interface GoalOption {
-  id: string;
-  label: string;
-}
-
-/** Maximum number of goals a user may select. */
-export const MAX_GOALS = 3;
-
-export const GOAL_OPTIONS: GoalOption[] = [
-  { id: 'goal-1', label: 'Ace Mock Exams' },
-  { id: 'goal-2', label: 'Master Daily Lessons' },
-  { id: 'goal-3', label: 'Deep Concept Mastery' },
-  { id: 'goal-4', label: 'Improve Assignment Grades' },
-  { id: 'goal-5', label: 'Exam Anxiety Prep' },
+export const GOALS_CONFIG: GoalConfig[] = [
+  {
+    id: 'understand',
+    title: 'Understand Deeply',
+    description:
+      'Master complex concepts with first-principle breakdowns and intuitive explanations tailored to your level.',
+    accentColor: '#38BDF8',
+    bgColor: 'rgba(56, 189, 248, 0.1)',
+    borderColor: 'rgba(56, 189, 248, 0.35)',
+  },
+  {
+    id: 'exams',
+    title: 'Prepare for Exams',
+    description:
+      'Targeted, high-yield practice sessions focused on maximising scores and building exam confidence.',
+    accentColor: '#FF8787',
+    bgColor: 'rgba(255, 135, 135, 0.1)',
+    borderColor: 'rgba(255, 135, 135, 0.35)',
+  },
+  {
+    id: 'both',
+    title: 'Both',
+    description:
+      'A balanced programme blending conceptual mastery with rigorous exam preparation for complete academic growth.',
+    accentColor: '#6467f2',
+    bgColor: 'rgba(100, 103, 242, 0.1)',
+    borderColor: 'rgba(100, 103, 242, 0.35)',
+  },
 ];
 
-// ─── Grade Config ─────────────────────────────────────────────────────────────
+// ─── Step metadata ────────────────────────────────────────────────────────────
 
-export interface GradeConfig {
-  id: Grade;
-  label: string;
-  /** School tier shown beneath the grade number. */
-  sub: string;
-}
+export const STEP_LABELS = {
+  identity: 'Identity & School',
+  grade: 'Grade Selection',
+  goals: 'Learning Goals',
+} as const;
 
-/**
- * Derived once at module load — avoids re-computing the array on every render.
- * Maps grades to their CBC school tier label.
- */
-export const GRADE_CONFIGS: GradeConfig[] = Array.from({ length: 10 }, (_, i) => {
-  const level = i + 1;
-  const sub = level <= 6 ? 'Primary' : level <= 9 ? 'Junior Secondary' : 'Senior Secondary';
-  return { id: `g${level}` as Grade, label: `G${level}`, sub };
-});
-
-// ─── Pace Options ─────────────────────────────────────────────────────────────
-
-export interface PaceOption {
-  id: Pace;
-  label: string;
-  desc: string;
-}
-
-export const PACE_OPTIONS: PaceOption[] = [
-  { id: 'fast', label: 'Fast-paced', desc: 'Quick summaries' },
-  { id: 'moderate', label: 'Moderate', desc: 'Balanced depth' },
-  { id: 'depth', label: 'In-depth', desc: 'Deep exploration' },
-];
-
-// ─── Format Options ───────────────────────────────────────────────────────────
-
-export interface FormatOption {
-  id: ContentFormat;
-  label: string;
-}
-
-export const FORMAT_OPTIONS: FormatOption[] = [
-  { id: 'text', label: 'Text-heavy' },
-  { id: 'visual', label: 'Visual Aids' },
-  { id: 'interactive', label: 'Interactive' },
-];
-
-// ─── Challenge Options ────────────────────────────────────────────────────────
-
-export interface ChallengeOption {
-  id: string;
-  label: string;
-}
-
-export const CHALLENGE_OPTIONS: ChallengeOption[] = [
-  { id: 'procrastination', label: 'Procrastination' },
-  { id: 'time-mgmt', label: 'Time Management' },
-  { id: 'complex-topics', label: 'Complex Topics' },
-  { id: 'staying-focused', label: 'Staying Focused' },
-  { id: 'memory', label: 'Remembering Info' },
-];
+export const STEP_ORDER = ['identity', 'grade', 'goals'] as const;
+export type ProgressStep = (typeof STEP_ORDER)[number];
