@@ -106,15 +106,15 @@ src/index.ts             ← Mount session routes (2 lines)
  */
 
 import { eq, and, lt, desc } from 'drizzle-orm';
-import db from '../../db/client.js';
-import { studentSessions } from '../../db/session.schema.js';
-import { studentProfiles } from '../../db/student-profile.schema.js';
-import { AppError } from '../../lib/AppError.js';
+import db from '../../db/client.ts';
+import { studentSessions } from '../../db/session.schema.ts';
+import { studentProfiles } from '../../db/student-profile.schema.ts';
+import { AppError } from '../../lib/AppError.ts';
 import type {
   CreateSessionInput,
   UpdateSessionInput,
   ListSessionsQuery,
-} from './session.schema.js';
+} from './session.schema.ts';
 
 // ─── Fetch profile grade (used internally) ────────────────────────────────────
 
@@ -229,13 +229,13 @@ export async function updateSession(userId: string, sessionId: string, data: Upd
  */
 
 import type { Request, Response, NextFunction } from 'express';
-import { getAuth } from '../../middleware/requireAuth.js';
+import { getAuth } from '../../middleware/requireAuth.ts';
 import {
   CreateSessionSchema,
   UpdateSessionSchema,
   ListSessionsQuerySchema,
-} from './session.schema.js';
-import * as service from './session.service.js';
+} from './session.schema.ts';
+import * as service from './session.service.ts';
 
 // POST /api/sessions — create a new session
 export async function create(req: Request, res: Response, next: NextFunction) {
@@ -318,8 +318,8 @@ export async function update(req: Request, res: Response, next: NextFunction) {
  */
 
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/requireAuth.js';
-import * as ctrl from './session.controller.js';
+import { requireAuth } from '../../middleware/requireAuth.ts';
+import * as ctrl from './session.controller.ts';
 
 const router = Router();
 
@@ -341,7 +341,7 @@ Find the routes block (around line 39) and add:
 
 ```typescript
 // AFTER the existing route registrations:
-import sessionRoutes from './features/session/session.routes.js';
+import sessionRoutes from './features/session/session.routes.ts';
 // ...
 app.use('/api/sessions', sessionRoutes);
 ```
@@ -376,9 +376,9 @@ src/index.ts                         ← mount conversation routes (2 lines)
  */
 
 import { eq, asc } from 'drizzle-orm';
-import db from '../../db/client.js';
-import { conversationMessages, studentSessions } from '../../db/session.schema.js';
-import { AppError } from '../../lib/AppError.js';
+import db from '../../db/client.ts';
+import { conversationMessages, studentSessions } from '../../db/session.schema.ts';
+import { AppError } from '../../lib/AppError.ts';
 
 // ─── Fetch messages for a session ─────────────────────────────────────────────
 
@@ -438,8 +438,8 @@ export async function saveExchange(
  */
 
 import type { Request, Response, NextFunction } from 'express';
-import { getAuth } from '../../middleware/requireAuth.js';
-import * as service from './conversation.service.js';
+import { getAuth } from '../../middleware/requireAuth.ts';
+import * as service from './conversation.service.ts';
 
 // GET /api/sessions/:id/messages
 export async function getMessages(req: Request, res: Response, next: NextFunction) {
@@ -467,8 +467,8 @@ export async function getMessages(req: Request, res: Response, next: NextFunctio
  */
 
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/requireAuth.js';
-import * as ctrl from './conversation.controller.js';
+import { requireAuth } from '../../middleware/requireAuth.ts';
+import * as ctrl from './conversation.controller.ts';
 
 const router = Router({ mergeParams: true }); // mergeParams: true to access :id from parent
 
@@ -486,7 +486,7 @@ export default router;
 **Step 1** — add `saveExchange` import at the top:
 
 ```typescript
-import { saveExchange } from '../conversation/conversation.service.js';
+import { saveExchange } from '../conversation/conversation.service.ts';
 ```
 
 **Step 2** — add `sessionId` to `AskBodySchema`:
@@ -553,7 +553,7 @@ if (parsed.data.sessionId) {
 ### Changes to `src/index.ts` (your friend adds 2 lines)
 
 ```typescript
-import conversationRoutes from './features/conversation/conversation.routes.js';
+import conversationRoutes from './features/conversation/conversation.routes.ts';
 // ...
 app.use('/api/sessions', conversationRoutes);
 ```

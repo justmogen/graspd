@@ -16,6 +16,7 @@ import { rewriteQuery } from './queryRewriter.ts';
 import { retrieveContext } from './retriever.ts';
 import { buildSystemPrompt } from './promptBuilder.ts';
 import { chatModel } from './models.ts';
+import { saveExchange } from '../conversation/conversation.service.ts';
 
 const MessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -40,6 +41,7 @@ const AskBodySchema = z.object({
     'general',
   ]),
   history: z.array(MessageSchema).max(10).optional().default([]),
+  sessionId: z.string().uuid().optional(),
 });
 
 export async function ask(req: Request, res: Response, next: NextFunction) {
@@ -94,6 +96,26 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
     });
 
     result.pipeTextStreamToResponse(res);
+
+    // 5. Persist exchange fire-and-forget — never blocks the stream.
+    //    result.text is PromiseLike<string>, so we lift it into a real Promise
+    //    via an async IIFE to get proper try/catch semantics.
+    if (parsed.data.sessionId) {
+      const sessionId = parsed.data.sessionId;
+      const latencyMs = Date.now() - t0;
+      void (async () => {
+        try {
+          const fullText = await result.text;
+          void saveExchange(sessionId, query, fullText, {
+            intent,
+            chunks: chunks.length,
+            latencyMs,
+          });
+        } catch (err) {
+          console.error('[rag/ask] failed to persist conversation:', err);
+        }
+      })();
+    }
   } catch (err) {
     next(err);
   }

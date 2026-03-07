@@ -14,6 +14,8 @@ import ragRoutes from './features/rag/rag.routes.ts';
 import studentRoutes from './features/student/student.routes.ts';
 import { errorHandler } from './middleware/errorHandler.ts';
 import { pool } from './db/client.ts';
+import sessionRoutes from './features/session/session.routes.ts';
+import conversationRoutes from './features/conversation/conversation.routes.ts';
 
 const app = express();
 const PORT = parseInt(process.env.PORT ?? '8080', 10);
@@ -39,6 +41,8 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/admin', adminRoutes);
 app.use('/api/rag', ragRoutes);
 app.use('/api/me', studentRoutes);
+app.use('/api/sessions', sessionRoutes);
+app.use('/api/sessions', conversationRoutes);
 
 // ─── Error handling ──────────────────────────────────────────────────────────
 
