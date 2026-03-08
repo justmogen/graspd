@@ -104,6 +104,9 @@ export async function updateSession(userId: string, sessionId: string, data: Upd
   const patch: Partial<typeof studentSessions.$inferInsert> = {};
   if (data.title !== undefined) patch.title = data.title;
   if (data.ended === true) patch.endedAt = new Date();
+  if (data.activeSubStrandId !== undefined) patch.activeSubStrandId = data.activeSubStrandId;
+  if (data.activeSubStrandLabel !== undefined)
+    patch.activeSubStrandLabel = data.activeSubStrandLabel;
 
   patch.updatedAt = new Date();
 

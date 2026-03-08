@@ -54,6 +54,8 @@ api.interceptors.response.use(
 export async function* apiStream(
   path: string,
   body: unknown,
+  // optional callback receives the raw response object before streaming begins
+  onHeaders?: (headers: Headers) => void,
 ): AsyncGenerator<string, void, unknown> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 
@@ -67,6 +69,14 @@ export async function* apiStream(
     headers,
     body: JSON.stringify(body),
   });
+
+  if (onHeaders) {
+    try {
+      onHeaders(res.headers);
+    } catch (err) {
+      console.warn('[apiStream] onHeaders callback threw', err);
+    }
+  }
 
   if (!res.ok) {
     const errBody = (await res.json().catch(() => ({}))) as { error?: string; code?: string };

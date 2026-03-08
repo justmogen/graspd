@@ -36,6 +36,20 @@
       "when": 1772887901065,
       "tag": "0004_skinny_bastion",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1772972784023,
+      "tag": "0005_silky_stephen_strange",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1741392000000,
+      "tag": "0006_add_topic_to_sessions",
+      "breakpoints": true
     }
   ]
 }

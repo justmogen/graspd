@@ -27,6 +27,14 @@ app.use(
     origin: process.env.FRONTEND_URL ?? '*',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    // Custom response headers must be listed here for browser JS to read them.
+    exposedHeaders: [
+      'X-Graspd-Session-Id',
+      'X-Graspd-Intent',
+      'X-Graspd-Chunks',
+      'X-Graspd-Rewritten',
+      'X-Graspd-Latency-Retrieval',
+    ],
   }),
 );
 app.use(express.json({ limit: '1mb' }));

@@ -1,23 +1,44 @@
+import { useEffect } from 'react';
+import { useShallow } from 'zustand/shallow';
+import { useNavigate } from '@tanstack/react-router';
+
 import { ModeCard } from './modeCard';
 import { TuningPanel } from './tuningPanel';
 import { SESSION_MODES } from '../types/session';
 import { useSessionConfigStore } from '../store/useSessionConfigStore';
 
 export function Configurator() {
-  const activeMode = useSessionConfigStore((s) => s.activeMode);
-  const difficulty = useSessionConfigStore((s) => s.difficulty);
-  const subject = useSessionConfigStore((s) => s.subject);
-  const questionDensity = useSessionConfigStore((s) => s.questionDensity);
-  const aiHints = useSessionConfigStore((s) => s.aiHints);
-  const strictTimer = useSessionConfigStore((s) => s.strictTimer);
+  const navigate = useNavigate();
 
-  const setActiveMode = useSessionConfigStore((s) => s.setActiveMode);
-  const setDifficulty = useSessionConfigStore((s) => s.setDifficulty);
-  const setSubject = useSessionConfigStore((s) => s.setSubject);
-  const setQuestionDensity = useSessionConfigStore((s) => s.setQuestionDensity);
-  const toggleAiHints = useSessionConfigStore((s) => s.toggleAiHints);
-  const toggleStrictTimer = useSessionConfigStore((s) => s.toggleStrictTimer);
-  const initializeSession = useSessionConfigStore((s) => s.initializeSession);
+  const {
+    activeMode,
+    difficulty,
+    subject,
+    questionDensity,
+    aiHints,
+    strictTimer,
+    sessionId,
+    isStarting,
+    setActiveMode,
+    setDifficulty,
+    setSubject,
+    setQuestionDensity,
+    toggleAiHints,
+    toggleStrictTimer,
+    initializeSession,
+  } = useSessionConfigStore(useShallow((s) => s));
+
+  // When sessionId becomes non-null after a successful createSession call,
+  // navigate to the tutoring page and then reset the session state so the
+  // back-button doesn't immediately re-trigger navigation on remount.
+  useEffect(() => {
+    if (!sessionId) return;
+    const subjectId = subject.toLowerCase().replace(/ /g, '_');
+    void navigate({ to: '/tutoring', search: { sessionId, subject: subjectId } });
+    return () => {
+      useSessionConfigStore.setState({ sessionId: null, isStarting: false });
+    };
+  }, [sessionId, subject, navigate]);
 
   return (
     <div className="flex min-h-screen flex-col overflow-hidden bg-background">
@@ -44,6 +65,8 @@ export function Configurator() {
         </section>
 
         <div className="w-full">
+          {/* TuningPanel owns the "Initialize Session" StatefulButton in its footer.
+              isStarting disables it externally while the API call is in-flight. */}
           <TuningPanel
             activeMode={activeMode}
             difficulty={difficulty}
@@ -56,6 +79,7 @@ export function Configurator() {
             onQuestionDensityChange={setQuestionDensity}
             onToggleAiHints={toggleAiHints}
             onToggleStrictTimer={toggleStrictTimer}
+            isStarting={isStarting}
             onInitialize={initializeSession}
           />
         </div>

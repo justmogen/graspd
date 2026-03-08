@@ -17,6 +17,7 @@ import { retrieveContext } from './retriever.ts';
 import { buildSystemPrompt } from './promptBuilder.ts';
 import { chatModel } from './models.ts';
 import { saveExchange } from '../conversation/conversation.service.ts';
+import { createSession } from '../session/session.service.ts';
 
 const MessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -55,6 +56,33 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
     }
 
     const { query, grade, subject, history } = parsed.data;
+
+    // If the client didn't provide a sessionId but the request carries a
+    // verified userId (set by requireAuth middleware when the route uses it,
+    // or by a soft-auth approach), create a session automatically so that
+    // every authenticated conversation is persisted without the user needing
+    // to go through the configurator first.
+    //
+    // NOTE: req.auth is optional — /rag/ask does not require auth so
+    //   unauthenticated requests simply skip session creation.
+    let sessionIdToUse: string | undefined = parsed.data.sessionId;
+    if (!sessionIdToUse && req.auth?.userId) {
+      try {
+        const created = await createSession(req.auth.userId, {
+          mode: 'quickfire',
+          subject,
+        });
+        if (created) {
+          sessionIdToUse = created.id;
+          // Tell the client the new session id before the stream starts so it
+          // can update its URL (CORS must list this header in exposedHeaders).
+          res.setHeader('X-Graspd-Session-Id', sessionIdToUse);
+        }
+      } catch (err) {
+        // Profile not set up or DB error — continue without persisting.
+        console.error('[rag/ask] lazy session creation failed:', err);
+      }
+    }
 
     // 1. Rewrite query + classify intent (fast-path on first message)
     const { rewrittenQuery, intent, bucketWeights } = await rewriteQuery(
@@ -97,16 +125,15 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
 
     result.pipeTextStreamToResponse(res);
 
-    // 5. Persist exchange fire-and-forget — never blocks the stream.
-    //    result.text is PromiseLike<string>, so we lift it into a real Promise
-    //    via an async IIFE to get proper try/catch semantics.
-    if (parsed.data.sessionId) {
-      const sessionId = parsed.data.sessionId;
+    // 5. Persist exchange fire-and-forget — never blocks the stream. we use the
+    //    local variable `sessionIdToUse` which may have been populated above via
+    //    lazy creation or the client-provided id.
+    if (sessionIdToUse) {
       const latencyMs = Date.now() - t0;
       void (async () => {
         try {
           const fullText = await result.text;
-          void saveExchange(sessionId, query, fullText, {
+          void saveExchange(sessionIdToUse, query, fullText, {
             intent,
             chunks: chunks.length,
             latencyMs,

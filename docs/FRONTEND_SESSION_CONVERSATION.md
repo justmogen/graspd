@@ -12,10 +12,10 @@ Right now the session configurator logs to the console and the tutoring page has
 
 1. Student picks subject + mode in the configurator → clicks Start Session
 2. Frontend calls `POST /api/sessions` → backend creates a DB row, returns `{ id, grade, subject, mode }`
-3. Frontend navigates to `/tutoring?sessionId=xxx&subject=xxx`
+3. Frontend navigates to `/tutoring?sessionId=xxx&subject=xxx` (either because the configurator explicitly requested one or because the RAG endpoint generated one and sent it back in `X-Graspd-Session-Id`).
 4. Tutoring page reads those URL params on mount
 5. Tutoring page calls `GET /api/sessions/:id/messages` → gets prior messages (empty on first visit)
-6. All subsequent `/api/rag/ask` calls include `sessionId` in the body → backend saves every message
+6. All subsequent `/api/rag/ask` calls include `sessionId` in the body. If the frontend doesn't yet have an id but the user is authenticated, the backend will create a session on‑the‑fly and return the new `sessionId` in an `X-Graspd-Session-Id` header. The client stores it and updates the URL so history can be fetched later.
 7. When the student leaves, frontend calls `PATCH /api/sessions/:id  { ended: true }`
 
 "Continue where I left off" = steps 4–6 — the history comes back from the DB, Zustand is hydrated, the student sees the full prior conversation.

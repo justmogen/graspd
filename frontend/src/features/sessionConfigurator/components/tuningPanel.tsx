@@ -13,6 +13,8 @@ export interface TuningPanelProps {
   questionDensity: number;
   aiHints: boolean;
   strictTimer: boolean;
+  /** Externally controlled loading state — disables the footer button. */
+  isStarting?: boolean;
   onDifficultyChange?: (level: DifficultyLevel) => void;
   onSubjectChange?: (subject: string) => void;
   onQuestionDensityChange?: (n: number) => void;
@@ -138,6 +140,7 @@ export function TuningPanel({
   questionDensity,
   aiHints,
   strictTimer,
+  isStarting = false,
   onDifficultyChange,
   onSubjectChange,
   onQuestionDensityChange,
@@ -303,6 +306,7 @@ export function TuningPanel({
           onClick={async () => {
             if (onInitialize) await onInitialize();
           }}
+          disabled={isStarting}
           variant="primary"
           className="w-full sm:w-auto px-7 py-2.5 text-sm flex items-center justify-center gap-1.5"
           successLabel="Session ready!"
