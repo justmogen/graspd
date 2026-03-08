@@ -4,7 +4,8 @@
 
 import { eq, asc, and } from 'drizzle-orm';
 import db from '../../db/client.ts';
-import { conversationMessages, studentSessions } from '../../db/session.schema.ts';
+import { conversationMessages } from '../../db/conversation.schema.ts';
+import { studentSessions } from '../../db/session.schema.ts';
 import { AppError } from '../../lib/AppError.ts';
 
 // ─── Fetch messages for a session ─────────────────────────────────────────────

@@ -15,6 +15,7 @@ import { create } from 'zustand';
 
 import type { ChatMessage } from '@/features/tutoring/types';
 import { apiStream } from '@/lib/api-client';
+import { updateSessionTopic } from '@/lib/session-api';
 
 interface TutoringState {
   // Session config
@@ -22,6 +23,8 @@ interface TutoringState {
   subject: string;
   activeSubStrandId: string | null;
   activeSubStrandLabel: string | null;
+  sessionId: string | null;
+  setSessionId: (id: string | null) => void;
 
   // Chat
   messages: ChatMessage[];
@@ -40,22 +43,82 @@ function nextId(): string {
   return `msg-${Date.now()}-${++msgCounter}`;
 }
 
+/** localStorage key scoped to a specific subject (unauthenticated fallback). */
+function anonHistoryKey(subject: string): string {
+  return `graspd-anon-history-${subject}`;
+}
+
+function loadAnonHistory(subject: string): ChatMessage[] {
+  try {
+    const data = localStorage.getItem(anonHistoryKey(subject));
+    return data ? (JSON.parse(data) as ChatMessage[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export const useTutoringStore = create<TutoringState>((set, get) => ({
   // Defaults
   grade: 7,
-  subject: 'mathematics',
+  // On a full-page reload the URL already has the correct subject param.
+  // Initialising from it prevents the subject-sync effect in TutoringPage
+  // from calling setSubject() which would clear the messages array and
+  // immediately overwrite localStorage with [].
+  subject: ((): string => {
+    try {
+      const s = new URLSearchParams(window.location.search).get('subject');
+      return s ?? 'mathematics';
+    } catch {
+      return 'mathematics';
+    }
+  })(),
   activeSubStrandId: null,
   activeSubStrandLabel: null,
+  sessionId: null,
+  setSessionId: (id) => set({ sessionId: id }),
 
-  messages: [],
+  // try to rehydrate anonymous chat if we don't already have a session
+  messages: loadAnonHistory(
+    ((): string => {
+      try {
+        return new URLSearchParams(window.location.search).get('subject') ?? 'mathematics';
+      } catch {
+        return 'mathematics';
+      }
+    })(),
+  ),
   isStreaming: false,
 
   setGrade: (grade) => set({ grade }),
-  setSubject: (subject) =>
-    set({ subject, activeSubStrandId: null, activeSubStrandLabel: null, messages: [] }),
+  setSubject: (subject) => {
+    // Save the current subject's messages before switching so we can restore
+    // them if the user comes back. Only save when there is no sessionId
+    // (unauthenticated / local-only flow).
+    const { subject: prevSubject, messages: prevMessages, sessionId } = get();
+    if (!sessionId && prevMessages.length > 0) {
+      try {
+        localStorage.setItem(anonHistoryKey(prevSubject), JSON.stringify(prevMessages));
+      } catch {
+        /* ignore quota errors */
+      }
+    }
+    // Load existing history for the new subject.
+    const restoredMessages = !sessionId ? loadAnonHistory(subject) : [];
+    set({
+      subject,
+      activeSubStrandId: null,
+      activeSubStrandLabel: null,
+      messages: restoredMessages,
+    });
+  },
 
   selectTopic: (subStrandId, subStrandLabel) => {
-    const { grade, subject } = get();
+    const { grade, subject, sessionId } = get();
+
+    // Persist the selected topic to the DB so it survives a refresh
+    if (sessionId) {
+      void updateSessionTopic(sessionId, subStrandId, subStrandLabel).catch(console.error);
+    }
 
     // Seed with a user message requesting help on this topic
     const seedMsg: ChatMessage = {
@@ -96,8 +159,27 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     await streamAIResponse(grade, subject, text, history.slice(0, -1));
   },
 
-  clearChat: () => set({ messages: [], activeSubStrandId: null, activeSubStrandLabel: null }),
+  clearChat: () => {
+    const { subject } = useTutoringStore.getState();
+    set({ messages: [], activeSubStrandId: null, activeSubStrandLabel: null });
+    localStorage.removeItem(anonHistoryKey(subject));
+  },
 }));
+
+// Persist anonymous conversation to localStorage so the user still sees their
+// chat history after a plain refresh (no sessionId in the URL).
+// We only WRITE here — deletion is handled by TutoringPage after the
+// server-side history is confirmed loaded, so we never accidentally discard
+// messages before we know the DB has them.
+useTutoringStore.subscribe((state) => {
+  if (!state.sessionId) {
+    try {
+      localStorage.setItem(anonHistoryKey(state.subject), JSON.stringify(state.messages));
+    } catch {
+      // ignore quota errors
+    }
+  }
+});
 
 /**
  * Calls POST /api/rag/ask with streaming and appends tokens
@@ -110,6 +192,7 @@ async function streamAIResponse(
   history: { role: 'user' | 'assistant'; content: string }[],
 ) {
   const store = useTutoringStore;
+  const { sessionId } = useTutoringStore.getState();
 
   // Create an empty assistant message to stream into
   const aiMsgId = nextId();
@@ -125,7 +208,20 @@ async function streamAIResponse(
   }));
 
   try {
-    const stream = apiStream('/rag/ask', { query, grade, subject, history });
+    const stream = apiStream(
+      '/rag/ask',
+      { query, grade, subject, history, sessionId: sessionId ?? undefined },
+      // inspect response headers; backend may lazily return a session id
+      (headers: Headers) => {
+        const sid = headers.get('X-Graspd-Session-Id');
+        if (sid) {
+          // Update the store. TutoringPage’s currentSessionId effect will
+          // navigate to the new URL via TanStack Router — don’t call
+          // window.history.replaceState here as it bypasses the router.
+          useTutoringStore.setState({ sessionId: sid });
+        }
+      },
+    );
 
     for await (const chunk of stream) {
       store.setState((state) => ({

@@ -7,16 +7,21 @@
  *   Right:  LearningPathSidebar (mastery ring + stepper)
  *
  * State:
- *   - Zustand store for chat, subject/topic selection
- *   - TanStack Query for topic tree data (via useTopics hook)
+ *   - Zustand store for chat, subject/topic selection, and sessionId
+ *   - TanStack Query for topic tree data (via useTopics hook) and session history
  */
 
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useShallow } from 'zustand/shallow';
+import { useSearch, useNavigate } from '@tanstack/react-router';
 
 import { TopBar } from '@/components/ui/top-bar';
 import { useTutoringStore } from './store/tutoring-store';
 import { SUBJECTS } from './types';
 import { DEMO_LEARNING_PATH, DEMO_MASTERY } from './data';
+import { useSessionHistory } from './hooks/use-session-history';
+import { endSession, getSession, type Session } from '@/lib/session-api';
 
 import { SubjectSidebar } from './components/subject-sidebar';
 import { ChatPanel } from './components/chat-panel';
@@ -25,6 +30,8 @@ import { LearningPathSidebar } from './components/learning-path-sidebar';
 /* ─── Component ─────────────────────────────────────────────── */
 
 export default function TutoringPage() {
+  // ── Store — destructure first so all values are available to effects below ──
+
   const {
     grade,
     subject,
@@ -33,6 +40,7 @@ export default function TutoringPage() {
     messages,
     isStreaming,
     setSubject,
+    setSessionId,
     selectTopic,
     sendMessage,
   } = useTutoringStore(
@@ -44,10 +52,98 @@ export default function TutoringPage() {
       messages: s.messages,
       isStreaming: s.isStreaming,
       setSubject: s.setSubject,
+      setSessionId: s.setSessionId,
       selectTopic: s.selectTopic,
       sendMessage: s.sendMessage,
     })),
   );
+
+  // ── URL search params ────────────────────────────────────────────────────────
+
+  const { sessionId = null, subject: subjectParam } = useSearch({ from: '/tutoring/' });
+
+  // ── TanStack Query — fetch prior conversation history ─────────────────────
+
+  const { data: historyMessages, isSuccess: historyLoaded } = useSessionHistory(sessionId);
+
+  // ── TanStack Query — fetch session data to restore topic selection ────────
+
+  const { data: sessionData, isSuccess: sessionLoaded } = useQuery({
+    queryKey: ['session', sessionId],
+    queryFn: (): Promise<Session> => getSession(sessionId!),
+    enabled: !!sessionId,
+    staleTime: Infinity,
+    gcTime: 1000 * 60 * 30,
+  });
+
+  // ── Effects ──────────────────────────────────────────────────────────────────
+
+  // Sync URL subject → store. Guard prevents clearing messages for same subject.
+  useEffect(() => {
+    if (subjectParam && subjectParam !== subject) setSubject(subjectParam);
+  }, [subjectParam, subject, setSubject]);
+
+  // Sync URL sessionId → store so streamAIResponse includes it in every /ask call.
+  // Cleanup clears it when the student navigates away.
+  useEffect(() => {
+    setSessionId(sessionId);
+    return () => {
+      setSessionId(null);
+    };
+  }, [sessionId, setSessionId]);
+
+  // When the store's sessionId updates (lazy creation, etc) make sure the URL
+  // reflects the current value. This lets the history hook reload on refresh.
+  const navigate = useNavigate();
+  const currentSessionId = useTutoringStore((s) => s.sessionId);
+  useEffect(() => {
+    if (!currentSessionId) return;
+    // Avoid a navigation if the param already matches
+    if (sessionId === currentSessionId) return;
+    const subjectId = subject.toLowerCase().replace(/ /g, '_');
+    void navigate({ to: '/tutoring', search: { sessionId: currentSessionId, subject: subjectId } });
+  }, [currentSessionId, navigate, sessionId, subject]);
+
+  // Restore active topic/sub-strand from session data on refresh.
+  // Only apply if the store has no active selection yet (prevents overwriting
+  // a topic the user just clicked before the query resolved).
+  useEffect(() => {
+    if (sessionLoaded && sessionData) {
+      const { activeSubStrandId: storeId } = useTutoringStore.getState();
+      if (!storeId && sessionData.activeSubStrandId) {
+        useTutoringStore.setState({
+          activeSubStrandId: sessionData.activeSubStrandId,
+          activeSubStrandLabel: sessionData.activeSubStrandLabel,
+        });
+      }
+    }
+  }, [sessionLoaded, sessionData]);
+
+  // Hydrate store with prior session history once the query resolves.
+  // Always use the DB result when available — even an empty array is the
+  // authoritative state for a freshly created session.
+  // Clear the per-subject localStorage fallback so stale anon messages
+  // don't bleed into a new session on a subsequent refresh.
+  useEffect(() => {
+    if (historyLoaded) {
+      useTutoringStore.setState({ messages: historyMessages ?? [] });
+      // Remove the localStorage entry for this specific subject so a future
+      // unauthenticated visit doesn't show DB-session messages as "anon" ones.
+      if (subjectParam) {
+        localStorage.removeItem(`graspd-anon-history-${subjectParam}`);
+      }
+    }
+  }, [historyLoaded, historyMessages, subjectParam]);
+
+  // Mark session as ended when the student closes or navigates away from the page.
+  useEffect(() => {
+    if (!sessionId) return;
+    return () => {
+      void endSession(sessionId).catch(console.error);
+    };
+  }, [sessionId]);
+
+  // ── Derived ──────────────────────────────────────────────────────────────────
 
   const subjectLabel = SUBJECTS.find((s) => s.id === subject)?.label ?? subject;
 

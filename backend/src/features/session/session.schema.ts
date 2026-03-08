@@ -38,6 +38,8 @@ export const UpdateSessionSchema = z
   .object({
     title: z.string().min(1).max(200).trim().optional(),
     ended: z.boolean().optional(), // true → endedAt = now()
+    activeSubStrandId: z.string().max(200).nullable().optional(),
+    activeSubStrandLabel: z.string().max(300).nullable().optional(),
   })
   .refine((d) => Object.keys(d).length > 0, {
     message: 'At least one field must be provided.',
