@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useNavigate } from '@tanstack/react-router';
 
 import { AnimatePresence, motion } from 'framer-motion';
+
+import api, { ApiError } from '@/lib/api-client';
+import { supabase } from '@/lib/supabaseClient';
 
 import { LoginCard } from './components/login-card';
 import { VerifyCard } from './components/verify-card';
@@ -21,16 +24,57 @@ export default function AuthPage() {
   const [step, setStep] = useState<AuthStep>('login');
   const [email, setEmail] = useState('');
 
+  const navigate = useNavigate();
+  // Guard: prevent double-navigation if the auth-state listener and the OTP
+  // callback both fire in quick succession.
+  const navigatedRef = useRef(false);
+
   const handleContinue = (userEmail: string) => {
     setEmail(userEmail);
     setStep('verify');
   };
 
-  const navigate = useNavigate();
+  /**
+   * Called after any successful sign-in (OTP or Google OAuth).
+   * Checks whether a student profile exists and routes accordingly:
+   *   - Profile found  → /session-config  (returning user)
+   *   - Profile 404    → /onBoardingForm   (new user, needs onboarding)
+   */
+  const handleVerified = useCallback(async () => {
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
 
-  const handleVerified = () => {
-    void navigate({ to: '/onBoardingForm' });
-  };
+    try {
+      await api.get('/me');
+      void navigate({ to: '/sessionConfig' });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        void navigate({ to: '/onBoardingForm' });
+      } else {
+        // Unknown error — reset flag so user can retry
+        navigatedRef.current = false;
+        console.error('[auth] profile check failed:', err);
+      }
+    }
+  }, [navigate]);
+
+  /**
+   * Subscribe to Supabase auth state changes.
+   * Handles the Google OAuth redirect case: user lands back on /auth
+   * with a fresh session (SIGNED_IN fires on mount).
+   * The OTP path fires the same event; the navigatedRef guard prevents
+   * double-navigation when both this listener and onVerified fire.
+   */
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN') {
+        void handleVerified();
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [handleVerified]);
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -40,7 +84,13 @@ export default function AuthPage() {
         </motion.div>
       ) : (
         <motion.div key="verify" {...enter} transition={transition}>
-          <VerifyCard email={email} onBack={() => setStep('login')} onVerified={handleVerified} />
+          <VerifyCard
+            email={email}
+            onBack={() => setStep('login')}
+            onVerified={() => {
+              void handleVerified();
+            }}
+          />
         </motion.div>
       )}
     </AnimatePresence>

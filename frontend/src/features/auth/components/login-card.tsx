@@ -4,6 +4,7 @@ import { Mail, Send, Sparkles } from 'lucide-react';
 
 import { GlassCard } from '@/components/ui/glass-card';
 import { StatefulButton } from '@/components/ui/stateful-button';
+import { supabase } from '@/lib/supabaseClient';
 
 /* ─── Types ────────────────────────────────────────────────────── */
 
@@ -40,23 +41,37 @@ function GoogleIcon() {
 
 export function LoginCard({ onContinue }: LoginCardProps) {
   const [email, setEmail] = useState('');
+  const [sendError, setSendError] = useState<string | null>(null);
 
-  /** Fires when the stateful button resolves — simulate magic-link send */
+  /** Sends a 6-digit OTP to the entered email via Supabase (Resend + contact.graspd.study) */
   const handleSendCode = async () => {
+    setSendError(null);
     if (!email) throw new Error('Email required');
-    // TODO: replace with real Supabase/backend magic-link call
-    await new Promise<void>((res) => setTimeout(res, 1600));
-    // Navigate to verify step after a beat so user sees "Code sent!"
+
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true },
+    });
+
+    if (error) {
+      console.error('[auth] OTP send failed:', error.message);
+      setSendError(error.message);
+      throw new Error(error.message);
+    }
+
+    // Move to verify step — give the button time to show "Code sent!"
     setTimeout(() => onContinue(email), 1100);
   };
 
   const handleGoogleSignIn = () => {
-    // TODO: Supabase OAuth redirect
-    console.warn('[auth] google oauth');
+    void supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth` },
+    });
   };
 
   return (
-    <GlassCard className="w-[440px] max-w-[calc(100vw-2rem)] p-10">
+    <GlassCard className="w-110 max-w-[calc(100vw-2rem)] p-10">
       {/* ── Brand ──────────────────────────────────────────────── */}
       <div className="mb-10 flex flex-col items-center text-center">
         <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20">
@@ -80,7 +95,10 @@ export function LoginCard({ onContinue }: LoginCardProps) {
             id="auth-email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setSendError(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && email) void handleSendCode();
             }}
@@ -99,6 +117,8 @@ export function LoginCard({ onContinue }: LoginCardProps) {
           <Send size={15} />
           Continue with Email
         </StatefulButton>
+
+        {sendError && <p className="mt-2 text-center text-xs text-error">{sendError}</p>}
       </div>
 
       {/* ── Divider ────────────────────────────────────────────── */}

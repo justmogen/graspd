@@ -17,6 +17,7 @@ import { useShallow } from 'zustand/shallow';
 import { useSearch, useNavigate } from '@tanstack/react-router';
 
 import { TopBar } from '@/components/ui/top-bar';
+import { ProfileAvatar } from '@/features/profile';
 import { useTutoringStore } from './store/tutoring-store';
 import { SUBJECTS } from './types';
 import { DEMO_LEARNING_PATH, DEMO_MASTERY } from './data';
@@ -149,21 +150,21 @@ export default function TutoringPage() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
-      <TopBar>
-        {/* Fake student avatar — replace with real user data once auth is wired */}
-        <div className="flex items-center gap-2.5">
-          <span className="text-sm font-medium text-foreground/70">Student</span>
-          <div
-            aria-label="Student avatar"
-            className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary ring-2 ring-primary/25"
-          >
-            S
+      <TopBar
+        center={
+          <div className="hidden items-center gap-2 rounded-full bg-primary-muted px-3 py-1 sm:flex">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+            </span>
+            <span className="text-xs font-semibold text-primary">{subjectLabel} Session</span>
           </div>
-        </div>
-      </TopBar>
+        }
+        right={<ProfileAvatar />}
+      />
 
-      <main className="flex flex-1 gap-4 overflow-hidden p-4">
-        {/* Left sidebar — narrower */}
+      <main className="flex flex-1 gap-0 overflow-hidden lg:gap-4 lg:p-4">
+        {/* Left sidebar */}
         <SubjectSidebar
           activeSubjectId={subject}
           activeSubStrandId={activeSubStrandId}
@@ -172,7 +173,7 @@ export default function TutoringPage() {
           onTopicSelect={(sub, _strand) => selectTopic(sub.id, sub.label)}
         />
 
-        {/* Center chat — flex-1 takes maximum space */}
+        {/* Center chat */}
         <ChatPanel
           messages={messages}
           isStreaming={isStreaming}
@@ -183,7 +184,7 @@ export default function TutoringPage() {
           subStrandLabel={activeSubStrandLabel}
         />
 
-        {/* Right sidebar — narrower */}
+        {/* Right sidebar */}
         <LearningPathSidebar
           mastery={DEMO_MASTERY.percentage}
           strandLabel={DEMO_MASTERY.strandLabel}

@@ -1,6 +1,9 @@
-import { createFileRoute, type FileRoutesByPath } from '@tanstack/react-router';
-import { Configurator } from '@/features/sessionConfigurator/components/configurator';
+import { createFileRoute } from '@tanstack/react-router';
 
-export const Route = createFileRoute('/session-config/' as keyof FileRoutesByPath)({
+import { Configurator } from '@/features/sessionConfigurator/components/configurator';
+import { requireProfile } from '@/lib/auth-guard';
+
+export const Route = createFileRoute('/sessionConfig/')({
+  beforeLoad: requireProfile,
   component: Configurator,
 });

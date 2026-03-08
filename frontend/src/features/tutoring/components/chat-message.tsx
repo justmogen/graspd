@@ -1,13 +1,11 @@
 /**
  * Renders a single message in the tutoring chat.
  *
- * AI messages: left-aligned, gradient bot avatar, glass background,
+ * AI messages: left-aligned, branded bot avatar, glass background,
  * markdown + LaTeX rendered via MarkdownRenderer.
  *
  * Student messages: right-aligned, user avatar, tinted background.
  */
-
-import { Bot, User } from 'lucide-react';
 
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer';
 import { cn } from '@/lib/cn';
@@ -29,12 +27,12 @@ export function ChatMessage({ message }: ChatMessageProps) {
     >
       {/* ── Avatar ────────────────────────────────────────── */}
       {isAI ? (
-        <div className="gradient-primary flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl shadow-md shadow-primary/15">
-          <Bot size={18} className="text-inverse" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary shadow-md shadow-primary/15">
+          <span className="material-symbols-outlined text-lg text-inverse">smart_toy</span>
         </div>
       ) : (
-        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border bg-raised">
-          <User size={16} className="text-muted" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-raised">
+          <span className="material-symbols-outlined text-base text-muted">person</span>
         </div>
       )}
 

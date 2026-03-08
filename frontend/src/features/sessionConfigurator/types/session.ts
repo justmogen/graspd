@@ -28,28 +28,31 @@ export const SESSION_MODES: SessionMode[] = [
     id: 'quickfire',
     title: 'Quickfire',
     icon: 'bolt',
-    description: 'High‑intensity burst of questions. Best for rapid recall.',
+    description:
+      'Fast-paced question bursts designed to sharpen recall and test knowledge under pressure.',
     accentColor: 'coral',
   },
   {
     id: 'deep-dive',
     title: 'Topic Deep Dive',
     icon: 'travel_explore',
-    description: 'Comprehensive exploration of a single subject.',
+    description: 'Focused exploration of a single subject with progressively challenging concepts.',
     accentColor: 'blue',
   },
   {
     id: 'mock-exam',
     title: 'Mock Exam',
     icon: 'assignment',
-    description: 'Full simulation of past papers under timed conditions.',
+    description:
+      'Authentic exam simulation with past papers, strict timing, and performance scoring.',
     accentColor: 'green',
   },
   {
     id: 'general',
     title: 'General Chat',
     icon: 'forum',
-    description: 'Ask anything — quick Q&A, explanations, essays — and get instant AI feedback.',
+    description:
+      'Open-ended AI assistant for explanations, essay feedback, and exploratory learning.',
     accentColor: 'amber',
   },
 ];

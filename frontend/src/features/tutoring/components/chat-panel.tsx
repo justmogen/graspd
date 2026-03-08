@@ -12,8 +12,6 @@
 
 import { useEffect, useRef } from 'react';
 
-import { Sparkles, BookOpen, HelpCircle } from 'lucide-react';
-
 import { cn } from '@/lib/cn';
 import type { ChatMessage as ChatMessageType } from '../types';
 
@@ -30,7 +28,7 @@ interface ChatPanelProps {
 }
 
 interface Suggestion {
-  icon: typeof Sparkles;
+  icon: string;
   label: string;
   prompt: string;
 }
@@ -38,17 +36,17 @@ interface Suggestion {
 function getSuggestions(subjectLabel: string): Suggestion[] {
   return [
     {
-      icon: Sparkles,
+      icon: 'auto_awesome',
       label: 'Explain a concept',
       prompt: `Explain the most important concept in ${subjectLabel} I should know`,
     },
     {
-      icon: BookOpen,
+      icon: 'edit_note',
       label: 'Practice problem',
       prompt: `Give me a practice problem for ${subjectLabel}`,
     },
     {
-      icon: HelpCircle,
+      icon: 'help',
       label: 'Ask anything',
       prompt: `What topics should I focus on in ${subjectLabel}?`,
     },
@@ -76,41 +74,43 @@ export function ChatPanel({
   const suggestions = getSuggestions(subjectLabel);
 
   return (
-    <section className="relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface/30">
+    <section className="relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface/60">
       {isEmpty ? (
         /* ── Empty state ──────────────────────────────────── */
         <div className="flex flex-1 flex-col items-center justify-center gap-8 px-6">
-          <div className="flex flex-col items-center gap-4 text-center">
-            <div className="gradient-primary flex h-14 w-14 items-center justify-center rounded-2xl shadow-lg shadow-primary/20">
-              <Sparkles size={28} className="text-inverse" />
+          <div className="flex flex-col items-center gap-5 text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-glow">
+              <span className="material-symbols-outlined text-3xl text-inverse">smart_toy</span>
             </div>
             <div>
-              <h2 className="text-xl font-bold text-foreground">
+              <h2 className="text-xl font-bold text-foreground sm:text-2xl">
                 {subStrandLabel
                   ? `Let's study ${subStrandLabel}`
                   : `Ready to learn ${subjectLabel}`}
               </h2>
-              <p className="mt-2 text-sm text-muted">
-                Pick a topic from the sidebar or ask anything below
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                Pick a topic from the sidebar or try one of these suggestions
               </p>
             </div>
           </div>
 
           {/* Suggestion cards */}
-          <div className="flex gap-3">
+          <div className="flex flex-wrap justify-center gap-3">
             {suggestions.map((s) => (
               <button
                 key={s.label}
                 onClick={() => onSend(s.prompt)}
                 type="button"
                 className={cn(
-                  'glass-panel flex w-44 flex-col gap-2 rounded-xl p-4 text-left transition-all',
-                  'hover:border-primary/30 hover:shadow-sm',
+                  'flex w-52 flex-col gap-3 rounded-xl border border-border bg-surface p-5 text-left transition-all',
+                  'hover:border-primary/30 hover:shadow-soft hover:-translate-y-0.5',
                 )}
               >
-                <s.icon size={18} className="text-primary" />
-                <span className="text-sm font-medium text-foreground">{s.label}</span>
-                <span className="text-xs text-muted line-clamp-2">{s.prompt}</span>
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-muted">
+                  <span className="material-symbols-outlined text-lg text-primary">{s.icon}</span>
+                </div>
+                <span className="text-sm font-semibold text-foreground">{s.label}</span>
+                <span className="text-xs leading-relaxed text-muted line-clamp-2">{s.prompt}</span>
               </button>
             ))}
           </div>

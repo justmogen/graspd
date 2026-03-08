@@ -5,14 +5,12 @@
  * Uses the `typing-dot` keyframe from keyframes.css.
  */
 
-import { Bot } from 'lucide-react';
-
 export function TypingIndicator() {
   return (
     <div className="flex items-start gap-3.5 max-w-4xl">
       {/* Bot avatar — dimmed to suggest "thinking" */}
-      <div className="gradient-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl opacity-70 shadow-md shadow-primary/15">
-        <Bot size={18} className="text-inverse" />
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary opacity-70 shadow-md shadow-primary/15">
+        <span className="material-symbols-outlined text-lg text-inverse">smart_toy</span>
       </div>
 
       {/* Dot bubble */}

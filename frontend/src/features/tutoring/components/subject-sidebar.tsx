@@ -7,39 +7,23 @@
 
 import { useState } from 'react';
 
-import {
-  Calculator,
-  FlaskConical,
-  BookOpenText,
-  Languages,
-  Globe,
-  Sprout,
-  Palette,
-  Wrench,
-  Church,
-  ChevronRight,
-  ChevronDown,
-  Loader2,
-} from 'lucide-react';
-
-import { GlassCard } from '@/components/ui/glass-card';
 import { cn } from '@/lib/cn';
 import type { Strand, SubStrand } from '../types';
 import { SUBJECTS } from '../types';
 import { useTopics } from '../hooks/use-topics';
 
-/* ─── Icon map ───────────────────────────────────────────────── */
+/* ─── Icon map (Material Symbols) ────────────────────────────── */
 
-const SUBJECT_ICONS: Record<string, typeof Calculator> = {
-  mathematics: Calculator,
-  integrated_science: FlaskConical,
-  english: BookOpenText,
-  kiswahili: Languages,
-  social_studies: Globe,
-  agriculture_and_nutrition: Sprout,
-  creative_arts_and_sports: Palette,
-  pre_technical_studies: Wrench,
-  cre: Church,
+const SUBJECT_ICONS: Record<string, string> = {
+  mathematics: 'calculate',
+  integrated_science: 'science',
+  english: 'menu_book',
+  kiswahili: 'translate',
+  social_studies: 'public',
+  agriculture_and_nutrition: 'eco',
+  creative_arts_and_sports: 'palette',
+  pre_technical_studies: 'construction',
+  cre: 'church',
 };
 
 /* ─── Types ──────────────────────────────────────────────────── */
@@ -83,17 +67,17 @@ export function SubjectSidebar({
   };
 
   return (
-    <aside className="flex w-64 flex-col gap-4 overflow-y-auto pr-1">
+    <aside className="hidden w-64 flex-col gap-4 overflow-y-auto pr-1 lg:flex">
       {/* ── Grade + Subject selector ──────────────────────── */}
-      <GlassCard className="p-4">
+      <div className="rounded-2xl border border-border bg-surface p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-foreground">Grade {grade}</h2>
-          <ChevronDown size={16} className="text-muted" />
+          <h2 className="text-sm font-bold text-foreground">Grade {grade}</h2>
+          <span className="material-symbols-outlined text-base text-muted">expand_more</span>
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-0.5">
           {SUBJECTS.map((subject) => {
-            const Icon = SUBJECT_ICONS[subject.id] ?? Calculator;
+            const iconName = SUBJECT_ICONS[subject.id] ?? 'calculate';
             const isActive = subject.id === activeSubjectId;
 
             return (
@@ -102,32 +86,43 @@ export function SubjectSidebar({
                 onClick={() => onSubjectSelect(subject.id)}
                 type="button"
                 className={cn(
-                  'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all',
+                  'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-all',
                   isActive
                     ? 'bg-primary/12 text-primary border border-primary/20'
                     : 'text-muted hover:bg-raised hover:text-foreground border border-transparent',
                 )}
               >
-                <Icon size={16} />
+                <span
+                  className={cn(
+                    'material-symbols-outlined text-base',
+                    isActive ? 'text-primary' : 'text-muted',
+                  )}
+                >
+                  {iconName}
+                </span>
                 {subject.label}
               </button>
             );
           })}
         </div>
-      </GlassCard>
+      </div>
 
       {/* ── Topic tree ────────────────────────────────────── */}
-      <GlassCard className="flex-1 p-4">
-        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">Topics</h3>
+      <div className="flex-1 rounded-2xl border border-border bg-surface p-4">
+        <h3 className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Topics</h3>
 
         {topicsLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 size={20} className="animate-spin text-primary" />
+          <div className="flex items-center justify-center gap-2 py-8">
+            <span className="material-symbols-outlined animate-spin text-lg text-primary">
+              progress_activity
+            </span>
+            <span className="text-xs text-muted">Loading topics...</span>
           </div>
         ) : strands.length === 0 ? (
-          <p className="py-6 text-center text-xs text-faint">
-            No topics available yet for this subject.
-          </p>
+          <div className="flex flex-col items-center gap-2 py-8 text-center">
+            <span className="material-symbols-outlined text-2xl text-faint">folder_open</span>
+            <p className="text-xs text-faint">No topics available yet for this subject.</p>
+          </div>
         ) : (
           <div className="flex flex-col gap-0.5">
             {strands.map((strand) => {
@@ -138,15 +133,16 @@ export function SubjectSidebar({
                   <button
                     onClick={() => toggleStrand(strand.id)}
                     type="button"
-                    className="flex w-full items-center gap-2 rounded-md py-2 text-left transition-colors hover:text-foreground"
+                    className="flex w-full items-center gap-2 rounded-lg py-2 text-left transition-colors hover:text-foreground"
                   >
-                    <ChevronRight
-                      size={13}
+                    <span
                       className={cn(
-                        'text-muted transition-transform duration-200',
+                        'material-symbols-outlined text-sm text-muted transition-transform duration-200',
                         isOpen && 'rotate-90 text-primary',
                       )}
-                    />
+                    >
+                      chevron_right
+                    </span>
                     <span
                       className={cn(
                         'text-sm font-medium',
@@ -188,7 +184,7 @@ export function SubjectSidebar({
             })}
           </div>
         )}
-      </GlassCard>
+      </div>
     </aside>
   );
 }

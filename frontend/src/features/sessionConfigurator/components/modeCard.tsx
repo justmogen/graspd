@@ -34,40 +34,53 @@ export const ModeCard = memo(function ModeCard({
         if (e.key === 'Enter' || e.key === ' ') onSelect(id);
       }}
       className={cn(
-        'relative p-4 sm:p-6 cursor-pointer transition-all duration-normal border rounded-xl group',
+        'relative flex h-full flex-col cursor-pointer transition-all duration-normal rounded-2xl group',
+        'p-5 sm:p-6',
         isActive
-          ? 'bg-surface border-primary shadow-glow ring-2 ring-primary/5'
-          : 'bg-surface border-border hover:border-border-hover hover:shadow-float hover:-translate-y-1',
+          ? 'bg-surface border-2 border-primary shadow-glow ring-1 ring-primary/10'
+          : 'bg-surface border border-border hover:border-border-hover hover:shadow-float hover:-translate-y-1',
       )}
     >
       {/* Selection indicator */}
-      <div className="absolute top-3 right-3 sm:top-4 sm:right-4">
+      <div className="absolute right-4 top-4">
         <div
           className={cn(
-            'w-4 h-4 sm:w-5 sm:h-5 rounded-full border flex items-center justify-center transition-colors',
-            isActive ? 'bg-primary border-primary' : 'border-border',
+            'flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors',
+            isActive ? 'border-primary bg-primary' : 'border-border bg-transparent',
           )}
         >
-          {isActive && <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-white rounded-full" />}
+          {isActive && <div className="h-2 w-2 rounded-full bg-white" />}
         </div>
       </div>
 
-      {/* Icon */}
+      {/* Icon area */}
       <div
         className={cn(
-          'w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center mb-3 sm:mb-4 border transition-transform group-hover:scale-110',
+          'flex h-14 w-14 items-center justify-center rounded-xl border mb-5 transition-transform duration-200 group-hover:scale-105',
           accentClass,
         )}
       >
-        <span className="material-symbols-outlined text-lg sm:text-2xl">{icon}</span>
+        <span className="material-symbols-outlined text-[26px]">{icon}</span>
       </div>
 
-      <h3 className="text-sm sm:text-xl font-bold text-foreground mb-1 sm:mb-2 leading-snug">
-        {title}
-      </h3>
-      <p className="text-[11px] sm:text-sm text-muted leading-relaxed mb-3 sm:mb-4 line-clamp-2">
-        {description}
-      </p>
+      {/* Text content */}
+      <h3 className="text-base font-bold text-foreground leading-snug mb-1.5">{title}</h3>
+      <p className="flex-1 text-sm leading-relaxed text-muted">{description}</p>
+
+      {/* Active label — always reserves space */}
+      <div className="mt-4 h-5">
+        {isActive && (
+          <div className="flex items-center gap-1.5">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+            </span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-primary">
+              Selected
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   );
 });

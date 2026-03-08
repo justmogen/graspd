@@ -1,7 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
 
-import { Paperclip, Send, Mic } from 'lucide-react';
-
 import { IntentChip } from '@/components/ui/intent-chip';
 import { cn } from '@/lib/cn';
 
@@ -56,10 +54,10 @@ export function ChatInput({ onSend, isLoading = false, className }: ChatInputPro
         {/* Attachment (placeholder) */}
         <button
           type="button"
-          className="rounded-full p-2 text-muted transition-colors hover:bg-raised hover:text-foreground"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-foreground"
           aria-label="Attach file"
         >
-          <Paperclip size={18} />
+          <span className="material-symbols-outlined text-lg">attach_file</span>
         </button>
 
         {/* Send / Mic button */}
@@ -68,18 +66,18 @@ export function ChatInput({ onSend, isLoading = false, className }: ChatInputPro
             onClick={handleSubmit}
             disabled={isLoading}
             type="button"
-            className="gradient-primary flex h-10 w-10 items-center justify-center rounded-full text-inverse shadow-glow transition-shadow hover:shadow-lg disabled:opacity-50"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-inverse shadow-glow transition-all hover:shadow-lg disabled:opacity-50"
             aria-label="Send message"
           >
-            <Send size={16} />
+            <span className="material-symbols-outlined text-lg">send</span>
           </button>
         ) : (
           <button
             type="button"
-            className="gradient-primary flex h-10 w-10 items-center justify-center rounded-full text-inverse shadow-glow transition-shadow hover:shadow-lg"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-inverse shadow-glow transition-all hover:shadow-lg"
             aria-label="Voice input"
           >
-            <Mic size={16} />
+            <span className="material-symbols-outlined text-lg">mic</span>
           </button>
         )}
       </div>
