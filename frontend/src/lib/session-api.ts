@@ -39,6 +39,7 @@ export interface ConversationMessage {
 export interface CreateSessionPayload {
   mode: 'deep_dive' | 'quickfire';
   subject: string;
+  title?: string; // optional override; defaults to "subject – mode" on backend
   // grade is NOT sent — backend fetches it from the student profile
 }
 

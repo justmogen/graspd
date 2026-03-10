@@ -55,15 +55,34 @@ export async function getProfile(userId: string) {
  * Throws 409 if a profile already exists for this user.
  */
 export async function createProfile(userId: string, email: string, data: CreateProfileInput) {
-  // Guard: enforce one profile per user
-  const existing = await db
+  // Check by userId first — catches the "submit twice" double-tap case.
+  const [byUserId] = await db
     .select({ id: studentProfiles.id })
     .from(studentProfiles)
     .where(eq(studentProfiles.userId, userId))
     .limit(1);
 
-  if (existing.length > 0) {
+  if (byUserId) {
     throw AppError.conflict('A profile already exists for this account.');
+  }
+
+  // Check by email — guards against orphaned profiles left behind when a
+  // Supabase auth user is deleted without the cascade trigger being in place
+  // (migration 0005 adds the trigger; this handles pre-existing orphans).
+  const [byEmail] = await db
+    .select({ id: studentProfiles.id, userId: studentProfiles.userId })
+    .from(studentProfiles)
+    .where(eq(studentProfiles.email, email))
+    .limit(1);
+
+  if (byEmail) {
+    if (byEmail.userId === userId) {
+      // Same user, same email — duplicate submission.
+      throw AppError.conflict('A profile already exists for this account.');
+    }
+    // Different userId → orphaned profile from a deleted auth user.
+    // Safe to delete: the auth identity no longer exists.
+    await db.delete(studentProfiles).where(eq(studentProfiles.email, email));
   }
 
   const now = new Date();

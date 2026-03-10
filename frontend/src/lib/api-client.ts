@@ -1,5 +1,7 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 
+import { supabase } from './supabaseClient';
+
 export class ApiError extends Error {
   readonly status: number;
   /** Typed error code forwarded from the backend (e.g. 'NOT_FOUND') */
@@ -27,11 +29,10 @@ export default api;
 
 // ─── Request: inject Supabase access token ────────────────────────────────────
 
-api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  // TODO: make async + uncomment once Supabase auth is wired
-  // const { data } = await supabase.auth.getSession();
-  // const token = data.session?.access_token;
-  // if (token) config.headers.Authorization = `Bearer ${token}`;
+api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
@@ -59,10 +60,9 @@ export async function* apiStream(
 ): AsyncGenerator<string, void, unknown> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 
-  // TODO: uncomment once Supabase auth is wired
-  // const { data } = await supabase.auth.getSession();
-  // const token = data.session?.access_token;
-  // if (token) headers['Authorization'] = `Bearer ${token}`;
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token;
+  if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const res = await fetch(`${BASE_URL}${path}`, {
     method: 'POST',

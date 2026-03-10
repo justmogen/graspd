@@ -5,6 +5,7 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import emailImg from '@/assets/images/icons8-email-64.png';
 import { GlassCard } from '@/components/ui/glass-card';
 import { StatefulButton } from '@/components/ui/stateful-button';
+import { supabase } from '@/lib/supabaseClient';
 
 /* ─── Constants ─────────────────────────────────────────────────── */
 
@@ -22,9 +23,10 @@ interface VerifyCardProps {
 /* ─── Component ─────────────────────────────────────────────────── */
 
 export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
-  const [code, setCode]         = useState<string[]>(Array(CODE_LENGTH).fill(''));
+  const [code, setCode] = useState<string[]>(Array(CODE_LENGTH).fill(''));
   const [cooldown, setCooldown] = useState(0);
-  const inputsRef               = useRef<(HTMLInputElement | null)[]>([]);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
 
   /* Auto-focus first input on mount */
   useEffect(() => {
@@ -42,6 +44,7 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
 
   const handleChange = (value: string, idx: number) => {
     if (!/^\d?$/.test(value)) return;
+    setVerifyError(null);
     const next = [...code];
     next[idx] = value;
     setCode(next);
@@ -60,10 +63,7 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
 
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
-    const pasted = e.clipboardData
-      .getData('text')
-      .replace(/\D/g, '')
-      .slice(0, CODE_LENGTH);
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, CODE_LENGTH);
     const next = [...code];
     for (let i = 0; i < pasted.length; i++) next[i] = pasted[i];
     setCode(next);
@@ -74,15 +74,33 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
   /* ── Async actions ── */
 
   const handleVerify = async () => {
+    setVerifyError(null);
     const otp = code.join('');
-    void otp; // TODO: pass to Supabase / backend OTP verification endpoint
-    await new Promise<void>((res) => setTimeout(res, 1400));
+
+    const { error } = await supabase.auth.verifyOtp({
+      email,
+      token: otp,
+      type: 'email',
+    });
+
+    if (error) {
+      console.error('[auth] OTP verify failed:', error.message);
+      setVerifyError(error.message);
+      throw new Error(error.message);
+    }
+
+    // Small delay so the "Verified!" label is visible before parent navigates
     setTimeout(() => onVerified?.(), 900);
   };
 
   const handleResend = async () => {
-    // TODO: call real resend endpoint
-    await new Promise<void>((res) => setTimeout(res, 1000));
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true },
+    });
+
+    if (error) throw new Error(error.message);
+
     setCode(Array(CODE_LENGTH).fill(''));
     inputsRef.current[0]?.focus();
     setCooldown(RESEND_COOLDOWN);
@@ -92,7 +110,7 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
   const maskedEmail = email.replace(/(.{2}).+(@.+)/, '$1…$2');
 
   return (
-    <GlassCard className="w-[440px] max-w-[calc(100vw-2rem)] p-10">
+    <GlassCard className="w-110 max-w-[calc(100vw-2rem)] p-10">
       {/* ── Back button ────────────────────────────────────────── */}
       <button
         onClick={onBack}
@@ -108,9 +126,7 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
         <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20">
           <img src={emailImg} alt="" aria-hidden className="h-9 w-9 object-contain" />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Check your inbox
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Check your inbox</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
           We sent a 6-digit code to
           <br />
@@ -119,14 +135,13 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
       </div>
 
       {/* ── OTP Inputs ─────────────────────────────────────────── */}
-      <div
-        className="mb-8 flex justify-center gap-3"
-        onPaste={handlePaste}
-      >
+      <div className="mb-8 flex justify-center gap-3" onPaste={handlePaste}>
         {code.map((digit, idx) => (
           <input
             key={idx}
-            ref={(el) => { inputsRef.current[idx] = el; }}
+            ref={(el) => {
+              inputsRef.current[idx] = el;
+            }}
             type="text"
             inputMode="numeric"
             maxLength={1}
@@ -151,15 +166,13 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
         Verify & Continue
       </StatefulButton>
 
+      {verifyError && <p className="mt-3 text-center text-xs text-error">{verifyError}</p>}
+
       {/* ── Resend ─────────────────────────────────────────────── */}
       <div className="mt-6 flex items-center justify-center gap-2">
-        <p className="text-center text-sm text-muted">
-          Didn&apos;t receive it?
-        </p>
+        <p className="text-center text-sm text-muted">Didn&apos;t receive it?</p>
         {cooldown > 0 ? (
-          <span className="text-sm tabular-nums text-faint">
-            Resend in {cooldown}s
-          </span>
+          <span className="text-sm tabular-nums text-faint">Resend in {cooldown}s</span>
         ) : (
           <StatefulButton
             onClick={handleResend}

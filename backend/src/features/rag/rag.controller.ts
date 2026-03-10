@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { rewriteQuery } from './queryRewriter.ts';
 import { retrieveContext } from './retriever.ts';
 import { buildSystemPrompt } from './promptBuilder.ts';
+import { fetchStrandContext } from './strand-context.controller.ts';
 import { chatModel } from './models.ts';
 import { saveExchange } from '../conversation/conversation.service.ts';
 import { createSession } from '../session/session.service.ts';
@@ -43,6 +44,10 @@ const AskBodySchema = z.object({
   ]),
   history: z.array(MessageSchema).max(10).optional().default([]),
   sessionId: z.string().uuid().optional(),
+  // The active strand label (e.g. "Numbers & Algebra") — used to fetch
+  // strand-level curriculum design metadata (competencies, values, PCI, rubric)
+  // and inject it into the system prompt so the AI knows the CBC intent.
+  strandLabel: z.string().min(1).max(300).optional(),
 });
 
 export async function ask(req: Request, res: Response, next: NextFunction) {
@@ -56,6 +61,7 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
     }
 
     const { query, grade, subject, history } = parsed.data;
+    const { strandLabel } = parsed.data;
 
     // If the client didn't provide a sessionId but the request carries a
     // verified userId (set by requireAuth middleware when the route uses it,
@@ -72,25 +78,20 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
           mode: 'quickfire',
           subject,
         });
-        if (created) {
-          sessionIdToUse = created.id;
-          // Tell the client the new session id before the stream starts so it
-          // can update its URL (CORS must list this header in exposedHeaders).
-          res.setHeader('X-Graspd-Session-Id', sessionIdToUse);
-        }
+        sessionIdToUse = created.id;
+        res.setHeader('X-Graspd-Session-Id', sessionIdToUse);
       } catch (err) {
-        // Profile not set up or DB error — continue without persisting.
         console.error('[rag/ask] lazy session creation failed:', err);
       }
     }
 
-    // 1. Rewrite query + classify intent (fast-path on first message)
-    const { rewrittenQuery, intent, bucketWeights } = await rewriteQuery(
-      query,
-      history,
-      grade,
-      subject,
-    );
+    // 1. Rewrite query + classify intent AND fetch strand context in parallel
+    const [{ rewrittenQuery, intent, bucketWeights }, strandContext] = await Promise.all([
+      rewriteQuery(query, history, grade, subject),
+      strandLabel
+        ? fetchStrandContext(grade, subject, strandLabel).catch(() => [])
+        : Promise.resolve([]),
+    ]);
 
     // 2. Hybrid retrieval (always with reranking for production quality)
     const chunks = await retrieveContext({
@@ -107,6 +108,7 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
       student: { grade, subject, anonymousId: 'learner' },
       intent,
       retrievedChunks: chunks,
+      strandContext,
     });
 
     // Expose RAG metadata as response headers (useful for frontend & debugging)
@@ -125,15 +127,15 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
 
     result.pipeTextStreamToResponse(res);
 
-    // 5. Persist exchange fire-and-forget — never blocks the stream. we use the
-    //    local variable `sessionIdToUse` which may have been populated above via
-    //    lazy creation or the client-provided id.
-    if (sessionIdToUse) {
+    // 5. Persist exchange fire-and-forget — never blocks the stream.
+    //    Capture to a const so TypeScript narrows inside the async closure.
+    const finalSessionId = sessionIdToUse;
+    if (finalSessionId) {
       const latencyMs = Date.now() - t0;
       void (async () => {
         try {
           const fullText = await result.text;
-          void saveExchange(sessionIdToUse, query, fullText, {
+          void saveExchange(finalSessionId, query, fullText, {
             intent,
             chunks: chunks.length,
             latencyMs,

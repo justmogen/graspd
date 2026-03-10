@@ -50,7 +50,7 @@ const MAX_CHUNK_TOKENS = 1_500;
 function toChunks(md: string): TextChunk[] {
   const sections = md
     .replace(/\r\n/g, '\n')
-    .split(/(?=^#{1,3}\s)/m)
+    .split(/(?=^#{1,4}\s)/m)
     .filter((s) => s.trim());
 
   let strand: string | null = null;
@@ -71,18 +71,23 @@ function toChunks(md: string): TextChunk[] {
   };
 
   for (const section of sections) {
-    const m = section.match(/^(#{1,3})\s+(.+)/m);
+    const m = section.match(/^(#{1,4})\s+(.+)/m);
     const heading = m?.[2]?.trim() ?? null;
     const level = m?.[1]?.length ?? 0;
 
-    if (level <= 2) {
+    // Heading level → curriculum hierarchy mapping:
+    //   #  (1) → strand      (e.g. "Numbers and Algebra")
+    //   ## (2) → subStrand   (e.g. "Prime Numbers")
+    //   ### (3) → sectionHeading only — strand/subStrand inherited
+    //   #### (4) → sectionHeading only — stand/subStrand inherited
+    if (level === 1) {
       strand = heading;
       subStrand = null;
-    } else if (level === 3) {
+    } else if (level === 2) {
       subStrand = heading;
     }
 
-    const body = section.replace(/^#{1,3}\s+.+\n?/, '').trim();
+    const body = section.replace(/^#{1,4}\s+.+\n?/, '').trim();
     if (!body) continue;
 
     if (estimateTokens(body) <= MAX_CHUNK_TOKENS) {

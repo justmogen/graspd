@@ -1,10 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router';
 
-import DesignSystemShowcase from '@/shared/design-system-showcase'
+import { TopBar } from '@/components/ui/top-bar';
+import { ProfileAvatar } from '@/features/profile';
+import DesignSystemShowcase from '@/shared/design-system-showcase';
 
 export const Route = createFileRoute('/dashboard/')({
   component: Dashboard,
-})
+});
 
 /**
  * Dashboard — landing page for authenticated users.
@@ -13,5 +15,13 @@ export const Route = createFileRoute('/dashboard/')({
  * Replace with the real dashboard layout when building it.
  */
 function Dashboard() {
-  return <DesignSystemShowcase />
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <TopBar
+        center={<span className="text-sm font-medium text-muted">Dashboard</span>}
+        right={<ProfileAvatar />}
+      />
+      <DesignSystemShowcase />
+    </div>
+  );
 }

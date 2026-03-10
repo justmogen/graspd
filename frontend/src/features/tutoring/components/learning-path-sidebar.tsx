@@ -5,9 +5,6 @@
  * This panel is narrower to give the chat maximum space.
  */
 
-import { Check, Lock, Brain } from 'lucide-react';
-
-import { GlassCard } from '@/components/ui/glass-card';
 import { MasteryRing } from '@/components/ui/mastery-ring';
 import { cn } from '@/lib/cn';
 import type { LearningStep } from '../types';
@@ -30,7 +27,7 @@ function StepIcon({ status }: { status: LearningStep['status'] }) {
   if (status === 'completed') {
     return (
       <div className={cn(base, 'bg-primary')}>
-        <Check size={12} className="text-inverse" strokeWidth={3} />
+        <span className="material-symbols-outlined text-xs text-inverse">check</span>
       </div>
     );
   }
@@ -43,7 +40,7 @@ function StepIcon({ status }: { status: LearningStep['status'] }) {
   }
   return (
     <div className={cn(base, 'border border-border bg-raised')}>
-      <Lock size={10} className="text-muted" />
+      <span className="material-symbols-outlined text-[10px] text-muted">lock</span>
     </div>
   );
 }
@@ -60,33 +57,39 @@ export function LearningPathSidebar({
   const progressPercent = activeIdx >= 0 ? ((activeIdx + 0.5) / steps.length) * 100 : 0;
 
   return (
-    <aside className="flex w-72 flex-col gap-4 overflow-y-auto pr-1">
+    <aside className="hidden w-72 flex-col gap-4 overflow-y-auto pr-1 xl:flex">
       {/* ── Mastery card ──────────────────────────────────── */}
-      <GlassCard className="relative flex flex-col items-center gap-3 overflow-hidden p-5">
+      <div className="relative flex flex-col items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface p-5">
         <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-primary/8 blur-2xl" />
-        <h3 className="w-full text-base font-semibold text-foreground">Mastery Level</h3>
+        <h3 className="flex w-full items-center gap-2 text-sm font-bold text-foreground">
+          <span className="material-symbols-outlined text-base text-primary">insights</span>
+          Mastery Level
+        </h3>
         <MasteryRing percentage={mastery} size={112} className="my-1" />
         <p className="text-center text-xs text-muted">
-          Great progress in <strong className="text-foreground">{strandLabel}</strong>!
+          Great progress in <strong className="text-foreground">{strandLabel}</strong>
         </p>
         <span className="rounded-md bg-sunken px-2 py-0.5 text-[10px] font-medium text-faint uppercase">
           Demo data
         </span>
-      </GlassCard>
+      </div>
 
       {/* ── Learning path ─────────────────────────────────── */}
-      <GlassCard className="flex-1 p-5">
-        <h3 className="mb-4 flex items-center justify-between text-base font-semibold text-foreground">
-          Learning Path
-          <span className="rounded-md bg-sunken px-2 py-0.5 text-xs text-muted">
+      <div className="flex-1 rounded-2xl border border-border bg-surface p-5">
+        <h3 className="mb-4 flex items-center justify-between text-sm font-bold text-foreground">
+          <span className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-base text-primary">route</span>
+            Learning Path
+          </span>
+          <span className="rounded-lg bg-sunken px-2 py-0.5 text-xs font-semibold text-muted">
             {progressLabel}
           </span>
         </h3>
 
         <div className="relative flex flex-col gap-5 pl-3">
-          <div className="absolute bottom-5 left-[17px] top-1 w-0.5 bg-border" />
+          <div className="absolute bottom-5 left-4.25 top-1 w-0.5 bg-border" />
           <div
-            className="absolute left-[17px] top-1 w-0.5 bg-gradient-to-b from-primary to-accent-blue transition-[height] duration-500 ease-out"
+            className="absolute left-4.25 top-1 w-0.5 bg-linear-to-b from-primary to-accent-blue transition-[height] duration-500 ease-out"
             style={{ height: `${progressPercent}%` }}
           />
 
@@ -99,7 +102,7 @@ export function LearningPathSidebar({
               <div
                 className={cn(
                   step.status === 'active' &&
-                    'glass-panel flex-1 rounded-lg border-primary/20 p-2.5',
+                    'flex-1 rounded-xl border border-primary/20 bg-primary-muted p-3',
                 )}
               >
                 <h4
@@ -116,14 +119,16 @@ export function LearningPathSidebar({
                     step.status === 'active' ? 'text-primary' : 'text-faint',
                   )}
                 >
-                  {step.status === 'active' && <Brain size={11} />}
+                  {step.status === 'active' && (
+                    <span className="material-symbols-outlined text-xs">psychology</span>
+                  )}
                   {step.detail}
                 </p>
               </div>
             </div>
           ))}
         </div>
-      </GlassCard>
+      </div>
     </aside>
   );
 }

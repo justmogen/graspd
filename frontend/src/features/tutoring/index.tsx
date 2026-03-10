@@ -1,22 +1,10 @@
-/**
- * TutoringPage
- *
- * Main page orchestrator. Three-column layout:
- *   Left:   SubjectSidebar (subject + API-driven topic tree)
- *   Center: ChatPanel (takes majority of space)
- *   Right:  LearningPathSidebar (mastery ring + stepper)
- *
- * State:
- *   - Zustand store for chat, subject/topic selection, and sessionId
- *   - TanStack Query for topic tree data (via useTopics hook) and session history
- */
-
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useShallow } from 'zustand/shallow';
 import { useSearch, useNavigate } from '@tanstack/react-router';
 
 import { TopBar } from '@/components/ui/top-bar';
+import { ProfileAvatar } from '@/features/profile';
 import { useTutoringStore } from './store/tutoring-store';
 import { SUBJECTS } from './types';
 import { DEMO_LEARNING_PATH, DEMO_MASTERY } from './data';
@@ -30,8 +18,6 @@ import { LearningPathSidebar } from './components/learning-path-sidebar';
 /* ─── Component ─────────────────────────────────────────────── */
 
 export default function TutoringPage() {
-  // ── Store — destructure first so all values are available to effects below ──
-
   const {
     grade,
     subject,
@@ -58,15 +44,14 @@ export default function TutoringPage() {
     })),
   );
 
-  // ── URL search params ────────────────────────────────────────────────────────
-
   const { sessionId = null, subject: subjectParam } = useSearch({ from: '/tutoring/' });
 
-  // ── TanStack Query — fetch prior conversation history ─────────────────────
+  // ── History & session data queries ───────────────────────────────────────────
 
-  const { data: historyMessages, isSuccess: historyLoaded } = useSessionHistory(sessionId);
-
-  // ── TanStack Query — fetch session data to restore topic selection ────────
+  // Read sessionId from the STORE (not URL) so history refetches immediately
+  // after selectTopic creates a new session and sets it — before URL updates.
+  const storeSessionId = useTutoringStore((s) => s.sessionId);
+  const { data: historyMessages, isSuccess: historyLoaded } = useSessionHistory(storeSessionId);
 
   const { data: sessionData, isSuccess: sessionLoaded } = useQuery({
     queryKey: ['session', sessionId],
@@ -78,35 +63,35 @@ export default function TutoringPage() {
 
   // ── Effects ──────────────────────────────────────────────────────────────────
 
-  // Sync URL subject → store. Guard prevents clearing messages for same subject.
+  // Sync URL subject → store (guards against clearing messages for same subject).
   useEffect(() => {
     if (subjectParam && subjectParam !== subject) setSubject(subjectParam);
   }, [subjectParam, subject, setSubject]);
 
-  // Sync URL sessionId → store so streamAIResponse includes it in every /ask call.
-  // Cleanup clears it when the student navigates away.
+  // On initial page load (refresh/bookmark), populate store sessionId from URL.
+  // NOT reactive to URL changes after that — selectTopic owns subsequent changes.
+  const didInitRef = useRef(false);
   useEffect(() => {
-    setSessionId(sessionId);
-    return () => {
-      setSessionId(null);
-    };
+    if (didInitRef.current) return;
+    didInitRef.current = true;
+    if (sessionId) setSessionId(sessionId);
   }, [sessionId, setSessionId]);
 
-  // When the store's sessionId updates (lazy creation, etc) make sure the URL
-  // reflects the current value. This lets the history hook reload on refresh.
-  const navigate = useNavigate();
-  const currentSessionId = useTutoringStore((s) => s.sessionId);
+  // Clear store sessionId when leaving the page.
   useEffect(() => {
-    if (!currentSessionId) return;
-    // Avoid a navigation if the param already matches
-    if (sessionId === currentSessionId) return;
-    const subjectId = subject.toLowerCase().replace(/ /g, '_');
-    void navigate({ to: '/tutoring', search: { sessionId: currentSessionId, subject: subjectId } });
-  }, [currentSessionId, navigate, sessionId, subject]);
+    return () => setSessionId(null);
+  }, [setSessionId]);
 
-  // Restore active topic/sub-strand from session data on refresh.
-  // Only apply if the store has no active selection yet (prevents overwriting
-  // a topic the user just clicked before the query resolved).
+  // Keep URL in sync with store (after selectTopic creates a session).
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!storeSessionId) return;
+    if (sessionId === storeSessionId) return;
+    const subjectId = subject.toLowerCase().replace(/ /g, '_');
+    void navigate({ to: '/tutoring', search: { sessionId: storeSessionId, subject: subjectId } });
+  }, [storeSessionId, navigate, sessionId, subject]);
+
+  // Restore topic selection from session row on page refresh.
   useEffect(() => {
     if (sessionLoaded && sessionData) {
       const { activeSubStrandId: storeId } = useTutoringStore.getState();
@@ -119,23 +104,20 @@ export default function TutoringPage() {
     }
   }, [sessionLoaded, sessionData]);
 
-  // Hydrate store with prior session history once the query resolves.
-  // Always use the DB result when available — even an empty array is the
-  // authoritative state for a freshly created session.
-  // Clear the per-subject localStorage fallback so stale anon messages
-  // don't bleed into a new session on a subsequent refresh.
+  // Hydrate messages from DB on page refresh (when store has no messages yet).
   useEffect(() => {
     if (historyLoaded) {
-      useTutoringStore.setState({ messages: historyMessages ?? [] });
-      // Remove the localStorage entry for this specific subject so a future
-      // unauthenticated visit doesn't show DB-session messages as "anon" ones.
+      const { messages: current } = useTutoringStore.getState();
+      if (current.length === 0) {
+        useTutoringStore.setState({ messages: historyMessages ?? [] });
+      }
       if (subjectParam) {
         localStorage.removeItem(`graspd-anon-history-${subjectParam}`);
       }
     }
   }, [historyLoaded, historyMessages, subjectParam]);
 
-  // Mark session as ended when the student closes or navigates away from the page.
+  // End session when student navigates away.
   useEffect(() => {
     if (!sessionId) return;
     return () => {
@@ -149,30 +131,32 @@ export default function TutoringPage() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
-      <TopBar>
-        {/* Fake student avatar — replace with real user data once auth is wired */}
-        <div className="flex items-center gap-2.5">
-          <span className="text-sm font-medium text-foreground/70">Student</span>
-          <div
-            aria-label="Student avatar"
-            className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary ring-2 ring-primary/25"
-          >
-            S
+      <TopBar
+        center={
+          <div className="hidden items-center gap-2 rounded-full bg-primary-muted px-3 py-1 sm:flex">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+            </span>
+            <span className="text-xs font-semibold text-primary">{subjectLabel} Session</span>
           </div>
-        </div>
-      </TopBar>
+        }
+        right={<ProfileAvatar />}
+      />
 
-      <main className="flex flex-1 gap-4 overflow-hidden p-4">
-        {/* Left sidebar — narrower */}
+      <main className="flex flex-1 gap-0 overflow-hidden lg:gap-4 lg:p-4">
+        {/* Left sidebar */}
         <SubjectSidebar
           activeSubjectId={subject}
           activeSubStrandId={activeSubStrandId}
           grade={grade}
           onSubjectSelect={setSubject}
-          onTopicSelect={(sub, _strand) => selectTopic(sub.id, sub.label)}
+          onTopicSelect={(sub, strand) => {
+            void selectTopic(sub.id, sub.label, strand.label);
+          }}
         />
 
-        {/* Center chat — flex-1 takes maximum space */}
+        {/* Center chat */}
         <ChatPanel
           messages={messages}
           isStreaming={isStreaming}
@@ -183,7 +167,7 @@ export default function TutoringPage() {
           subStrandLabel={activeSubStrandLabel}
         />
 
-        {/* Right sidebar — narrower */}
+        {/* Right sidebar */}
         <LearningPathSidebar
           mastery={DEMO_MASTERY.percentage}
           strandLabel={DEMO_MASTERY.strandLabel}

@@ -1,41 +1,47 @@
 /**
- * Reusable top navigation bar used across all pages.
- * Shows branding + optional right-side content passed as children.
+ * Reusable top navigation bar.
  *
- * Usage:
- *   <TopBar>
- *     <StreakBadge streak={12} />
- *     <XpBar xp={750} max={1000} />
- *   </TopBar>
+ * Three-slot layout: Logo (left) · Center content · Profile avatar (right).
+ * Center and right slots are configurable — pass JSX via props.
  *
- * If no children are passed, only the logo is shown.
+ * @example
+ *   <TopBar center={<SessionBadge />} />
  */
 
 import { Sparkles } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 
-interface TopBarProps {
-  children?: React.ReactNode;
+export interface TopBarProps {
+  /** Content rendered in the center slot (e.g. session badge) */
+  center?: React.ReactNode;
+  /** Override the entire right slot (defaults to profile avatar trigger) */
+  right?: React.ReactNode;
+  /** Extra classes on the root <header> */
   className?: string;
 }
 
-export function TopBar({ children, className }: TopBarProps) {
+export function TopBar({ center, right, className }: TopBarProps) {
   return (
     <header
       className={cn(
-        'glass-panel-heavy relative z-10 flex items-center justify-between border-b border-border px-6 py-3.5',
+        'glass-panel-heavy relative z-30 flex items-center border-b border-border px-5 py-3',
         className,
       )}
     >
-      {/* ── Logo ──────────────────────────────────────────── */}
-      <div className="flex items-center gap-3">
-        <Sparkles size={24} className="text-primary" />
-        <h1 className="gradient-text text-xl font-bold tracking-tight">Graspd</h1>
+      {/* ── Left: Logo ── */}
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary shadow-glow">
+          <Sparkles size={16} className="text-inverse" />
+        </div>
+        <h1 className="gradient-text text-lg font-extrabold tracking-tight">Graspd</h1>
       </div>
 
-      {/* ── Right section (optional) ──────────────────────── */}
-      {children && <div className="flex items-center gap-4">{children}</div>}
+      {/* ── Center: configurable ── */}
+      <div className="flex flex-1 items-center justify-center">{center}</div>
+
+      {/* ── Right: profile / custom ── */}
+      <div className="flex items-center gap-3">{right}</div>
     </header>
   );
 }
