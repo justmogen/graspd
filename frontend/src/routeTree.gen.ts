@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as UploadDashboardIndexRouteImport } from './routes/uploadDashboard/index'
 import { Route as TutoringIndexRouteImport } from './routes/tutoring/index'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SessionConfigIndexRouteImport } from './routes/sessionConfig/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as OnBoardingFormIndexRouteImport } from './routes/onBoardingForm/index'
@@ -31,6 +32,11 @@ const UploadDashboardIndexRoute = UploadDashboardIndexRouteImport.update({
 const TutoringIndexRoute = TutoringIndexRouteImport.update({
   id: '/tutoring/',
   path: '/tutoring/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SessionConfigIndexRoute = SessionConfigIndexRouteImport.update({
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/tutoring/': typeof TutoringIndexRoute
   '/uploadDashboard/': typeof UploadDashboardIndexRoute
 }
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/onBoardingForm': typeof OnBoardingFormIndexRoute
   '/profile': typeof ProfileIndexRoute
   '/sessionConfig': typeof SessionConfigIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/tutoring': typeof TutoringIndexRoute
   '/uploadDashboard': typeof UploadDashboardIndexRoute
 }
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/tutoring/': typeof TutoringIndexRoute
   '/uploadDashboard/': typeof UploadDashboardIndexRoute
 }
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/onBoardingForm/'
     | '/profile/'
     | '/sessionConfig/'
+    | '/settings/'
     | '/tutoring/'
     | '/uploadDashboard/'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/onBoardingForm'
     | '/profile'
     | '/sessionConfig'
+    | '/settings'
     | '/tutoring'
     | '/uploadDashboard'
   id:
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/onBoardingForm/'
     | '/profile/'
     | '/sessionConfig/'
+    | '/settings/'
     | '/tutoring/'
     | '/uploadDashboard/'
   fileRoutesById: FileRoutesById
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   OnBoardingFormIndexRoute: typeof OnBoardingFormIndexRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
   SessionConfigIndexRoute: typeof SessionConfigIndexRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
   TutoringIndexRoute: typeof TutoringIndexRoute
   UploadDashboardIndexRoute: typeof UploadDashboardIndexRoute
 }
@@ -155,6 +168,13 @@ declare module '@tanstack/react-router' {
       path: '/tutoring'
       fullPath: '/tutoring/'
       preLoaderRoute: typeof TutoringIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sessionConfig/': {
@@ -202,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnBoardingFormIndexRoute: OnBoardingFormIndexRoute,
   ProfileIndexRoute: ProfileIndexRoute,
   SessionConfigIndexRoute: SessionConfigIndexRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
   TutoringIndexRoute: TutoringIndexRoute,
   UploadDashboardIndexRoute: UploadDashboardIndexRoute,
 }
