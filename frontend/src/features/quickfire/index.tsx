@@ -43,7 +43,7 @@ export default function QuickfirePage() {
           </div>
 
           <p className="text-sm text-faint">
-            Were building an engaging rapid-fire quiz experience. Check back soon!
+            We&apos;re building an engaging rapid-fire quiz experience. Check back soon!
           </p>
         </div>
       </main>
