@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api-client';
+import { supabase } from '@/lib/supabaseClient';
 import type { StudentProfile, ProfileUpdatePayload } from '../types';
 
 const PROFILE_KEY = ['profile', 'me'] as const;
@@ -37,5 +38,21 @@ export function useUpdateProfile() {
       }
     },
     onSettled: () => qc.invalidateQueries({ queryKey: PROFILE_KEY }),
+  });
+}
+
+/** Permanently deletes the authenticated user's account, then signs out. */
+export function useDeleteAccount() {
+  const qc = useQueryClient();
+
+  return useMutation<void, Error, void>({
+    mutationFn: async () => {
+      await api.delete('/me');
+    },
+    onSuccess: async () => {
+      await supabase.auth.signOut();
+      qc.clear();
+      window.location.replace('/');
+    },
   });
 }

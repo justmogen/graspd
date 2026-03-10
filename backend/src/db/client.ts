@@ -1,7 +1,7 @@
 /**
- * .ts
+ * db/client.ts
  *
- * Single Drizzle ORM  instance shared across the entire backend.
+ * Single Drizzle ORM instance shared across the entire backend.
  * Uses the `pg` pool (node-postgres) with the DATABASE_URL from environment.
  *
  * The pool is kept alive for the lifetime of the process — suitable for
@@ -31,10 +31,10 @@ const pool = new Pool({
 });
 
 // Prevent uncaught pool errors from crashing the process.
-// Idle s that encounter errors emit on the pool — without this
+// Idle connections that encounter errors emit on the pool — without this
 // handler, Node treats them as unhandled and terminates.
 pool.on('error', (err) => {
-  console.error('[db/pool] Unexpected idle  error:', err.message);
+  console.error('[db/pool] Unexpected idle connection error:', err.message);
 });
 
 const db = drizzle(pool, { schema });

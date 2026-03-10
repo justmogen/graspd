@@ -49,6 +49,8 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/admin', adminRoutes);
 app.use('/api/rag', ragRoutes);
 app.use('/api/me', studentRoutes);
+// Both session and conversation routes share the /api/sessions prefix.
+// sessionRoutes handles session lifecycle; conversationRoutes handles per-session messages.
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/sessions', conversationRoutes);
 

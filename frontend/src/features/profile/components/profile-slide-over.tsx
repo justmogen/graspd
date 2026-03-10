@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useRef, useCallback } from 'react';
+import { Link } from '@tanstack/react-router';
 
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
@@ -107,7 +108,19 @@ export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
           </div>
 
           {/* Footer */}
-          <div className="border-t border-border p-5">
+          <div className="flex flex-col gap-3 border-t border-border p-5">
+            <Link
+              to="/profile"
+              onClick={onClose}
+              className={cn(
+                'flex w-full items-center justify-center gap-2 rounded-xl border border-border',
+                'bg-raised px-4 py-2.5 text-sm font-medium text-foreground',
+                'transition-colors hover:bg-sunken',
+              )}
+            >
+              <span className="material-symbols-outlined text-base">manage_accounts</span>
+              Edit Profile
+            </Link>
             <button
               type="button"
               onClick={() => void signOut()}

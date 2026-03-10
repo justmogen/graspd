@@ -1,4 +1,8 @@
 /**
+ * student.controller.ts — Thin HTTP handlers for /api/me endpoints.
+ *
+ * Each handler validates the request body with the matching Zod schema and
+ * delegates all business logic to the service layer.
  * req.auth is guaranteed to be populated by requireAuth middleware
  * before any of these handlers run.
  */
@@ -69,6 +73,21 @@ export async function updateMe(req: Request, res: Response, next: NextFunction) 
     const { userId } = getAuth(req);
     const profile = await service.updateProfile(userId, parsed.data);
     res.json(profile);
+  } catch (err) {
+    next(err);
+  }
+}
+
+// DELETE /api/me
+/**
+ * Permanently deletes the authenticated user's Supabase auth account.
+ * The on_auth_user_deleted DB trigger cascades and removes student_profiles.
+ */
+export async function deleteMe(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = getAuth(req);
+    await service.deleteAccount(userId);
+    res.status(204).send();
   } catch (err) {
     next(err);
   }

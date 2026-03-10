@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as UploadDashboardIndexRouteImport } from './routes/uploadDashboard/index'
 import { Route as TutoringIndexRouteImport } from './routes/tutoring/index'
 import { Route as SessionConfigIndexRouteImport } from './routes/sessionConfig/index'
+import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as OnBoardingFormIndexRouteImport } from './routes/onBoardingForm/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
@@ -37,6 +38,11 @@ const SessionConfigIndexRoute = SessionConfigIndexRouteImport.update({
   path: '/sessionConfig/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileIndexRoute = ProfileIndexRouteImport.update({
+  id: '/profile/',
+  path: '/profile/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnBoardingFormIndexRoute = OnBoardingFormIndexRouteImport.update({
   id: '/onBoardingForm/',
   path: '/onBoardingForm/',
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/auth/': typeof AuthIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
+  '/profile/': typeof ProfileIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
   '/tutoring/': typeof TutoringIndexRoute
   '/uploadDashboard/': typeof UploadDashboardIndexRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthIndexRoute
   '/dashboard': typeof DashboardIndexRoute
   '/onBoardingForm': typeof OnBoardingFormIndexRoute
+  '/profile': typeof ProfileIndexRoute
   '/sessionConfig': typeof SessionConfigIndexRoute
   '/tutoring': typeof TutoringIndexRoute
   '/uploadDashboard': typeof UploadDashboardIndexRoute
@@ -77,6 +85,7 @@ export interface FileRoutesById {
   '/auth/': typeof AuthIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
+  '/profile/': typeof ProfileIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
   '/tutoring/': typeof TutoringIndexRoute
   '/uploadDashboard/': typeof UploadDashboardIndexRoute
@@ -88,6 +97,7 @@ export interface FileRouteTypes {
     | '/auth/'
     | '/dashboard/'
     | '/onBoardingForm/'
+    | '/profile/'
     | '/sessionConfig/'
     | '/tutoring/'
     | '/uploadDashboard/'
@@ -97,6 +107,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/onBoardingForm'
+    | '/profile'
     | '/sessionConfig'
     | '/tutoring'
     | '/uploadDashboard'
@@ -106,6 +117,7 @@ export interface FileRouteTypes {
     | '/auth/'
     | '/dashboard/'
     | '/onBoardingForm/'
+    | '/profile/'
     | '/sessionConfig/'
     | '/tutoring/'
     | '/uploadDashboard/'
@@ -116,6 +128,7 @@ export interface RootRouteChildren {
   AuthIndexRoute: typeof AuthIndexRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
   OnBoardingFormIndexRoute: typeof OnBoardingFormIndexRoute
+  ProfileIndexRoute: typeof ProfileIndexRoute
   SessionConfigIndexRoute: typeof SessionConfigIndexRoute
   TutoringIndexRoute: typeof TutoringIndexRoute
   UploadDashboardIndexRoute: typeof UploadDashboardIndexRoute
@@ -151,6 +164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionConfigIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/': {
+      id: '/profile/'
+      path: '/profile'
+      fullPath: '/profile/'
+      preLoaderRoute: typeof ProfileIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onBoardingForm/': {
       id: '/onBoardingForm/'
       path: '/onBoardingForm'
@@ -180,6 +200,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthIndexRoute: AuthIndexRoute,
   DashboardIndexRoute: DashboardIndexRoute,
   OnBoardingFormIndexRoute: OnBoardingFormIndexRoute,
+  ProfileIndexRoute: ProfileIndexRoute,
   SessionConfigIndexRoute: SessionConfigIndexRoute,
   TutoringIndexRoute: TutoringIndexRoute,
   UploadDashboardIndexRoute: UploadDashboardIndexRoute,
