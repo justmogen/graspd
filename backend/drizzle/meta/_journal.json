@@ -50,6 +50,13 @@
       "when": 1741392000000,
       "tag": "0006_add_topic_to_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1773160335055,
+      "tag": "0007_absent_master_mold",
+      "breakpoints": true
     }
   ]
 }

@@ -26,6 +26,8 @@ export const CreateSessionSchema = z.object({
   subject: z.enum(VALID_SUBJECTS),
   // grade is derived server-side from req.auth userId → student profile
   title: z.string().min(1).max(300).trim().optional(),
+  subStrandId: z.string().max(200).optional(),
+  subStrandLabel: z.string().max(300).optional(),
 });
 
 export const UpdateSessionSchema = z
@@ -47,3 +49,17 @@ export const ListSessionsQuerySchema = z.object({
 export type CreateSessionInput = z.infer<typeof CreateSessionSchema>;
 export type UpdateSessionInput = z.infer<typeof UpdateSessionSchema>;
 export type ListSessionsQuery = z.infer<typeof ListSessionsQuerySchema>;
+
+/**
+ * POST /api/sessions/start — find existing open session or create a new one.
+ * When subStrandId is provided, scopes to that sub-strand.
+ * When omitted, scopes to a subject-level general session.
+ */
+export const FindOrCreateSessionSchema = z.object({
+  mode: z.enum(['deep_dive', 'quickfire']),
+  subject: z.enum(VALID_SUBJECTS),
+  subStrandId: z.string().min(1).max(200).optional(),
+  subStrandLabel: z.string().min(1).max(300).optional(),
+});
+
+export type FindOrCreateSessionInput = z.infer<typeof FindOrCreateSessionSchema>;

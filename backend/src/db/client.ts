@@ -24,10 +24,14 @@ if (!process.env.DATABASE_URL) {
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  // Keep connections alive for long-running ingest processes
-  max: 10,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
+  // Supabase transaction-mode pooler (port 6543) has a global connection limit.
+  // Keep our pool small to avoid exhausting it.
+  max: 5,
+  idleTimeoutMillis: 20_000,
+  connectionTimeoutMillis: 10_000,
+  // TCP keepalive prevents the Supabase pooler from dropping idle connections.
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
 });
 
 // Prevent uncaught pool errors from crashing the process.

@@ -4,6 +4,7 @@ import {
   CreateSessionSchema,
   UpdateSessionSchema,
   ListSessionsQuerySchema,
+  FindOrCreateSessionSchema,
 } from './session.schema.ts';
 import * as service from './session.service.ts';
 
@@ -64,6 +65,23 @@ export async function update(req: Request<{ id: string }>, res: Response, next: 
     const { userId } = getAuth(req);
     const session = await service.updateSession(userId, req.params.id, parsed.data);
     res.json(session);
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/sessions/start — find or create a session scoped to a sub-strand
+export async function findOrCreate(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = FindOrCreateSessionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten().fieldErrors });
+      return;
+    }
+
+    const { userId } = getAuth(req);
+    const { session, created } = await service.findOrCreateSession(userId, parsed.data);
+    res.json({ ...session, created });
   } catch (err) {
     next(err);
   }
