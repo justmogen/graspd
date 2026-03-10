@@ -16,8 +16,7 @@ import type {
   ListSessionsQuery,
 } from './session.schema.ts';
 
-// ─── Fetch profile grade (used internally) ────────────────────────────────────
-
+// Fetch profile grade
 async function getStudentGrade(userId: string): Promise<number> {
   const [profile] = await db
     .select({ grade: studentProfiles.grade })
@@ -31,7 +30,7 @@ async function getStudentGrade(userId: string): Promise<number> {
   return profile.grade;
 }
 
-// ─── Create ───────────────────────────────────────────────────────────────────
+// Create
 
 export async function createSession(userId: string, data: CreateSessionInput) {
   const grade = await getStudentGrade(userId);
@@ -43,16 +42,16 @@ export async function createSession(userId: string, data: CreateSessionInput) {
       grade,
       mode: data.mode,
       subject: data.subject,
-      // Auto-generate a title so the dashboard can show something meaningful
-      title: `${data.subject} – ${data.mode === 'deep_dive' ? 'Deep Dive' : 'Quickfire'}`,
+      title:
+        data.title ?? `${data.subject} – ${data.mode === 'deep_dive' ? 'Deep Dive' : 'Quickfire'}`,
     })
     .returning();
 
+  if (!session) throw new Error('Session insert returned no rows.');
   return session;
 }
 
-// ─── Get single session ───────────────────────────────────────────────────────
-
+// Get single session
 export async function getSession(userId: string, sessionId: string) {
   const [session] = await db
     .select()
@@ -69,8 +68,7 @@ export async function getSession(userId: string, sessionId: string) {
   return session;
 }
 
-// ─── List sessions (cursor-based pagination) ──────────────────────────────────
-
+// ─── List sessions (cursor-based pagination)
 export async function listSessions(userId: string, query: ListSessionsQuery) {
   const conditions = [eq(studentSessions.userId, userId)];
 
@@ -95,8 +93,7 @@ export async function listSessions(userId: string, query: ListSessionsQuery) {
     .limit(query.limit);
 }
 
-// ─── Update (title or end session) ───────────────────────────────────────────
-
+// Update
 export async function updateSession(userId: string, sessionId: string, data: UpdateSessionInput) {
   // Verify ownership before updating
   await getSession(userId, sessionId);

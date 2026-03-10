@@ -10,7 +10,7 @@ import { Router } from 'express';
 import { requireAuth } from '../../middleware/requireAuth.ts';
 import * as ctrl from './conversation.controller.ts';
 
-const router = Router({ mergeParams: true }); // mergeParams: true to access :id from parent
+const router = Router();
 
 router.use(requireAuth);
 

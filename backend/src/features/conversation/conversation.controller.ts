@@ -1,7 +1,3 @@
-/**
- * conversation.controller.ts — Express handler for message history.
- */
-
 import type { Request, Response, NextFunction } from 'express';
 import { getAuth } from '../../middleware/requireAuth.ts';
 import { GetMessagesParamsSchema } from './conversation.schema.ts';

@@ -1,25 +1,12 @@
 /**
- * topics.controller.ts — Returns distinct strands & sub-strands
- * for a given grade + subject, sourced from curriculum_chunks.
+ * topics.controller.ts — Returns distinct strands & sub-strands for a given
+ * grade + subject, sourced exclusively from curriculum_design documents.
+ *
+ * Using curriculum_design as the single source of truth ensures the sidebar
+ * topic tree reflects the official KICD syllabus structure, not ad-hoc
+ * headings from notes or past papers.
  *
  * GET /api/rag/topics?grade=7&subject=mathematics
- *
- * Response shape:
- * {
- *   grade: 7,
- *   subject: "mathematics",
- *   strands: [
- *     { id: "numbers", label: "Numbers", subStrands: [
- *       { id: "prime-factorization", label: "Prime Factorization" },
- *       ...
- *     ]},
- *     ...
- *   ]
- * }
- *
- * The data comes from whatever documents have been ingested —
- * no hardcoded topic tree. If no documents exist for a grade/subject,
- * strands will be an empty array.
  */
 
 import type { Request, Response, NextFunction } from 'express';
@@ -79,6 +66,7 @@ export async function getTopics(req: Request, res: Response, next: NextFunction)
       .from(curriculumChunks)
       .where(
         and(
+          eq(curriculumChunks.contentType, 'curriculum_design'),
           eq(curriculumChunks.grade, grade),
           eq(curriculumChunks.subject, subject),
           isNotNull(curriculumChunks.strand),
@@ -93,8 +81,30 @@ export async function getTopics(req: Request, res: Response, next: NextFunction)
       { id: string; label: string; subStrands: { id: string; label: string }[] }
     >();
 
+    /**
+     * Some older ingested documents had H3 metadata sections (Core Competencies,
+     * Values, PCIs, Assessment Rubric etc.) stored at the sub-strand level because
+     * LlamaCloud parsed them as H2. Exclude them so they never appear in the
+     * topics sidebar — they belong in strand-context, not in the topic tree.
+     */
+    const METADATA_SECTION_PATTERNS = [
+      /^core[\s-]competencies/i,
+      /^values$/i,
+      /^pertinent\s+(and\s+)?contemporary\s+issues/i,
+      /^links?\s+to\s+other\s+subjects?/i,
+      /^suggested\s+assessment\s+rubric/i,
+      /^assessment\s+rubric/i,
+      /^suggested\s+learning\s+experiences?/i,
+    ];
+
+    const isMetadataSection = (label: string) =>
+      METADATA_SECTION_PATTERNS.some((p) => p.test(label.trim()));
+
     for (const row of rows) {
       if (!row.strand || !row.subStrand) continue;
+
+      // Skip metadata headings that crept in as sub-strands
+      if (isMetadataSection(row.subStrand)) continue;
 
       const strandId = slugify(row.strand);
 

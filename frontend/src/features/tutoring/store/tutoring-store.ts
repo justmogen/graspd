@@ -15,12 +15,13 @@ import { create } from 'zustand';
 
 import type { ChatMessage } from '@/features/tutoring/types';
 import { apiStream } from '@/lib/api-client';
-import { updateSessionTopic } from '@/lib/session-api';
+import { createSession, updateSessionTopic } from '@/lib/session-api';
 
 interface TutoringState {
   // Session config
   grade: number;
   subject: string;
+  activeStrandLabel: string | null;
   activeSubStrandId: string | null;
   activeSubStrandLabel: string | null;
   sessionId: string | null;
@@ -33,7 +34,7 @@ interface TutoringState {
   // Actions
   setGrade: (grade: number) => void;
   setSubject: (subject: string) => void;
-  selectTopic: (subStrandId: string, subStrandLabel: string) => void;
+  selectTopic: (subStrandId: string, subStrandLabel: string, strandLabel: string) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
   clearChat: () => void;
 }
@@ -72,6 +73,7 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       return 'mathematics';
     }
   })(),
+  activeStrandLabel: null,
   activeSubStrandId: null,
   activeSubStrandLabel: null,
   sessionId: null,
@@ -106,41 +108,57 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     const restoredMessages = !sessionId ? loadAnonHistory(subject) : [];
     set({
       subject,
+      activeStrandLabel: null,
       activeSubStrandId: null,
       activeSubStrandLabel: null,
       messages: restoredMessages,
     });
   },
 
-  selectTopic: (subStrandId, subStrandLabel) => {
-    const { grade, subject, sessionId } = get();
+  selectTopic: async (subStrandId, subStrandLabel, strandLabel) => {
+    const { grade, subject } = get();
 
-    // Persist the selected topic to the DB so it survives a refresh
-    if (sessionId) {
-      void updateSessionTopic(sessionId, subStrandId, subStrandLabel).catch(console.error);
+    // Each sub-strand click creates its own session so history is persisted
+    // and scoped per topic. Title is set to the sub-strand label so the
+    // session list (future feature) will read naturally.
+    let newSessionId: string | null = null;
+    try {
+      const session = await createSession({
+        mode: 'quickfire',
+        subject,
+        title: subStrandLabel.replace(/\s*\(\d+\s+lessons?\)/i, '').trim(),
+      });
+      newSessionId = session.id;
+      // Persist sub-strand metadata to the session row
+      void updateSessionTopic(session.id, subStrandId, subStrandLabel).catch(console.error);
+    } catch (err) {
+      console.error('[tutoring] session creation failed:', err);
     }
 
-    // Seed with a user message requesting help on this topic
+    // Seed message that kicks off the Socratic tutoring for this topic
     const seedMsg: ChatMessage = {
       id: nextId(),
       role: 'user',
-      content: `Help me understand ${subStrandLabel}`,
+      content: `Help me understand ${subStrandLabel.replace(/\s*\(\d+\s+lessons?\)/i, '').trim()}`,
       createdAt: Date.now(),
     };
 
+    // Set state (including sessionId) BEFORE calling streamAIResponse so that
+    // getState().sessionId is correct when the stream starts.
     set({
+      activeStrandLabel: strandLabel,
       activeSubStrandId: subStrandId,
       activeSubStrandLabel: subStrandLabel,
+      sessionId: newSessionId,
       messages: [seedMsg],
       isStreaming: true,
     });
 
-    // Immediately call the /ask endpoint for the seed message
-    void streamAIResponse(grade, subject, seedMsg.content, []);
+    void streamAIResponse(grade, subject, seedMsg.content, [], strandLabel);
   },
 
   sendMessage: async (text) => {
-    const { grade, subject, messages } = get();
+    const { grade, subject, messages, activeStrandLabel } = get();
 
     const userMsg: ChatMessage = {
       id: nextId(),
@@ -156,12 +174,17 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       .slice(-10)
       .map((m) => ({ role: m.role, content: m.content }));
 
-    await streamAIResponse(grade, subject, text, history.slice(0, -1));
+    await streamAIResponse(grade, subject, text, history.slice(0, -1), activeStrandLabel);
   },
 
   clearChat: () => {
     const { subject } = useTutoringStore.getState();
-    set({ messages: [], activeSubStrandId: null, activeSubStrandLabel: null });
+    set({
+      messages: [],
+      activeStrandLabel: null,
+      activeSubStrandId: null,
+      activeSubStrandLabel: null,
+    });
     localStorage.removeItem(anonHistoryKey(subject));
   },
 }));
@@ -190,6 +213,7 @@ async function streamAIResponse(
   subject: string,
   query: string,
   history: { role: 'user' | 'assistant'; content: string }[],
+  strandLabel: string | null = null,
 ) {
   const store = useTutoringStore;
   const { sessionId } = useTutoringStore.getState();
@@ -210,7 +234,14 @@ async function streamAIResponse(
   try {
     const stream = apiStream(
       '/rag/ask',
-      { query, grade, subject, history, sessionId: sessionId ?? undefined },
+      {
+        query,
+        grade,
+        subject,
+        history,
+        sessionId: sessionId ?? undefined,
+        strandLabel: strandLabel ?? undefined,
+      },
       // inspect response headers; backend may lazily return a session id
       (headers: Headers) => {
         const sid = headers.get('X-Graspd-Session-Id');

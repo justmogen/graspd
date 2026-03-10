@@ -1,9 +1,3 @@
-/**
- * session.controller.ts — Express handlers for /api/sessions.
- *
- * All handlers use getAuth(req) — never req.auth directly.
- */
-
 import type { Request, Response, NextFunction } from 'express';
 import { getAuth } from '../../middleware/requireAuth.ts';
 import {

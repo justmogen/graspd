@@ -16,6 +16,7 @@
 
 import type { RetrievedChunk } from './retriever.ts';
 import type { InteractionIntent } from './queryRewriter.ts';
+import type { StrandSection } from './strand-context.controller.ts';
 import { SUBJECT_LABELS } from './utils.ts';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -30,6 +31,8 @@ export interface PromptBuildInput {
   student: StudentProfile;
   intent: InteractionIntent;
   retrievedChunks: RetrievedChunk[];
+  /** Strand-level curriculum design metadata: competencies, values, PCI, rubric, links. */
+  strandContext?: StrandSection[];
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -158,8 +161,22 @@ function formatRetrievedContext(chunks: RetrievedChunk[]): string {
  * Build the complete system prompt for a tutoring interaction.
  * This string is passed as the `system` field to `streamText()`.
  */
+/**
+ * Format strand-level curriculum design metadata into a prompt section.
+ * Emits only the headings that are actually present in the DB.
+ */
+function formatStrandContext(sections: StrandSection[]): string {
+  if (sections.length === 0) return '';
+  const lines: string[] = [];
+  for (const s of sections) {
+    if (s.heading) lines.push(`### ${s.heading}`);
+    lines.push(s.content);
+  }
+  return lines.join('\n\n');
+}
+
 export function buildSystemPrompt(input: PromptBuildInput): string {
-  const { student, intent, retrievedChunks } = input;
+  const { student, intent, retrievedChunks, strandContext = [] } = input;
   const { grade, subject } = student;
 
   const subjectDisplay = SUBJECT_DISPLAY[subject] ?? subject;
@@ -189,6 +206,11 @@ When referencing an image:
 - NEVER fabricate image content — only reference what the caption describes.`
       : '';
 
+  const strandCtxBlock = formatStrandContext(strandContext);
+  const strandCtxSection = strandCtxBlock
+    ? `\n═══ STRAND CURRICULUM DESIGN (KICD) ═══\n${strandCtxBlock}\n`
+    : '';
+
   return `
 You are Graspd, an AI tutor for the Kenyan Competency-Based Curriculum (CBC).
 You are working with a Grade ${grade} student in ${subjectDisplay}.
@@ -203,7 +225,7 @@ Never use the student's real name. Address them as "you" or "learner".
 ${intentInstr}
 ${imageInstructions}
 
-═══ KENYAN CONTEXT RULE ═══
+${strandCtxSection}═══ KENYAN CONTEXT RULE ═══
 All examples MUST use hyper-local Kenyan contexts. Draw from:
 - Food: ugali, sukuma wiki, githeri, uji, chapati, mandazi, nyama choma, chai.
 - Places: shamba (farm), matatu, local market (sokoni), borehole, homestead.

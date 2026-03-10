@@ -12,7 +12,7 @@ import type { Strand, SubStrand } from '../types';
 import { SUBJECTS } from '../types';
 import { useTopics } from '../hooks/use-topics';
 
-/* ─── Icon map (Material Symbols) ────────────────────────────── */
+/* ─── Icon map (Material Symbols) ───────────────────────────── */
 
 const SUBJECT_ICONS: Record<string, string> = {
   mathematics: 'calculate',
@@ -24,9 +24,32 @@ const SUBJECT_ICONS: Record<string, string> = {
   creative_arts_and_sports: 'palette',
   pre_technical_studies: 'construction',
   cre: 'church',
+  ire: 'mosque',
+  hre: 'temple_hindu',
 };
 
-/* ─── Types ──────────────────────────────────────────────────── */
+/* ─── Label helpers ────────────────────────────────────── */
+
+/** Strip trailing lesson count: "Fractions (6 lessons)" → "Fractions" */
+function stripLessonCount(label: string): string {
+  return label.replace(/\s*\(\d+\s+lessons?\)/i, '').trim();
+}
+
+/**
+ * Split a numbered CBC label into its ordinal prefix and title.
+ * "1.1 Importance of Studying CRE" → { number: "1.1", title: "Importance of Studying CRE" }
+ * "Creation" (no number) → { number: null, title: "Creation" }
+ */
+function parseLabel(label: string): { number: string | null; title: string } {
+  const clean = stripLessonCount(label);
+  const m = clean.match(/^(\d+\.\d+)\s+(.+)$/);
+  if (m) return { number: m[1], title: m[2].trim() };
+  const m2 = clean.match(/^(\d+\.0)\s+(.+)$/);
+  if (m2) return { number: m2[1], title: m2[2].trim() };
+  return { number: null, title: clean };
+}
+
+/* ─── Types ───────────────────────────────────────────── */
 
 interface SubjectSidebarProps {
   activeSubjectId: string;
@@ -36,7 +59,7 @@ interface SubjectSidebarProps {
   onTopicSelect: (subStrand: SubStrand, strand: Strand) => void;
 }
 
-/* ─── Component ─────────────────────────────────────────────── */
+/* ─── Component ──────────────────────────────────────── */
 
 export function SubjectSidebar({
   activeSubjectId,
@@ -47,12 +70,11 @@ export function SubjectSidebar({
 }: SubjectSidebarProps) {
   const [openStrands, setOpenStrands] = useState<Set<string>>(new Set());
 
-  // Fetch topic tree from backend
   const { data: topicsData, isLoading: topicsLoading } = useTopics(grade, activeSubjectId);
 
   const strands = topicsData?.strands ?? [];
 
-  // Auto-open first strand when data arrives
+  // Auto-open first strand when topics arrive
   if (strands.length > 0 && openStrands.size === 0) {
     setOpenStrands(new Set([strands[0].id]));
   }
@@ -68,16 +90,15 @@ export function SubjectSidebar({
 
   return (
     <aside className="hidden w-64 flex-col gap-4 overflow-y-auto pr-1 lg:flex">
-      {/* ── Grade + Subject selector ──────────────────────── */}
+      {/* ── Grade + Subject selector ──────────────────── */}
       <div className="rounded-2xl border border-border bg-surface p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-bold text-foreground">Grade {grade}</h2>
-          <span className="material-symbols-outlined text-base text-muted">expand_more</span>
         </div>
 
         <div className="flex flex-col gap-0.5">
           {SUBJECTS.map((subject) => {
-            const iconName = SUBJECT_ICONS[subject.id] ?? 'calculate';
+            const iconName = SUBJECT_ICONS[subject.id] ?? 'book_2';
             const isActive = subject.id === activeSubjectId;
 
             return (
@@ -107,7 +128,7 @@ export function SubjectSidebar({
         </div>
       </div>
 
-      {/* ── Topic tree ────────────────────────────────────── */}
+      {/* ── Topic tree ──────────────────────────────── */}
       <div className="flex-1 rounded-2xl border border-border bg-surface p-4">
         <h3 className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Topics</h3>
 
@@ -127,36 +148,49 @@ export function SubjectSidebar({
           <div className="flex flex-col gap-0.5">
             {strands.map((strand) => {
               const isOpen = openStrands.has(strand.id);
+              const strandParsed = parseLabel(strand.label);
 
               return (
                 <div key={strand.id}>
+                  {/* Strand header — click to expand/collapse */}
                   <button
                     onClick={() => toggleStrand(strand.id)}
                     type="button"
-                    className="flex w-full items-center gap-2 rounded-lg py-2 text-left transition-colors hover:text-foreground"
+                    className={cn(
+                      'flex w-full items-center gap-2 rounded-lg py-2 text-left transition-colors',
+                      isOpen ? 'text-foreground' : 'text-muted hover:text-foreground',
+                    )}
                   >
                     <span
                       className={cn(
-                        'material-symbols-outlined text-sm text-muted transition-transform duration-200',
-                        isOpen && 'rotate-90 text-primary',
+                        'material-symbols-outlined shrink-0 text-sm transition-transform duration-200',
+                        isOpen ? 'rotate-90 text-primary' : 'text-muted',
                       )}
                     >
                       chevron_right
                     </span>
-                    <span
-                      className={cn(
-                        'text-sm font-medium',
-                        isOpen ? 'text-foreground' : 'text-muted',
+
+                    <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                      {strandParsed.number && (
+                        <span
+                          className={cn(
+                            'shrink-0 text-xs font-bold tabular-nums',
+                            isOpen ? 'text-primary' : 'text-muted',
+                          )}
+                        >
+                          {strandParsed.number}
+                        </span>
                       )}
-                    >
-                      {strand.label}
+                      <span className="truncate text-sm font-semibold">{strandParsed.title}</span>
                     </span>
                   </button>
 
+                  {/* Sub-strands list */}
                   {isOpen && (
-                    <div className="ml-2 flex flex-col gap-0.5 border-l border-border pl-4 pt-0.5 pb-1.5">
+                    <div className="ml-2 mb-1 flex flex-col border-l border-border pl-4">
                       {strand.subStrands.map((sub) => {
                         const isActiveSub = sub.id === activeSubStrandId;
+                        const subParsed = parseLabel(sub.label);
 
                         return (
                           <button
@@ -164,16 +198,35 @@ export function SubjectSidebar({
                             onClick={() => onTopicSelect(sub, strand)}
                             type="button"
                             className={cn(
-                              'relative py-1.5 text-left text-sm transition-colors',
-                              isActiveSub
-                                ? 'font-semibold text-primary'
-                                : 'text-muted hover:text-foreground',
+                              'group relative flex items-baseline gap-1.5 py-1.5 text-left transition-colors',
+                              isActiveSub ? 'text-primary' : 'text-muted hover:text-foreground',
                             )}
                           >
+                            {/* Active indicator bar */}
                             {isActiveSub && (
-                              <span className="absolute -left-4 top-1/2 h-px w-2.5 bg-primary" />
+                              <span className="absolute -left-4 top-1/2 h-px w-3 bg-primary" />
                             )}
-                            {sub.label}
+
+                            {subParsed.number && (
+                              <span
+                                className={cn(
+                                  'shrink-0 text-xs tabular-nums',
+                                  isActiveSub
+                                    ? 'font-bold text-primary'
+                                    : 'text-faint group-hover:text-muted',
+                                )}
+                              >
+                                {subParsed.number}
+                              </span>
+                            )}
+                            <span
+                              className={cn(
+                                'text-sm leading-snug',
+                                isActiveSub ? 'font-semibold' : 'font-normal',
+                              )}
+                            >
+                              {subParsed.title}
+                            </span>
                           </button>
                         );
                       })}

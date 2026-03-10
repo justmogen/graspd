@@ -1,25 +1,12 @@
-/**
- * conversation.service.ts — DB queries for conversation_messages.
- */
-
-import { eq, asc, and } from 'drizzle-orm';
+import { eq, asc } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { conversationMessages } from '../../db/conversation.schema.ts';
-import { studentSessions } from '../../db/session.schema.ts';
-import { AppError } from '../../lib/AppError.ts';
+import { getSession } from '../session/session.service.ts';
 
-// ─── Fetch messages for a session ─────────────────────────────────────────────
-
+// Fetch messages for a session (ownership check delegated to getSession)
 export async function getMessages(userId: string, sessionId: string) {
-  // Security: verify the session belongs to this user before returning messages.
-  // Belt-and-suspenders on top of DB-level RLS.
-  const [session] = await db
-    .select({ id: studentSessions.id })
-    .from(studentSessions)
-    .where(and(eq(studentSessions.id, sessionId), eq(studentSessions.userId, userId)))
-    .limit(1);
-
-  if (!session) throw AppError.notFound('Session not found.');
+  // Throws 404 if session doesn't exist or doesn't belong to this user
+  await getSession(userId, sessionId);
 
   return db
     .select()
@@ -28,10 +15,7 @@ export async function getMessages(userId: string, sessionId: string) {
     .orderBy(asc(conversationMessages.createdAt));
 }
 
-// ─── Save a user+assistant exchange ──────────────────────────────────────────
-// Called by rag.controller.ts after the stream completes.
 // Fire-and-forget — caller does: void saveExchange(...)
-
 export async function saveExchange(
   sessionId: string,
   userContent: string,
