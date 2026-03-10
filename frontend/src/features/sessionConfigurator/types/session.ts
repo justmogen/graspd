@@ -29,14 +29,15 @@ export const SESSION_MODES: SessionMode[] = [
     title: 'Quickfire',
     icon: 'bolt',
     description:
-      'Fast-paced question bursts designed to sharpen recall and test knowledge under pressure.',
+      'Rapid-fire questions to drill what you already know. Great for exam nerves, recall speed, and spotting gaps fast.',
     accentColor: 'coral',
   },
   {
     id: 'deep-dive',
     title: 'Topic Deep Dive',
     icon: 'travel_explore',
-    description: 'Focused exploration of a single subject with progressively challenging concepts.',
+    description:
+      'Go deep on one topic, step by step. The AI adapts to your level, asks follow-up questions, and never leaves you stuck.',
     accentColor: 'blue',
   },
   {
@@ -44,7 +45,7 @@ export const SESSION_MODES: SessionMode[] = [
     title: 'Mock Exam',
     icon: 'assignment',
     description:
-      'Authentic exam simulation with past papers, strict timing, and performance scoring.',
+      'Full exam simulation — timed, no hints, and graded. See exactly how you would score before exam day.',
     accentColor: 'green',
   },
   {
@@ -52,7 +53,7 @@ export const SESSION_MODES: SessionMode[] = [
     title: 'General Chat',
     icon: 'forum',
     description:
-      'Open-ended AI assistant for explanations, essay feedback, and exploratory learning.',
+      'Ask anything, explore freely. Get a concept explained, get feedback on an essay, or just think through confusing ideas.',
     accentColor: 'amber',
   },
 ];

@@ -3,20 +3,6 @@ import { redirect } from '@tanstack/react-router';
 import api, { ApiError } from './api-client';
 import { supabase } from './supabaseClient';
 
-// ─── requireAuth ─────────────────────────────────────────────────────────────
-// Lightweight session check only. Redirects to /auth if no session.
-// WARNING: does NOT check profile — use requireOnboarding or requireProfile
-// for routes that need a finer-grained check.
-
-export async function requireAuth() {
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) {
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
-    throw redirect({ to: '/auth' });
-  }
-  return { session: data.session };
-}
-
 // ─── requireOnboarding ───────────────────────────────────────────────────────
 // Use ONLY on the /onBoardingForm route.
 // Requires a session AND confirms no profile exists yet.

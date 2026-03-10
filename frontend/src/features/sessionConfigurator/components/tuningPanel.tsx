@@ -1,6 +1,10 @@
 import type { ChangeEvent } from 'react';
-import { cn } from '@/lib/cn';
 import { StatefulButton } from '@/components/ui/stateful-button';
+import { BlurOverlay } from '@/components/ui/blur-overlay';
+import { TimerPicker } from './timer-picker';
+import { DifficultyBars, ToggleSwitch, DensitySelector } from './tuning-widgets';
+import { DIFFICULTY_OPTIONS } from './tuning-constants';
+import { SUBJECTS } from '@/features/tutoring/types';
 import type { SessionModeId, DifficultyLevel } from '../types/session';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -8,263 +12,144 @@ import type { SessionModeId, DifficultyLevel } from '../types/session';
 export interface TuningPanelProps {
   activeMode: SessionModeId;
   difficulty: DifficultyLevel;
+  /** Subject ID (e.g. 'mathematics') — matches tutoring SUBJECTS */
   subject: string;
-  subjects?: string[];
   questionDensity: number;
   aiHints: boolean;
   strictTimer: boolean;
-  /** Externally controlled loading state — disables the footer button. */
-  isStarting?: boolean;
+  timerMinutes: number;
   onDifficultyChange?: (level: DifficultyLevel) => void;
-  onSubjectChange?: (subject: string) => void;
+  onSubjectChange?: (subjectId: string) => void;
   onQuestionDensityChange?: (n: number) => void;
   onToggleAiHints?: () => void;
   onToggleStrictTimer?: () => void;
-  onInitialize?: () => Promise<void>;
+  onTimerAdjust?: (field: 'hours' | 'minutes', delta: number) => void;
+  onTimerPresetSelect?: (minutes: number) => void;
+  onInitialize?: () => void;
 }
 
-// ─── Constants ───────────────────────────────────────────────────────────────
-
-const DEFAULT_SUBJECTS = [
-  'Mathematics',
-  'Pre-Technical Studies',
-  'Kiswahili',
-  'Language Activities',
-  'Integrated Science',
-  'CRE',
-  'IRE',
-  'Creative Arts & Sports',
-  'Agriculture',
-];
-
-const DIFFICULTY_OPTIONS: {
-  label: string;
-  value: DifficultyLevel;
-  icon: string;
-  active: string;
-  idle: string;
-}[] = [
-  {
-    label: 'Easy',
-    value: 'easy',
-    icon: 'sentiment_satisfied',
-    active: 'bg-accent-green-muted text-accent-green border-accent-green/30',
-    idle: 'bg-sunken text-muted border-border hover:border-border-hover hover:bg-raised',
-  },
-  {
-    label: 'Medium',
-    value: 'medium',
-    icon: 'sentiment_neutral',
-    active: 'bg-warning-muted text-warning border-warning/30',
-    idle: 'bg-sunken text-muted border-border hover:border-border-hover hover:bg-raised',
-  },
-  {
-    label: 'Hard',
-    value: 'hard',
-    icon: 'local_fire_department',
-    active: 'bg-accent-coral-muted text-accent-coral border-accent-coral/30',
-    idle: 'bg-sunken text-muted border-border hover:border-border-hover hover:bg-raised',
-  },
-];
-
-// density labels no longer used for custom values
-
-// ─── Sub-component: ToggleSwitch ─────────────────────────────────────────────
-
-interface ToggleSwitchProps {
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-  icon: string;
-}
-
-function ToggleSwitch({ checked, onChange, label, icon }: ToggleSwitchProps) {
-  return (
-    <div
-      role="switch"
-      aria-checked={checked}
-      tabIndex={0}
-      onClick={onChange}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') onChange();
-      }}
-      className={cn(
-        'flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border cursor-pointer',
-        'transition-all duration-200 select-none',
-        checked
-          ? 'bg-primary-muted border-primary/20'
-          : 'bg-sunken border-border hover:border-border-hover hover:bg-raised',
-      )}
-    >
-      <div className="flex items-center gap-1.5">
-        <span
-          className={cn(
-            'material-symbols-outlined text-[15px] shrink-0',
-            checked ? 'text-primary' : 'text-muted',
-          )}
-        >
-          {icon}
-        </span>
-        <p
-          className={cn('text-xs font-bold truncate', checked ? 'text-primary' : 'text-foreground')}
-        >
-          {label}
-        </p>
-      </div>
-
-      {/* Pill */}
-      <div
-        className={cn(
-          'relative w-8 h-4 rounded-full shrink-0 transition-colors duration-200',
-          checked ? 'bg-primary' : 'bg-border',
-        )}
-      >
-        <div
-          className={cn(
-            'absolute top-0.5 w-3 h-3 bg-white rounded-full shadow-soft transition-transform duration-200',
-            checked ? 'translate-x-4' : 'translate-x-0.5',
-          )}
-        />
-      </div>
-    </div>
-  );
-}
-
-// ─── Main Component ──────────────────────────────────────────────────────────
+// ─── Component ────────────────────────────────────────────────────────────────
 
 export function TuningPanel({
   activeMode,
   difficulty,
   subject,
-  subjects = DEFAULT_SUBJECTS,
   questionDensity,
   aiHints,
   strictTimer,
-  isStarting = false,
+  timerMinutes,
   onDifficultyChange,
   onSubjectChange,
   onQuestionDensityChange,
   onToggleAiHints,
   onToggleStrictTimer,
+  onTimerAdjust,
+  onTimerPresetSelect,
   onInitialize,
 }: TuningPanelProps) {
-  const handleSubject = (e: ChangeEvent<HTMLSelectElement>) => {
-    onSubjectChange?.(e.target.value);
-  };
+  const handleSubject = (e: ChangeEvent<HTMLSelectElement>) => onSubjectChange?.(e.target.value);
 
-  const isDeepDive = activeMode === 'deep-dive';
+  // deep-dive: subject remains interactive (student picks what to study);
+  //            difficulty, density, hints, timer are irrelevant — blur them.
+  // general:   open conversation — no tuning applies — blur everything.
+  const shouldBlurDetails = activeMode === 'deep-dive' || activeMode === 'general';
+  const shouldBlurSubject = activeMode === 'general';
+
+  const modeLabel =
+    activeMode === 'deep-dive'
+      ? 'Subject focus only'
+      : activeMode === 'general'
+        ? 'Open conversation'
+        : null;
 
   return (
     <section className="bg-surface rounded-xl border border-border shadow-soft overflow-hidden">
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="px-5 lg:px-6 py-4 border-b border-border flex items-center gap-3">
         <span className="material-symbols-outlined text-accent-coral text-xl">tune</span>
         <h2 className="text-base font-bold text-foreground tracking-wide">Fine‑Tuning</h2>
         <div className="h-px flex-1 bg-border" />
-        {isDeepDive && (
+        {modeLabel && (
           <span className="text-[11px] font-semibold text-faint bg-sunken px-3 py-1 rounded-full whitespace-nowrap">
-            Subject focus only
+            {modeLabel}
           </span>
         )}
       </div>
 
       <div className="p-5 lg:p-6 space-y-5">
-        {/* grid: col1 subject+toggles, col2 difficulty+density */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* column1 */}
-          <div className="space-y-4">
-            {/* focus subject */}
-            <div className="space-y-1.5">
+        {/*
+          2×2 CSS grid — items fill row-by-row so density (col 1, row 2) aligns
+          with timer+hints (col 2, row 2) regardless of row-1 height differences.
+          Larger gap-x gives visual breathing room between the two columns.
+        */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-6">
+          {/* Row 1 ─ Col 1: Difficulty */}
+          <BlurOverlay active={shouldBlurDetails}>
+            <div className="space-y-3">
+              <p className="text-xs font-bold text-muted uppercase tracking-wide">
+                Difficulty Level
+              </p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {DIFFICULTY_OPTIONS.map((opt) => {
+                  const isActive = difficulty === opt.value;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => onDifficultyChange?.(opt.value)}
+                      className={[
+                        'flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg border',
+                        'font-semibold text-xs transition-all duration-150',
+                        isActive ? opt.active : opt.idle,
+                      ].join(' ')}
+                    >
+                      <DifficultyBars
+                        level={opt.level}
+                        barColor={opt.barColor}
+                        isActive={isActive}
+                      />
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </BlurOverlay>
+
+          {/* Row 1 ─ Col 2: Focus Subject — stays live in deep-dive mode */}
+          <BlurOverlay active={shouldBlurSubject}>
+            <div className="space-y-2.5">
               <label
                 htmlFor="focus-subject"
                 className="text-xs font-bold text-muted block uppercase tracking-wide"
               >
                 Focus Subject
               </label>
-              <select
-                id="focus-subject"
-                value={subject}
-                onChange={handleSubject}
-                className={cn(
-                  'w-full max-w-75 bg-sunken border border-border rounded-lg py-2 px-3 text-sm text-foreground font-medium',
-                  'outline-none focus:border-primary transition-colors cursor-pointer',
-                )}
-              >
-                {subjects.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* toggles below subject */}
-            <div
-              className={cn(
-                'max-w-48 flex gap-2',
-                isDeepDive ? 'opacity-25 blur-[2px] pointer-events-none select-none' : '',
-              )}
-            >
-              <div className="flex-1">
-                <ToggleSwitch
-                  checked={aiHints}
-                  onChange={() => onToggleAiHints?.()}
-                  label="AI Hints"
-                  icon="lightbulb"
-                />
-              </div>
-              <div className="flex-1">
-                <ToggleSwitch
-                  checked={strictTimer}
-                  onChange={() => onToggleStrictTimer?.()}
-                  label="Strict Timer"
-                  icon="timer"
-                />
+              <div className="relative">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-base text-muted pointer-events-none">
+                  school
+                </span>
+                <select
+                  id="focus-subject"
+                  value={subject}
+                  onChange={handleSubject}
+                  className="w-full appearance-none bg-sunken border border-border rounded-xl py-2.5 pl-9 pr-8 text-sm text-foreground font-medium outline-none focus:border-primary transition-colors cursor-pointer"
+                >
+                  {SUBJECTS.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-base text-muted pointer-events-none">
+                  expand_more
+                </span>
               </div>
             </div>
-          </div>
+          </BlurOverlay>
 
-          {/* column2 */}
-          <div
-            className={cn(
-              'space-y-4',
-              isDeepDive ? 'opacity-25 blur-[2px] pointer-events-none select-none' : '',
-            )}
-          >
-            {/* difficulty */}
-            <div className="space-y-1.5">
-              <p className="text-xs font-bold text-muted uppercase tracking-wide">
-                Difficulty Level
-              </p>
-              <div
-                className={cn(
-                  'grid grid-cols-3 gap-1.5 transition-all duration-500',
-                  isDeepDive ? 'opacity-25 blur-[2px] pointer-events-none select-none' : '',
-                )}
-                aria-hidden={isDeepDive}
-              >
-                {DIFFICULTY_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    onClick={() => onDifficultyChange?.(opt.value)}
-                    className={cn(
-                      'flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg border',
-                      'font-semibold text-xs transition-all duration-150',
-                      difficulty === opt.value ? opt.active : opt.idle,
-                    )}
-                  >
-                    <span className="material-symbols-outlined text-[14px] leading-none">
-                      {opt.icon}
-                    </span>
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* question density right below difficulty */}
-            <div className="space-y-2">
+          {/* Row 2 ─ Col 1: Question Density */}
+          <BlurOverlay active={shouldBlurDetails}>
+            <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-muted uppercase tracking-wide">
                   Question Density
@@ -273,40 +158,48 @@ export function TuningPanel({
                   {questionDensity} Qs
                 </span>
               </div>
-              <input
-                id="question-density"
-                type="range"
-                min={10}
-                max={50}
-                step={5}
+              <DensitySelector
                 value={questionDensity}
-                onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                  onQuestionDensityChange?.(parseInt(e.target.value, 10))
-                }
-                className="w-full h-1 bg-sunken rounded-full appearance-none cursor-pointer accent-primary"
-                title="Question Density"
+                onChange={(v) => onQuestionDensityChange?.(v)}
               />
-              <div className="flex justify-between text-[10px] text-faint font-medium px-0.5">
-                <span>10</span>
-                <span>20</span>
-                <span>30</span>
-                <span>40</span>
-                <span>50</span>
-              </div>
             </div>
-          </div>
+          </BlurOverlay>
+
+          {/* Row 2 ─ Col 2: AI Hints + Strict Timer — visually aligned with density */}
+          <BlurOverlay active={shouldBlurDetails}>
+            <div className="grid grid-cols-2 gap-2 h-full content-end">
+              <ToggleSwitch
+                checked={aiHints}
+                onChange={() => onToggleAiHints?.()}
+                label="AI Hints"
+                description="Guided prompts"
+                icon="lightbulb"
+              />
+              <ToggleSwitch
+                checked={strictTimer}
+                onChange={() => onToggleStrictTimer?.()}
+                label="Strict Timer"
+                description="Countdown limit"
+                icon="timer"
+              />
+            </div>
+          </BlurOverlay>
         </div>
 
-        {/* nothing else below row1 */}
+        {strictTimer && !shouldBlurDetails && (
+          <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+            <TimerPicker
+              timerMinutes={timerMinutes}
+              onAdjust={(field, delta) => onTimerAdjust?.(field, delta)}
+              onPresetSelect={(minutes) => onTimerPresetSelect?.(minutes)}
+            />
+          </div>
+        )}
       </div>
 
-      {/* ── Footer ─────────────────────────────────────────────────────────── */}
       <div className="px-5 pb-5 lg:px-6 lg:pb-6 pt-4 border-t border-border flex justify-end">
         <StatefulButton
-          onClick={async () => {
-            if (onInitialize) await onInitialize();
-          }}
-          disabled={isStarting}
+          onClick={() => Promise.resolve(onInitialize?.())}
           variant="primary"
           className="w-full sm:w-auto px-7 py-2.5 text-sm flex items-center justify-center gap-1.5"
           successLabel="Session ready!"

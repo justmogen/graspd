@@ -4,7 +4,9 @@ import { createRootRoute, Outlet, useNavigate } from '@tanstack/react-router';
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
 
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
+import { useProfile } from '@/features/profile';
 import { supabase } from '@/lib/supabaseClient';
+import { useUserStore } from '@/stores/user-store';
 
 export const Route = createRootRoute({
   component: Root,
@@ -37,6 +39,15 @@ function Root() {
     return () => subscription.unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Sync profile into the shared user store once, app-wide.
+  // Only enabled when the user is authenticated (avoids 401 on auth page).
+  const isAuthenticated = useAuthStore((s) => s.initialized && !!s.user);
+  const { data: profile } = useProfile({ enabled: isAuthenticated });
+  const syncUser = useUserStore((s) => s.sync);
+  useEffect(() => {
+    syncUser(profile);
+  }, [profile, syncUser]);
 
   return (
     <>

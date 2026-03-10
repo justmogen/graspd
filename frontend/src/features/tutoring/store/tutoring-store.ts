@@ -1,39 +1,60 @@
 /**
- * tutoring-store.ts — Zustand store for tutoring session state.
- *
  * Manages:
- *   - Selected grade, subject, and sub-strand
- *   - Chat message history
+ *   - Selected subject and sub-strand
+ *   - Chat message history (per-session, DB-backed)
  *   - Loading/streaming state
  *
- * The store is the single source of truth for the tutoring page.
- * TanStack Query handles server data (topics); Zustand handles
- * client-side UI + chat state.
+ * Session lifecycle:
+ *   1. Student lands on tutoring page → selectSubject() creates a subject-level
+ *      session (no substrand). Welcome state shown in chat panel.
+ *   2. Student clicks a sub-strand → selectTopic() creates a substrand-scoped
+ *      session. A local AI welcome message is shown (no fake user seed).
+ *   3. Student clicks subject name → returns to subject-level session with
+ *      prior messages restored if any exist.
+ *   4. On page refresh with sessionId in URL → session restored from store.
+ *
+ * Design principles (Finland + Singapore research):
+ *   - Never put words in the student's mouth (no auto-sent fake user messages)
+ *   - Show contextual welcome that orients and invites
+ *   - Let the student initiate all real conversations
+ *
+ * Caching:
+ *   - Session messages are cached in memory (messageCache) keyed by sessionId.
+ *     getSessionMessages() is only called once per session per page lifetime.
+ *   - Grade and student name come from useUserStore (synced from /api/me in __root.tsx)
+ *     rather than being duplicated here.
  */
 
 import { create } from 'zustand';
 
 import type { ChatMessage } from '@/features/tutoring/types';
-import { apiStream } from '@/lib/api-client';
-import { createSession, updateSessionTopic } from '@/lib/session-api';
+import { streamRagAsk } from '@/features/rag/api/rag-stream';
+import { startSession, getSessionMessages } from '@/lib/session-api';
+import { useUserStore } from '@/stores/user-store';
+
+// ─── In-memory session message cache ─────────────────────────────────────────
+// Avoids repeated DB fetches when the student navigates between sessions
+// within the same page lifetime.
+const messageCache = new Map<string, ChatMessage[]>();
 
 interface TutoringState {
-  // Session config
-  grade: number;
   subject: string;
+  mode: 'deep_dive' | 'quickfire';
   activeStrandLabel: string | null;
   activeSubStrandId: string | null;
   activeSubStrandLabel: string | null;
   sessionId: string | null;
-  setSessionId: (id: string | null) => void;
 
-  // Chat
   messages: ChatMessage[];
   isStreaming: boolean;
+  /** True while a session fetch/create is in-flight — prevents the welcome flash. */
+  isLoadingSession: boolean;
 
-  // Actions
-  setGrade: (grade: number) => void;
   setSubject: (subject: string) => void;
+  setMode: (mode: 'deep_dive' | 'quickfire') => void;
+  setSessionId: (id: string | null) => void;
+  restoreSession: (id: string) => Promise<void>;
+  selectSubject: (subjectId: string) => Promise<void>;
   selectTopic: (subStrandId: string, subStrandLabel: string, strandLabel: string) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
   clearChat: () => void;
@@ -44,121 +65,256 @@ function nextId(): string {
   return `msg-${Date.now()}-${++msgCounter}`;
 }
 
-/** localStorage key scoped to a specific subject (unauthenticated fallback). */
-function anonHistoryKey(subject: string): string {
-  return `graspd-anon-history-${subject}`;
+/** Strip lesson counts and CBC numbering: "1.1 Importance of…" → "Importance of…" */
+function cleanLabel(label: string): string {
+  return label
+    .replace(/\s*\(\d+\s+lessons?\)/i, '')
+    .replace(/^\d+\.\d+\s+/, '')
+    .trim();
 }
 
-function loadAnonHistory(subject: string): ChatMessage[] {
+/** Read initial subject from URL so a full-page reload preserves the sidebar selection. */
+function getInitialSubject(): string {
   try {
-    const data = localStorage.getItem(anonHistoryKey(subject));
-    return data ? (JSON.parse(data) as ChatMessage[]) : [];
+    return new URLSearchParams(window.location.search).get('subject') ?? 'mathematics';
   } catch {
-    return [];
+    return 'mathematics';
   }
 }
 
+/** Read initial mode from URL (set by the session configurator). */
+function getInitialMode(): 'deep_dive' | 'quickfire' {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('mode');
+    return raw === 'deep_dive' ? 'deep_dive' : 'quickfire';
+  } catch {
+    return 'quickfire';
+  }
+}
+
+/** Restore ChatMessage[] from DB conversation messages. */
+function toChat(
+  dbMessages: { id: string; role: string; content: string; createdAt: string }[],
+): ChatMessage[] {
+  return dbMessages.map((m) => ({
+    id: m.id,
+    role: m.role as 'user' | 'assistant',
+    content: m.content,
+    createdAt: new Date(m.createdAt).getTime(),
+  }));
+}
+
 export const useTutoringStore = create<TutoringState>((set, get) => ({
-  // Defaults
-  grade: 7,
-  // On a full-page reload the URL already has the correct subject param.
-  // Initialising from it prevents the subject-sync effect in TutoringPage
-  // from calling setSubject() which would clear the messages array and
-  // immediately overwrite localStorage with [].
-  subject: ((): string => {
-    try {
-      const s = new URLSearchParams(window.location.search).get('subject');
-      return s ?? 'mathematics';
-    } catch {
-      return 'mathematics';
-    }
-  })(),
+  subject: getInitialSubject(),
+  mode: getInitialMode(),
   activeStrandLabel: null,
   activeSubStrandId: null,
   activeSubStrandLabel: null,
   sessionId: null,
-  setSessionId: (id) => set({ sessionId: id }),
 
-  // try to rehydrate anonymous chat if we don't already have a session
-  messages: loadAnonHistory(
-    ((): string => {
-      try {
-        return new URLSearchParams(window.location.search).get('subject') ?? 'mathematics';
-      } catch {
-        return 'mathematics';
-      }
-    })(),
-  ),
+  messages: [],
   isStreaming: false,
+  isLoadingSession: false,
 
-  setGrade: (grade) => set({ grade }),
   setSubject: (subject) => {
-    // Save the current subject's messages before switching so we can restore
-    // them if the user comes back. Only save when there is no sessionId
-    // (unauthenticated / local-only flow).
-    const { subject: prevSubject, messages: prevMessages, sessionId } = get();
-    if (!sessionId && prevMessages.length > 0) {
-      try {
-        localStorage.setItem(anonHistoryKey(prevSubject), JSON.stringify(prevMessages));
-      } catch {
-        /* ignore quota errors */
-      }
-    }
-    // Load existing history for the new subject.
-    const restoredMessages = !sessionId ? loadAnonHistory(subject) : [];
+    const { subject: prev } = get();
+    if (subject === prev) return;
     set({
       subject,
       activeStrandLabel: null,
       activeSubStrandId: null,
       activeSubStrandLabel: null,
-      messages: restoredMessages,
+      sessionId: null,
+      messages: [],
     });
   },
 
-  selectTopic: async (subStrandId, subStrandLabel, strandLabel) => {
-    const { grade, subject } = get();
+  setMode: (mode) => set({ mode }),
 
-    // Each sub-strand click creates its own session so history is persisted
-    // and scoped per topic. Title is set to the sub-strand label so the
-    // session list (future feature) will read naturally.
-    let newSessionId: string | null = null;
-    try {
-      const session = await createSession({
-        mode: 'quickfire',
-        subject,
-        title: subStrandLabel.replace(/\s*\(\d+\s+lessons?\)/i, '').trim(),
-      });
-      newSessionId = session.id;
-      // Persist sub-strand metadata to the session row
-      void updateSessionTopic(session.id, subStrandId, subStrandLabel).catch(console.error);
-    } catch (err) {
-      console.error('[tutoring] session creation failed:', err);
+  setSessionId: (id) => set({ sessionId: id }),
+
+  restoreSession: async (id: string) => {
+    // Serve from cache if already fetched this page lifetime
+    const cached = messageCache.get(id);
+    if (cached && cached.length > 0) {
+      set({ sessionId: id, messages: cached });
+      return;
     }
 
-    // Seed message that kicks off the Socratic tutoring for this topic
-    const seedMsg: ChatMessage = {
+    set({ sessionId: id });
+    try {
+      const dbMessages = await getSessionMessages(id);
+      if (dbMessages.length > 0) {
+        const msgs = toChat(dbMessages);
+        messageCache.set(id, msgs);
+        set({ messages: msgs, isStreaming: false });
+      }
+    } catch {
+      // History unavailable — student starts with a blank slate
+    }
+  },
+
+  /* ─── Subject-level session ─────────────────────────────────────────────── */
+
+  selectSubject: async (subjectId: string) => {
+    const { subject: prev, mode, activeSubStrandId, sessionId: prevSessionId } = get();
+
+    // Already at subject level for this subject with a session — no-op
+    if (subjectId === prev && !activeSubStrandId && prevSessionId) return;
+
+    // Mark loading — keep existing messages visible so there's no flash of empty state
+    set({
+      subject: subjectId,
+      activeStrandLabel: null,
+      activeSubStrandId: null,
+      activeSubStrandLabel: null,
+      sessionId: null,
+      isLoadingSession: true,
+      // intentionally NOT clearing messages here — we clear them only when new ones arrive
+    });
+
+    try {
+      const session = await startSession({ mode, subject: subjectId });
+      const isNew = session.created !== false;
+
+      if (!isNew && session.id) {
+        // Check cache before hitting the DB
+        const cached = messageCache.get(session.id);
+        if (cached && cached.length > 0) {
+          set({ sessionId: session.id, messages: cached, isLoadingSession: false });
+          return;
+        }
+
+        try {
+          const dbMessages = await getSessionMessages(session.id);
+          if (dbMessages.length > 0) {
+            const msgs = toChat(dbMessages);
+            messageCache.set(session.id, msgs);
+            // Atomic swap: replace old messages with history in one update
+            set({ sessionId: session.id, messages: msgs, isLoadingSession: false });
+            return;
+          }
+        } catch {
+          /* fall through — show welcome */
+        }
+      }
+
+      // New session (or no history) — only now clear messages (never flashed empty)
+      set({ sessionId: session.id, messages: [], isLoadingSession: false });
+    } catch {
+      set({ isLoadingSession: false });
+    }
+  },
+
+  /* ─── Sub-strand–scoped session ─────────────────────────────────────────── */
+
+  selectTopic: async (subStrandId, subStrandLabel, strandLabel) => {
+    const { subject, mode, activeSubStrandId } = get();
+
+    // Already viewing this sub-strand — no-op
+    if (subStrandId === activeSubStrandId) return;
+
+    const title = cleanLabel(subStrandLabel);
+
+    // Find existing open session or create a new one (backend deduplicates)
+    let sessionId: string | null = null;
+    let isNewSession = true;
+    try {
+      const session = await startSession({ mode, subject, subStrandId, subStrandLabel });
+      sessionId = session.id;
+      isNewSession = session.created !== false;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      set({
+        activeStrandLabel: strandLabel,
+        activeSubStrandId: subStrandId,
+        activeSubStrandLabel: subStrandLabel,
+        sessionId: null,
+        messages: [
+          {
+            id: nextId(),
+            role: 'assistant',
+            content: `⚠️ Could not start session: ${msg}. Chat will work but history won't be saved.`,
+            createdAt: Date.now(),
+          },
+        ],
+        isStreaming: false,
+      });
+      return;
+    }
+
+    // ── Existing session: restore prior messages (cache-first) ─────────────
+    if (!isNewSession && sessionId) {
+      const cached = messageCache.get(sessionId);
+      if (cached && cached.length > 0) {
+        set({
+          activeStrandLabel: strandLabel,
+          activeSubStrandId: subStrandId,
+          activeSubStrandLabel: subStrandLabel,
+          sessionId,
+          messages: cached,
+          isStreaming: false,
+        });
+        return;
+      }
+
+      try {
+        const dbMessages = await getSessionMessages(sessionId);
+        if (dbMessages.length > 0) {
+          const msgs = toChat(dbMessages);
+          messageCache.set(sessionId, msgs);
+          set({
+            activeStrandLabel: strandLabel,
+            activeSubStrandId: subStrandId,
+            activeSubStrandLabel: subStrandLabel,
+            sessionId,
+            messages: msgs,
+            isStreaming: false,
+          });
+          return;
+        }
+      } catch {
+        // Fall through — show welcome
+      }
+    }
+
+    // The student initiates the real conversation by typing or clicking
+    const firstName = useUserStore.getState().firstName;
+    const nameGreet = firstName ? `${firstName}, l` : 'L';
+    const welcomeMsg: ChatMessage = {
       id: nextId(),
-      role: 'user',
-      content: `Help me understand ${subStrandLabel.replace(/\s*\(\d+\s+lessons?\)/i, '').trim()}`,
+      role: 'assistant',
+      content: [
+        `**${title}**`,
+        '',
+        `${nameGreet}et\u2019s work through this together. I\u2019ll guide you step by step \u2014 but the best learning happens when *you* ask questions.`,
+        '',
+        'Try:',
+        '- **\u201cExplain this to me\u201d** \u2014 I\u2019ll break it down simply',
+        '- **\u201cGive me practice questions\u201d** \u2014 hands-on learning',
+        '- **\u201cQuiz me\u201d** \u2014 test your understanding',
+        '',
+        'What would you like to start with?',
+      ].join('\n'),
       createdAt: Date.now(),
     };
 
-    // Set state (including sessionId) BEFORE calling streamAIResponse so that
-    // getState().sessionId is correct when the stream starts.
+    const welcomeMessages = [welcomeMsg];
+    if (sessionId) messageCache.set(sessionId, welcomeMessages);
     set({
       activeStrandLabel: strandLabel,
       activeSubStrandId: subStrandId,
       activeSubStrandLabel: subStrandLabel,
-      sessionId: newSessionId,
-      messages: [seedMsg],
-      isStreaming: true,
+      sessionId,
+      messages: welcomeMessages,
+      isStreaming: false,
     });
-
-    void streamAIResponse(grade, subject, seedMsg.content, [], strandLabel);
   },
 
   sendMessage: async (text) => {
-    const { grade, subject, messages, activeStrandLabel } = get();
+    const { subject, messages, activeStrandLabel, sessionId } = get();
+    // Grade from shared user store — no duplication in this store
+    const grade = useUserStore.getState().grade ?? 7;
 
     const userMsg: ChatMessage = {
       id: nextId(),
@@ -167,110 +323,58 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       createdAt: Date.now(),
     };
 
-    set({ messages: [...messages, userMsg], isStreaming: true });
+    const aiMsgId = nextId();
+    const aiMsg: ChatMessage = {
+      id: aiMsgId,
+      role: 'assistant',
+      content: '',
+      createdAt: Date.now(),
+    };
 
-    // Build history from existing messages (last 10)
+    set({ messages: [...messages, userMsg, aiMsg], isStreaming: true });
+
     const history = [...messages, userMsg]
       .slice(-10)
       .map((m) => ({ role: m.role, content: m.content }));
 
-    await streamAIResponse(grade, subject, text, history.slice(0, -1), activeStrandLabel);
+    const store = useTutoringStore;
+    await streamRagAsk(
+      {
+        query: text,
+        grade,
+        subject,
+        history: history.slice(0, -1),
+        sessionId: sessionId ?? undefined,
+        strandLabel: activeStrandLabel ?? undefined,
+      },
+      {
+        onToken: (chunk) =>
+          store.setState((s) => ({
+            messages: s.messages.map((m) =>
+              m.id === aiMsgId ? { ...m, content: m.content + chunk } : m,
+            ),
+          })),
+        onError: (msg) =>
+          store.setState((s) => ({
+            messages: s.messages.map((m) => (m.id === aiMsgId ? { ...m, content: msg } : m)),
+          })),
+        onDone: () => {
+          store.setState({ isStreaming: false });
+          // Persist completed conversation into the cache
+          const { messages: finalMsgs, sessionId: sid } = store.getState();
+          if (sid) messageCache.set(sid, finalMsgs);
+        },
+      },
+    );
   },
 
   clearChat: () => {
-    const { subject } = useTutoringStore.getState();
     set({
       messages: [],
       activeStrandLabel: null,
       activeSubStrandId: null,
       activeSubStrandLabel: null,
+      sessionId: null,
     });
-    localStorage.removeItem(anonHistoryKey(subject));
   },
 }));
-
-// Persist anonymous conversation to localStorage so the user still sees their
-// chat history after a plain refresh (no sessionId in the URL).
-// We only WRITE here — deletion is handled by TutoringPage after the
-// server-side history is confirmed loaded, so we never accidentally discard
-// messages before we know the DB has them.
-useTutoringStore.subscribe((state) => {
-  if (!state.sessionId) {
-    try {
-      localStorage.setItem(anonHistoryKey(state.subject), JSON.stringify(state.messages));
-    } catch {
-      // ignore quota errors
-    }
-  }
-});
-
-/**
- * Calls POST /api/rag/ask with streaming and appends tokens
- * to an assistant message in real-time.
- */
-async function streamAIResponse(
-  grade: number,
-  subject: string,
-  query: string,
-  history: { role: 'user' | 'assistant'; content: string }[],
-  strandLabel: string | null = null,
-) {
-  const store = useTutoringStore;
-  const { sessionId } = useTutoringStore.getState();
-
-  // Create an empty assistant message to stream into
-  const aiMsgId = nextId();
-  const aiMsg: ChatMessage = {
-    id: aiMsgId,
-    role: 'assistant',
-    content: '',
-    createdAt: Date.now(),
-  };
-
-  store.setState((state) => ({
-    messages: [...state.messages, aiMsg],
-  }));
-
-  try {
-    const stream = apiStream(
-      '/rag/ask',
-      {
-        query,
-        grade,
-        subject,
-        history,
-        sessionId: sessionId ?? undefined,
-        strandLabel: strandLabel ?? undefined,
-      },
-      // inspect response headers; backend may lazily return a session id
-      (headers: Headers) => {
-        const sid = headers.get('X-Graspd-Session-Id');
-        if (sid) {
-          // Update the store. TutoringPage’s currentSessionId effect will
-          // navigate to the new URL via TanStack Router — don’t call
-          // window.history.replaceState here as it bypasses the router.
-          useTutoringStore.setState({ sessionId: sid });
-        }
-      },
-    );
-
-    for await (const chunk of stream) {
-      store.setState((state) => ({
-        messages: state.messages.map((m) =>
-          m.id === aiMsgId ? { ...m, content: m.content + chunk } : m,
-        ),
-      }));
-    }
-  } catch (err) {
-    console.error('[tutoring] streaming error:', err);
-
-    // Show error message in chat
-    store.setState((state) => ({
-      messages: state.messages.map((m) =>
-        m.id === aiMsgId ? { ...m, content: 'Sorry, something went wrong. Please try again.' } : m,
-      ),
-    }));
-  } finally {
-    store.setState({ isStreaming: false });
-  }
-}

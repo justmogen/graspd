@@ -1,19 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api-client';
 import { supabase } from '@/lib/supabaseClient';
+import { getMe } from '@/lib/profile-api';
 import type { StudentProfile, ProfileUpdatePayload } from '../types';
 
 const PROFILE_KEY = ['profile', 'me'] as const;
 
-/** Fetch the authenticated user's profile. */
-export function useProfile() {
+/** Fetch the authenticated user's profile. Pass `enabled: false` to suspend on auth-less routes. */
+export function useProfile(opts?: { enabled?: boolean }) {
   return useQuery<StudentProfile>({
     queryKey: PROFILE_KEY,
-    queryFn: async () => {
-      const { data } = await api.get<StudentProfile>('/me');
-      return data;
-    },
+    queryFn: getMe,
     staleTime: 5 * 60 * 1000, // profile rarely changes
+    enabled: opts?.enabled ?? true,
   });
 }
 

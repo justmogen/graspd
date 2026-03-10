@@ -1,15 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useShallow } from 'zustand/shallow';
 import { useSearch, useNavigate } from '@tanstack/react-router';
 
 import { TopBar } from '@/components/ui/top-bar';
 import { ProfileAvatar } from '@/features/profile';
 import { useTutoringStore } from './store/tutoring-store';
+import { useUserStore } from '@/stores/user-store';
 import { SUBJECTS } from './types';
 import { DEMO_LEARNING_PATH, DEMO_MASTERY } from './data';
-import { useSessionHistory } from './hooks/use-session-history';
-import { endSession, getSession, type Session } from '@/lib/session-api';
 
 import { SubjectSidebar } from './components/subject-sidebar';
 import { ChatPanel } from './components/chat-panel';
@@ -19,47 +17,46 @@ import { LearningPathSidebar } from './components/learning-path-sidebar';
 
 export default function TutoringPage() {
   const {
-    grade,
     subject,
     activeSubStrandId,
     activeSubStrandLabel,
     messages,
     isStreaming,
+    isLoadingSession,
     setSubject,
+    setMode,
     setSessionId,
+    restoreSession,
+    selectSubject,
     selectTopic,
     sendMessage,
   } = useTutoringStore(
     useShallow((s) => ({
-      grade: s.grade,
       subject: s.subject,
       activeSubStrandId: s.activeSubStrandId,
       activeSubStrandLabel: s.activeSubStrandLabel,
       messages: s.messages,
       isStreaming: s.isStreaming,
+      isLoadingSession: s.isLoadingSession,
       setSubject: s.setSubject,
+      setMode: s.setMode,
       setSessionId: s.setSessionId,
+      restoreSession: s.restoreSession,
+      selectSubject: s.selectSubject,
       selectTopic: s.selectTopic,
       sendMessage: s.sendMessage,
     })),
   );
 
-  const { sessionId = null, subject: subjectParam } = useSearch({ from: '/tutoring/' });
+  const {
+    sessionId = null,
+    subject: subjectParam,
+    mode: modeParam,
+  } = useSearch({ from: '/tutoring/' });
 
-  // ── History & session data queries ───────────────────────────────────────────
-
-  // Read sessionId from the STORE (not URL) so history refetches immediately
-  // after selectTopic creates a new session and sets it — before URL updates.
-  const storeSessionId = useTutoringStore((s) => s.sessionId);
-  const { data: historyMessages, isSuccess: historyLoaded } = useSessionHistory(storeSessionId);
-
-  const { data: sessionData, isSuccess: sessionLoaded } = useQuery({
-    queryKey: ['session', sessionId],
-    queryFn: (): Promise<Session> => getSession(sessionId!),
-    enabled: !!sessionId,
-    staleTime: Infinity,
-    gcTime: 1000 * 60 * 30,
-  });
+  // Grade and name come from the shared user store (synced once in __root.tsx)
+  const grade = useUserStore((s) => s.grade ?? 7);
+  const studentName = useUserStore((s) => s.firstName);
 
   // ── Effects ──────────────────────────────────────────────────────────────────
 
@@ -68,62 +65,44 @@ export default function TutoringPage() {
     if (subjectParam && subjectParam !== subject) setSubject(subjectParam);
   }, [subjectParam, subject, setSubject]);
 
-  // On initial page load (refresh/bookmark), populate store sessionId from URL.
-  // NOT reactive to URL changes after that — selectTopic owns subsequent changes.
+  // Sync URL mode → store.
+  useEffect(() => {
+    if (modeParam === 'deep_dive' || modeParam === 'quickfire') {
+      setMode(modeParam);
+    }
+  }, [modeParam, setMode]);
+
+  // On first load: if URL has a sessionId, restore it; otherwise create a
+  // subject-level session so the student lands in an active workspace.
   const didInitRef = useRef(false);
   useEffect(() => {
     if (didInitRef.current) return;
     didInitRef.current = true;
-    if (sessionId) setSessionId(sessionId);
-  }, [sessionId, setSessionId]);
+    if (sessionId) {
+      void restoreSession(sessionId);
+    } else {
+      // First visit from session configurator — create subject-level session
+      void selectSubject(subject);
+    }
+  }, [sessionId, restoreSession, subject, selectSubject]);
 
   // Clear store sessionId when leaving the page.
   useEffect(() => {
     return () => setSessionId(null);
   }, [setSessionId]);
 
-  // Keep URL in sync with store (after selectTopic creates a session).
+  // Keep URL in sync with store (after selectTopic/selectSubject creates a session).
   const navigate = useNavigate();
+  const storeSessionId = useTutoringStore((s) => s.sessionId);
   useEffect(() => {
     if (!storeSessionId) return;
     if (sessionId === storeSessionId) return;
-    const subjectId = subject.toLowerCase().replace(/ /g, '_');
-    void navigate({ to: '/tutoring', search: { sessionId: storeSessionId, subject: subjectId } });
+    // subject is already an ID (e.g. 'mathematics') — no transformation needed
+    void navigate({ to: '/tutoring', search: { sessionId: storeSessionId, subject } });
   }, [storeSessionId, navigate, sessionId, subject]);
 
-  // Restore topic selection from session row on page refresh.
-  useEffect(() => {
-    if (sessionLoaded && sessionData) {
-      const { activeSubStrandId: storeId } = useTutoringStore.getState();
-      if (!storeId && sessionData.activeSubStrandId) {
-        useTutoringStore.setState({
-          activeSubStrandId: sessionData.activeSubStrandId,
-          activeSubStrandLabel: sessionData.activeSubStrandLabel,
-        });
-      }
-    }
-  }, [sessionLoaded, sessionData]);
-
-  // Hydrate messages from DB on page refresh (when store has no messages yet).
-  useEffect(() => {
-    if (historyLoaded) {
-      const { messages: current } = useTutoringStore.getState();
-      if (current.length === 0) {
-        useTutoringStore.setState({ messages: historyMessages ?? [] });
-      }
-      if (subjectParam) {
-        localStorage.removeItem(`graspd-anon-history-${subjectParam}`);
-      }
-    }
-  }, [historyLoaded, historyMessages, subjectParam]);
-
-  // End session when student navigates away.
-  useEffect(() => {
-    if (!sessionId) return;
-    return () => {
-      void endSession(sessionId).catch(console.error);
-    };
-  }, [sessionId]);
+  // Sessions stay open so the student can resume later.
+  // Ending is explicit via a future "end session" button.
 
   // ── Derived ──────────────────────────────────────────────────────────────────
 
@@ -150,7 +129,10 @@ export default function TutoringPage() {
           activeSubjectId={subject}
           activeSubStrandId={activeSubStrandId}
           grade={grade}
-          onSubjectSelect={setSubject}
+          onSubjectSelect={(newSubject) => {
+            void selectSubject(newSubject);
+            void navigate({ to: '/tutoring', search: { subject: newSubject, mode: modeParam } });
+          }}
           onTopicSelect={(sub, strand) => {
             void selectTopic(sub.id, sub.label, strand.label);
           }}
@@ -160,11 +142,14 @@ export default function TutoringPage() {
         <ChatPanel
           messages={messages}
           isStreaming={isStreaming}
+          isLoadingSession={isLoadingSession}
           onSend={(text) => {
             void sendMessage(text);
           }}
+          subjectId={subject}
           subjectLabel={subjectLabel}
           subStrandLabel={activeSubStrandLabel}
+          studentName={studentName}
         />
 
         {/* Right sidebar */}

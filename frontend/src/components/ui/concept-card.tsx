@@ -21,7 +21,7 @@ export function ConceptCard({ term, definition, analogy, onSave, className }: Co
       className={cn(
         'glass-card overflow-hidden rounded-xl border border-primary/20 p-5 my-3',
         // Subtle gradient overlay to distinguish from regular glass-cards
-        'bg-gradient-to-br from-primary/[0.06] to-accent-blue/[0.03]',
+        'bg-linear-to-br from-primary/6 to-accent-blue/3',
         className,
       )}
     >

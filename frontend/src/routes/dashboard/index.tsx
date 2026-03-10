@@ -4,7 +4,10 @@ import { TopBar } from '@/components/ui/top-bar';
 import { ProfileAvatar } from '@/features/profile';
 import DesignSystemShowcase from '@/shared/design-system-showcase';
 
+import { requireProfile } from '@/lib/auth-guard';
+
 export const Route = createFileRoute('/dashboard/')({
+  beforeLoad: requireProfile,
   component: Dashboard,
 });
 
