@@ -66,7 +66,15 @@ export function LoginCard({ onContinue }: LoginCardProps) {
   const handleGoogleSignIn = () => {
     void supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth` },
+      options: {
+        redirectTo: `${window.location.origin}/auth`,
+        queryParams: {
+          // Always show the Google account picker, even if the user has an
+          // active session. Prevents silent redirects on shared/multi-account
+          // browsers and lets users switch accounts.
+          prompt: 'select_account',
+        },
+      },
     });
   };
 
