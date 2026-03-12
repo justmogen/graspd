@@ -1,6 +1,4 @@
 /**
- * ChatPanel
- *
  * Main chat area — scrollable message thread + bottom input bar.
  *
  * Features:
@@ -8,6 +6,9 @@
  *   - Rich per-subject welcome (subject-level sessions)
  *   - AI welcome for substrand sessions (local, not seed)
  *   - Streaming-aware (shows typing indicator while AI responds)
+ *   - StrandContextBanner pinned above the message thread when a sub-strand is active
+ *   - Per-message action bar (Note, Read aloud, I don't get it, etc.) via onSend forwarding
+ *   - isEnded prop disables input and shows "Session has ended" placeholder
  */
 
 import { useEffect, useRef } from 'react';
@@ -20,19 +21,27 @@ import type { SubjectWelcome } from '../data';
 import { ChatMessage } from './chat-message';
 import { ChatInput } from './chat-input';
 import { TypingIndicator } from './typing-indicator';
+import { StrandContextBanner } from './strand-context-banner';
+import { SessionSummaryCard } from './session-summary-card';
 
 interface ChatPanelProps {
   messages: ChatMessageType[];
   isStreaming: boolean;
   isLoadingSession: boolean;
+  /** True after "End Session & Summarize" — disables input */
+  isEnded?: boolean;
   onSend: (message: string) => void;
+  /** Called when student taps "Start Another Session" in the summary card */
+  onStartAnother?: () => void;
   subjectId: string;
   subjectLabel: string;
+  /** Parent strand label — used for the context banner */
+  strandLabel: string | null;
   subStrandLabel: string | null;
   studentName: string | null;
+  /** ISO Date the session started — used in the summary card timer */
+  sessionStartedAt?: Date | null;
 }
-
-/* ─── Subject-level welcome ─────────────────────────────────── */
 
 function SubjectWelcomeState({
   welcome,
@@ -46,7 +55,7 @@ function SubjectWelcomeState({
   onSend: (msg: string) => void;
 }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-8 px-4 sm:px-6">
+    <div className="flex flex-1 flex-col items-center justify-center gap-8 px-4 sm:px-6 pb-48">
       <div className="flex flex-col items-center gap-4 text-center max-w-lg">
         {/* Icon */}
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-glow">
@@ -94,17 +103,19 @@ function SubjectWelcomeState({
   );
 }
 
-/* ─── Component ─────────────────────────────────────────────── */
-
 export function ChatPanel({
   messages,
   isStreaming,
   isLoadingSession,
+  isEnded = false,
   onSend,
+  onStartAnother,
   subjectId,
   subjectLabel,
+  strandLabel,
   subStrandLabel,
   studentName,
+  sessionStartedAt,
 }: ChatPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const isEmpty = messages.length === 0;
@@ -158,22 +169,55 @@ export function ChatPanel({
         </div>
       ) : (
         /* ── Message thread ───────────────────────────────── */
-        <div
-          ref={scrollRef}
-          className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 sm:px-6 pt-6 pb-28"
-        >
-          {messages.map((msg) => (
-            <ChatMessage key={msg.id} message={msg} />
-          ))}
-
-          {isStreaming && messages[messages.length - 1]?.role !== 'assistant' && (
-            <TypingIndicator />
+        <div ref={scrollRef} className="flex flex-1 flex-col overflow-y-auto pb-48">
+          {/* Strand context banner — pinned to the top of the thread */}
+          {strandLabel && subStrandLabel && (
+            <StrandContextBanner strandLabel={strandLabel} subStrandLabel={subStrandLabel} />
           )}
+
+          <div className="flex flex-col gap-5 px-4 sm:px-6 pt-5 pb-4">
+            {messages.map((msg, idx) => {
+              // Determine if this is the last AI message (for action bar visibility)
+              const isLastAI =
+                msg.role === 'assistant' &&
+                messages.slice(idx + 1).every((m) => m.role !== 'assistant');
+              // Only the very last message in the thread is potentially streaming
+              const isStreamingMessage = isStreaming && idx === messages.length - 1;
+
+              return (
+                <ChatMessage
+                  key={msg.id}
+                  message={msg}
+                  onSend={onSend}
+                  isLastMessage={isLastAI}
+                  isStreaming={isStreamingMessage}
+                />
+              );
+            })}
+
+            {isStreaming && messages[messages.length - 1]?.role !== 'assistant' && (
+              <TypingIndicator />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Session summary card (shown after "End Session") ── */}
+      {isEnded && (
+        <div className="absolute inset-x-0 bottom-20 z-10 overflow-y-auto px-4 py-4">
+          <SessionSummaryCard
+            subjectLabel={subjectLabel}
+            strandLabel={strandLabel}
+            subStrandLabel={subStrandLabel}
+            sessionStartedAt={sessionStartedAt ?? null}
+            messageCount={messages.length}
+            onStartAnother={onStartAnother ?? (() => undefined)}
+          />
         </div>
       )}
 
       {/* ── Input bar ─────────────────────────────────────── */}
-      <ChatInput onSend={onSend} isLoading={isStreaming} />
+      <ChatInput onSend={onSend} isLoading={isStreaming} isEnded={isEnded} />
     </section>
   );
 }

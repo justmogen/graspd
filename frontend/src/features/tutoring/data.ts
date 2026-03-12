@@ -1,25 +1,3 @@
-import type { LearningStep } from './types';
-
-/* ─── Demo learning path (static until progress API exists) ── */
-
-export const DEMO_LEARNING_PATH: LearningStep[] = [
-  {
-    id: 'step-1',
-    label: 'Introduction to Primes',
-    status: 'completed',
-    detail: 'Completed yesterday',
-  },
-  { id: 'step-2', label: 'Prime Factorization', status: 'active', detail: 'Active Session' },
-  { id: 'step-3', label: 'Least Common Multiple', status: 'locked', detail: 'Locked' },
-  { id: 'step-4', label: 'Greatest Common Divisor', status: 'locked', detail: 'Locked' },
-];
-
-export const DEMO_MASTERY = {
-  percentage: 75,
-  strandLabel: 'Numbers',
-  completedSteps: 3,
-  totalSteps: 4,
-};
 export interface SubjectWelcome {
   tagline: string;
   description: string;

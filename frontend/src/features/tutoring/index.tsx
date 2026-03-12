@@ -7,25 +7,27 @@ import { ProfileAvatar } from '@/features/profile';
 import { useTutoringStore } from './store/tutoring-store';
 import { useUserStore } from '@/stores/user-store';
 import { SUBJECTS } from './types';
-import { DEMO_LEARNING_PATH, DEMO_MASTERY } from './data';
 
 import { SubjectSidebar } from './components/subject-sidebar';
 import { ChatPanel } from './components/chat-panel';
-import { LearningPathSidebar } from './components/learning-path-sidebar';
+import { SessionContextPanel } from './components/session-context-panel';
 
 /* ─── Component ─────────────────────────────────────────────── */
 
 export default function TutoringPage() {
   const {
     subject,
+    activeStrandLabel,
     activeSubStrandId,
     activeSubStrandLabel,
     messages,
     isStreaming,
     isLoadingSession,
-    setSubject,
+    sessionStartedAt,
+    isEnded,
     setMode,
     setSessionId,
+    setIsEnded,
     restoreSession,
     selectSubject,
     selectTopic,
@@ -33,14 +35,17 @@ export default function TutoringPage() {
   } = useTutoringStore(
     useShallow((s) => ({
       subject: s.subject,
+      activeStrandLabel: s.activeStrandLabel,
       activeSubStrandId: s.activeSubStrandId,
       activeSubStrandLabel: s.activeSubStrandLabel,
       messages: s.messages,
       isStreaming: s.isStreaming,
       isLoadingSession: s.isLoadingSession,
-      setSubject: s.setSubject,
+      sessionStartedAt: s.sessionStartedAt,
+      isEnded: s.isEnded,
       setMode: s.setMode,
       setSessionId: s.setSessionId,
+      setIsEnded: s.setIsEnded,
       restoreSession: s.restoreSession,
       selectSubject: s.selectSubject,
       selectTopic: s.selectTopic,
@@ -62,8 +67,12 @@ export default function TutoringPage() {
 
   // Sync URL subject → store (guards against clearing messages for same subject).
   useEffect(() => {
-    if (subjectParam && subjectParam !== subject) setSubject(subjectParam);
-  }, [subjectParam, subject, setSubject]);
+    // Only update store if URL param has changed and is different from store state
+    // This prevents race conditions where the store updates first and effect reverts it
+    if (subjectParam && subjectParam !== subject) {
+      void selectSubject(subjectParam);
+    }
+  }, [subjectParam, subject, selectSubject]);
 
   // Sync URL mode → store.
   useEffect(() => {
@@ -95,18 +104,28 @@ export default function TutoringPage() {
   const navigate = useNavigate();
   const storeSessionId = useTutoringStore((s) => s.sessionId);
   useEffect(() => {
+    // If we have a stored session, but the current URL subject doesn't match the
+    // store's subject (e.g. user just clicked a new subject), don't revert the URL
+    // to the old session. Wait for the store to update to the new subject.
+    if (subjectParam && subject !== subjectParam) return;
+
     if (!storeSessionId) return;
     if (sessionId === storeSessionId) return;
-    // subject is already an ID (e.g. 'mathematics') — no transformation needed
     void navigate({ to: '/tutoring', search: { sessionId: storeSessionId, subject } });
-  }, [storeSessionId, navigate, sessionId, subject]);
-
-  // Sessions stay open so the student can resume later.
-  // Ending is explicit via a future "end session" button.
+  }, [storeSessionId, navigate, sessionId, subject, subjectParam]);
 
   // ── Derived ──────────────────────────────────────────────────────────────────
 
   const subjectLabel = SUBJECTS.find((s) => s.id === subject)?.label ?? subject;
+
+  const handleEndSession = () => {
+    setIsEnded(true);
+  };
+
+  const handleStartAnother = () => {
+    // Re-initiate a fresh subject-level session (store resets isEnded/sessionStartedAt)
+    void selectSubject(subject);
+  };
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
@@ -124,14 +143,17 @@ export default function TutoringPage() {
       />
 
       <main className="flex flex-1 gap-0 overflow-hidden lg:gap-4 lg:p-4">
-        {/* Left sidebar */}
+        {/* Left sidebar — subject + topic tree */}
         <SubjectSidebar
-          activeSubjectId={subject}
+          activeSubjectId={subjectParam ?? subject}
           activeSubStrandId={activeSubStrandId}
           grade={grade}
           onSubjectSelect={(newSubject) => {
-            void selectSubject(newSubject);
-            void navigate({ to: '/tutoring', search: { subject: newSubject, mode: modeParam } });
+            // Only navigate URL - let the effect handle the store update
+            const currentSubject = subjectParam ?? subject;
+            if (newSubject !== currentSubject) {
+              void navigate({ to: '/tutoring', search: { subject: newSubject, mode: modeParam } });
+            }
           }}
           onTopicSelect={(sub, strand) => {
             void selectTopic(sub.id, sub.label, strand.label);
@@ -143,21 +165,29 @@ export default function TutoringPage() {
           messages={messages}
           isStreaming={isStreaming}
           isLoadingSession={isLoadingSession}
+          isEnded={isEnded}
           onSend={(text) => {
             void sendMessage(text);
           }}
+          onStartAnother={handleStartAnother}
           subjectId={subject}
           subjectLabel={subjectLabel}
+          strandLabel={activeStrandLabel}
           subStrandLabel={activeSubStrandLabel}
           studentName={studentName}
+          sessionStartedAt={sessionStartedAt}
         />
 
-        {/* Right sidebar */}
-        <LearningPathSidebar
-          mastery={DEMO_MASTERY.percentage}
-          strandLabel={DEMO_MASTERY.strandLabel}
-          steps={DEMO_LEARNING_PATH}
-          progressLabel={`${DEMO_MASTERY.completedSteps}/${DEMO_MASTERY.totalSteps}`}
+        {/* Right panel */}
+        <SessionContextPanel
+          grade={grade}
+          subject={subject}
+          subjectLabel={subjectLabel}
+          strandLabel={activeStrandLabel}
+          subStrandLabel={activeSubStrandLabel}
+          sessionStartedAt={sessionStartedAt}
+          messageCount={messages.length}
+          onEndSession={handleEndSession}
         />
       </main>
     </div>

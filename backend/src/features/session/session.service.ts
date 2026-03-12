@@ -5,7 +5,7 @@
  * The client never supplies it — prevents grade spoofing.
  */
 
-import { eq, and, lt, desc, isNull } from 'drizzle-orm';
+import { eq, and, lt, desc, isNull, sql, max, count } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { studentSessions } from '../../db/session.schema.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
@@ -14,6 +14,7 @@ import type {
   CreateSessionInput,
   UpdateSessionInput,
   ListSessionsQuery,
+  FindOrCreateSessionInput,
 } from './session.schema.ts';
 
 // Fetch profile grade
@@ -73,7 +74,7 @@ export async function createSession(userId: string, data: CreateSessionInput) {
  */
 export async function findOrCreateSession(
   userId: string,
-  data: CreateSessionInput & { subStrandId?: string; subStrandLabel?: string },
+  data: FindOrCreateSessionInput,
 ): Promise<{ session: typeof studentSessions.$inferSelect; created: boolean }> {
   // Look for an existing open session — scoped to sub-strand or subject-level
   const [existing] = await db
@@ -161,4 +162,18 @@ export async function updateSession(userId: string, sessionId: string, data: Upd
     .returning();
 
   return updated;
+}
+
+/** Returns session counts + last active timestamp grouped by subject. */
+export async function getSessionSummary(userId: string) {
+  return db
+    .select({
+      subject: studentSessions.subject,
+      sessionCount: count(studentSessions.id).as('session_count'),
+      lastSessionAt: max(studentSessions.createdAt).as('last_session_at'),
+    })
+    .from(studentSessions)
+    .where(eq(studentSessions.userId, userId))
+    .groupBy(studentSessions.subject)
+    .orderBy(sql`max(${studentSessions.createdAt}) desc nulls last`);
 }

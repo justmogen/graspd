@@ -49,10 +49,15 @@ interface TutoringState {
   isStreaming: boolean;
   /** True while a session fetch/create is in-flight — prevents the welcome flash. */
   isLoadingSession: boolean;
+  /** Timestamp when the current session started — used for the timer in context panel. */
+  sessionStartedAt: Date;
+  /** True after the student explicitly ends the session (disables input). */
+  isEnded: boolean;
 
   setSubject: (subject: string) => void;
   setMode: (mode: 'deep_dive' | 'quickfire') => void;
   setSessionId: (id: string | null) => void;
+  setIsEnded: (ended: boolean) => void;
   restoreSession: (id: string) => Promise<void>;
   selectSubject: (subjectId: string) => Promise<void>;
   selectTopic: (subStrandId: string, subStrandLabel: string, strandLabel: string) => Promise<void>;
@@ -115,6 +120,8 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   messages: [],
   isStreaming: false,
   isLoadingSession: false,
+  sessionStartedAt: new Date(),
+  isEnded: false,
 
   setSubject: (subject) => {
     const { subject: prev } = get();
@@ -132,6 +139,8 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   setMode: (mode) => set({ mode }),
 
   setSessionId: (id) => set({ sessionId: id }),
+
+  setIsEnded: (ended) => set({ isEnded: ended }),
 
   restoreSession: async (id: string) => {
     // Serve from cache if already fetched this page lifetime
@@ -170,6 +179,8 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       activeSubStrandLabel: null,
       sessionId: null,
       isLoadingSession: true,
+      sessionStartedAt: new Date(),
+      isEnded: false,
       // intentionally NOT clearing messages here — we clear them only when new ones arrive
     });
 
@@ -239,6 +250,8 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
           },
         ],
         isStreaming: false,
+        sessionStartedAt: new Date(),
+        isEnded: false,
       });
       return;
     }
@@ -254,6 +267,8 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
           sessionId,
           messages: cached,
           isStreaming: false,
+          sessionStartedAt: new Date(),
+          isEnded: false,
         });
         return;
       }
@@ -270,6 +285,8 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
             sessionId,
             messages: msgs,
             isStreaming: false,
+            sessionStartedAt: new Date(),
+            isEnded: false,
           });
           return;
         }
@@ -308,6 +325,8 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       sessionId,
       messages: welcomeMessages,
       isStreaming: false,
+      sessionStartedAt: new Date(),
+      isEnded: false,
     });
   },
 

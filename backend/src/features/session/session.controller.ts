@@ -86,3 +86,14 @@ export async function findOrCreate(req: Request, res: Response, next: NextFuncti
     next(err);
   }
 }
+
+// GET /api/sessions/summary — per-subject session counts + last active
+export async function summary(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = getAuth(req);
+    const rows = await service.getSessionSummary(userId);
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+}

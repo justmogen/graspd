@@ -5,18 +5,18 @@ export interface Subject {
 }
 
 export const SUBJECTS: Subject[] = [
-  { id: 'mathematics', label: 'Mathematics', icon: 'calculator' },
-  { id: 'integrated_science', label: 'Integrated Science', icon: 'flask-conical' },
-  { id: 'english', label: 'English', icon: 'book-open-text' },
-  { id: 'kiswahili', label: 'Kiswahili', icon: 'languages' },
-  { id: 'social_studies', label: 'Social Studies', icon: 'globe' },
-  { id: 'agriculture_and_nutrition', label: 'Agriculture & Nutrition', icon: 'sprout' },
+  { id: 'mathematics', label: 'Mathematics', icon: 'calculate' },
+  { id: 'integrated_science', label: 'Integrated Science', icon: 'science' },
+  { id: 'english', label: 'English', icon: 'menu_book' },
+  { id: 'kiswahili', label: 'Kiswahili', icon: 'translate' },
+  { id: 'social_studies', label: 'Social Studies', icon: 'public' },
+  { id: 'agriculture_and_nutrition', label: 'Agriculture & Nutrition', icon: 'eco' },
   { id: 'creative_arts_and_sports', label: 'Creative Arts & Sports', icon: 'palette' },
-  { id: 'pre_technical_studies', label: 'Pre-Technical Studies', icon: 'wrench' },
+  { id: 'pre_technical_studies', label: 'Pre-Technical Studies', icon: 'construction' },
   { id: 'cre', label: 'CRE', icon: 'church' },
+  { id: 'ire', label: 'IRE', icon: 'mosque' },
+  { id: 'hre', label: 'HRE', icon: 'temple_hindu' },
 ];
-
-/* ─── Topic tree ────────────────────────────────────────────── */
 
 export interface SubStrand {
   id: string;
@@ -42,12 +42,16 @@ export interface ChatMessage {
   createdAt: number;
 }
 
-export type LearningStepStatus = 'completed' | 'active' | 'locked';
+/* ─── Strand context (from /api/rag/strand-context) ─────────── */
 
-export interface LearningStep {
-  id: string;
-  label: string;
-  status: LearningStepStatus;
-  /** Human-readable detail, e.g. "Completed yesterday" */
-  detail: string;
+export interface StrandSection {
+  heading: string | null;
+  content: string;
+}
+
+export interface StrandContextResponse {
+  strand: string;
+  grade: number;
+  subject: string;
+  sections: StrandSection[];
 }

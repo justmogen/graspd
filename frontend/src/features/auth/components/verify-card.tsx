@@ -7,12 +7,8 @@ import { GlassCard } from '@/components/ui/glass-card';
 import { StatefulButton } from '@/components/ui/stateful-button';
 import { supabase } from '@/lib/supabaseClient';
 
-/* ─── Constants ─────────────────────────────────────────────────── */
-
 const CODE_LENGTH = 6;
 const RESEND_COOLDOWN = 30; // seconds
-
-/* ─── Types ─────────────────────────────────────────────────────── */
 
 interface VerifyCardProps {
   email: string;
@@ -41,7 +37,6 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
   }, [cooldown]);
 
   /* ── OTP input handlers ── */
-
   const handleChange = (value: string, idx: number) => {
     if (!/^\d?$/.test(value)) return;
     setVerifyError(null);
@@ -70,8 +65,6 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
     const target = Math.min(pasted.length, CODE_LENGTH - 1);
     inputsRef.current[target]?.focus();
   };
-
-  /* ── Async actions ── */
 
   const handleVerify = async () => {
     setVerifyError(null);
@@ -111,7 +104,6 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
 
   return (
     <GlassCard className="w-110 max-w-[calc(100vw-2rem)] p-10">
-      {/* ── Back button ────────────────────────────────────────── */}
       <button
         onClick={onBack}
         type="button"

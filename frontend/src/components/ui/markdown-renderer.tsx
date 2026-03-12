@@ -1,6 +1,4 @@
 /**
- * MarkdownRenderer
- *
  * Production-grade markdown + LaTeX renderer for AI chat responses.
  * Uses react-markdown with remark-math (parses $...$ and $$...$$)
  * and rehype-katex (renders LaTeX via KaTeX).
@@ -43,7 +41,7 @@ const components = {
 
   // Paragraphs
   p: ({ children, ...props }: ComponentPropsWithoutRef<'p'>) => (
-    <p className="mb-3 leading-relaxed" {...props}>
+    <p className="mb-3 text-base leading-relaxed text-foreground" {...props}>
       {children}
     </p>
   ),
