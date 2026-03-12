@@ -57,15 +57,17 @@ export function ProfilePage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <TopBar
-        center={<span className="text-sm font-medium text-muted">Profile</span>}
         right={
-          <Link
-            to="/dashboard"
-            className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-foreground"
-          >
-            <span className="material-symbols-outlined text-base">arrow_back</span>
-            Back
-          </Link>
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-medium text-muted">Profile</span>
+            <Link
+              to="/dashboard"
+              className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-foreground"
+            >
+              <span className="material-symbols-outlined text-base">arrow_back</span>
+              Back
+            </Link>
+          </div>
         }
       />
 

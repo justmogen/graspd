@@ -7,7 +7,7 @@ import { supabase } from './supabaseClient';
 // Use ONLY on the /onBoardingForm route.
 // Requires a session AND confirms no profile exists yet.
 //   No session    → /auth
-//   Profile exists → /sessionConfig  (re-onboarding blocked)
+//   Profile exists → /dashboard  (re-onboarding blocked)
 //   Profile 404   → allow (this is the expected state for new users)
 
 export async function requireOnboarding() {
@@ -21,7 +21,7 @@ export async function requireOnboarding() {
     await api.get('/me');
     // Profile already exists — this user has completed onboarding
     // eslint-disable-next-line @typescript-eslint/only-throw-error
-    throw redirect({ to: '/sessionConfig' });
+    throw redirect({ to: '/dashboard' });
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
       // No profile yet — allow access to onboarding

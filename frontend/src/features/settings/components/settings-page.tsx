@@ -28,7 +28,7 @@ import { SettingsFooter } from './settings-footer';
 export function SettingsPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <TopBar center={<span className="text-sm font-medium text-muted">Settings</span>} />
+      <TopBar right={<span className="text-sm font-medium text-muted">Settings</span>} />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 lg:max-w-7xl lg:px-16 lg:py-12">
         {/* ── Page Header ── */}

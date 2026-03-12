@@ -14,8 +14,8 @@ import { Route as UploadDashboardIndexRouteImport } from './routes/uploadDashboa
 import { Route as TutoringIndexRouteImport } from './routes/tutoring/index'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SessionConfigIndexRouteImport } from './routes/sessionConfig/index'
-import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as QuickfireIndexRouteImport } from './routes/quickfire/index'
+import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as OnBoardingFormIndexRouteImport } from './routes/onBoardingForm/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
@@ -45,14 +45,14 @@ const SessionConfigIndexRoute = SessionConfigIndexRouteImport.update({
   path: '/sessionConfig/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProfileIndexRoute = ProfileIndexRouteImport.update({
-  id: '/profile/',
-  path: '/profile/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const QuickfireIndexRoute = QuickfireIndexRouteImport.update({
   id: '/quickfire/',
   path: '/quickfire/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileIndexRoute = ProfileIndexRouteImport.update({
+  id: '/profile/',
+  path: '/profile/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnBoardingFormIndexRoute = OnBoardingFormIndexRouteImport.update({
@@ -197,18 +197,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionConfigIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/profile/': {
-      id: '/profile/'
-      path: '/profile'
-      fullPath: '/profile/'
-      preLoaderRoute: typeof ProfileIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/quickfire/': {
       id: '/quickfire/'
       path: '/quickfire'
       fullPath: '/quickfire/'
       preLoaderRoute: typeof QuickfireIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile/': {
+      id: '/profile/'
+      path: '/profile'
+      fullPath: '/profile/'
+      preLoaderRoute: typeof ProfileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onBoardingForm/': {

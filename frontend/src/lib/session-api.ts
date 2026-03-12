@@ -71,3 +71,12 @@ export async function endSession(sessionId: string): Promise<Session> {
   const { data } = await api.patch<Session>(`/sessions/${sessionId}`, { ended: true });
   return data;
 }
+
+/** GET /api/sessions — list the authenticated user's sessions, newest first. */
+export async function listSessions(params?: {
+  limit?: number;
+  cursor?: string;
+}): Promise<Session[]> {
+  const { data } = await api.get<Session[]>('/sessions', { params });
+  return data;
+}

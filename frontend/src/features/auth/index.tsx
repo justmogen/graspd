@@ -46,7 +46,7 @@ export default function AuthPage() {
 
     try {
       await api.get('/me');
-      void navigate({ to: '/sessionConfig' });
+      void navigate({ to: '/dashboard' });
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         void navigate({ to: '/onBoardingForm' });

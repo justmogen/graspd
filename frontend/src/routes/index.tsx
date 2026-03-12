@@ -21,7 +21,7 @@ export const Route = createFileRoute('/')({
     try {
       await api.get('/me');
       // eslint-disable-next-line @typescript-eslint/only-throw-error
-      throw redirect({ to: '/sessionConfig' });
+      throw redirect({ to: '/dashboard' });
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         // eslint-disable-next-line @typescript-eslint/only-throw-error

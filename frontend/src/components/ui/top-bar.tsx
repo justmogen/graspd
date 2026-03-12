@@ -9,6 +9,7 @@
  */
 
 import { Sparkles } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
 
 import { cn } from '@/lib/cn';
 
@@ -30,12 +31,12 @@ export function TopBar({ center, right, className }: TopBarProps) {
       )}
     >
       {/* ── Left: Logo ── */}
-      <div className="flex items-center gap-2.5">
+      <Link to="/dashboard" className="flex items-center gap-2.5">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary shadow-glow">
           <Sparkles size={16} className="text-inverse" />
         </div>
         <h1 className="gradient-text text-lg font-extrabold tracking-tight">Graspd</h1>
-      </div>
+      </Link>
 
       {/* ── Center: configurable ── */}
       <div className="flex flex-1 items-center justify-center">{center}</div>
