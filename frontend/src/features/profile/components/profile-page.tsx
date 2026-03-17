@@ -13,16 +13,15 @@
  */
 
 import { useEffect, useReducer } from 'react';
+import { Link } from '@tanstack/react-router';
 
 import { cn } from '@/lib/cn';
-import { NavBar } from '@/features/dashboard/components/nav-bar';
 import { useProfile, useUpdateProfile } from '../hooks/useProfile';
 import type { StudentProfile } from '../types';
 
 import { editorReducer, EMPTY_FORM, profileToForm, isDirty, buildPayload } from './profile-editor';
 import { deriveCurriculumLabel, GOAL_OPTIONS, MODE_OPTIONS } from './profile-config';
 import { DangerZone } from './delete-account-modal';
-import { Skeleton } from '@/components/ui/skeleton';
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -56,7 +55,19 @@ export function ProfilePage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <NavBar />
+      <div className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur-sm">
+        <div />
+        <div className="flex items-center gap-3">
+          <span className="text-sm font-medium text-muted">Profile</span>
+          <Link
+            to="/dashboard"
+            className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-foreground"
+          >
+            <span className="material-symbols-outlined text-base">arrow_back</span>
+            Back
+          </Link>
+        </div>
+      </div>
 
       <main className="mx-auto w-full max-w-2xl px-4 py-8 pb-24">
         {isLoading || !profile ? (
@@ -496,26 +507,26 @@ function MetaRow({ icon, label, value }: { icon: string; label: string; value: s
 
 function PageSkeleton() {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex animate-pulse flex-col gap-6">
       <div className="flex items-center gap-5 rounded-2xl border border-border bg-surface px-6 py-5">
-        <Skeleton className="h-16 w-16 rounded-2xl" />
+        <div className="h-16 w-16 rounded-2xl bg-raised" />
         <div className="flex flex-col gap-2">
-          <Skeleton className="h-5 w-36 rounded-lg" />
-          <Skeleton className="h-4 w-52 rounded-lg" />
+          <div className="h-5 w-36 rounded-lg bg-raised" />
+          <div className="h-4 w-52 rounded-lg bg-raised" />
         </div>
       </div>
       {[1, 2, 3].map((i) => (
         <div key={i} className="rounded-2xl border border-border bg-surface">
           <div className="flex items-center gap-3 border-b border-border px-6 py-5">
-            <Skeleton className="h-9 w-9 rounded-lg" />
+            <div className="h-9 w-9 rounded-lg bg-raised" />
             <div className="flex flex-col gap-1.5">
-              <Skeleton className="h-4 w-24 rounded-lg" />
-              <Skeleton className="h-3 w-40 rounded-lg" />
+              <div className="h-4 w-24 rounded-lg bg-raised" />
+              <div className="h-3 w-40 rounded-lg bg-raised" />
             </div>
           </div>
           <div className="flex flex-col gap-5 px-6 py-5">
-            <Skeleton className="h-10 rounded-xl" />
-            {i < 3 && <Skeleton className="h-10 rounded-xl" />}
+            <div className="h-10 rounded-xl bg-raised" />
+            {i < 3 && <div className="h-10 rounded-xl bg-raised" />}
           </div>
         </div>
       ))}
