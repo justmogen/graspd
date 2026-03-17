@@ -42,32 +42,37 @@ export function ChatMessage({
         isAI ? 'max-w-4xl' : 'max-w-2xl self-end flex-row-reverse',
       )}
     >
-      {/* ── Avatar ────────────────────────────────────────── */}
-      {isAI ? (
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary shadow-md shadow-primary/15">
-          <span className="material-symbols-outlined text-lg text-inverse">smart_toy</span>
-        </div>
-      ) : (
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-raised">
-          <span className="material-symbols-outlined text-base text-muted">person</span>
-        </div>
-      )}
-
       {/* ── Bubble + Actions (stacked vertically for AI messages) ── */}
-      <div className={cn('flex flex-col', isAI ? 'items-start' : 'items-end')}>
+      <div className={cn('flex flex-col flex-1', isAI ? 'items-start' : 'items-end')}>
         {/* Bubble */}
         <div
           className={cn(
-            'rounded-2xl px-5 py-4 text-base',
             isAI
-              ? 'glass-panel rounded-tl-sm border-primary/10 shadow-sm'
-              : 'rounded-tr-sm bg-primary/10 border border-primary/20',
+              ? 'py-4 text-base relative w-full'
+              : 'rounded-3xl px-6 py-3.5 text-base relative bg-surface border border-border/50 text-foreground',
           )}
         >
           {isAI ? (
-            <MarkdownRenderer content={message.content} />
+            message.content ? (
+              <MarkdownRenderer content={message.content} />
+            ) : (
+              <div className="flex h-6 items-center gap-1.5 px-2">
+                {[0, 200, 400].map((delay) => (
+                  <span
+                    key={delay}
+                    className="h-2 w-2 rounded-full bg-primary"
+                    style={{
+                      animation: 'typing-dot 1.4s ease-in-out infinite',
+                      animationDelay: `${delay}ms`,
+                    }}
+                  />
+                ))}
+              </div>
+            )
           ) : (
-            <p className="text-base leading-relaxed text-foreground">{message.content}</p>
+            <p className="text-[16px] leading-[1.75] text-foreground/90 whitespace-pre-wrap">
+              {message.content}
+            </p>
           )}
         </div>
 

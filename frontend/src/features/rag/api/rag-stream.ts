@@ -1,7 +1,7 @@
 /**
  * Generic RAG streaming client — shared across all AI features.
  *
- * Tutoring, General Chat, Quickfire and any future intent-based features
+ * Tutoring, Quickfire and any future intent-based features
  * all call the same POST /api/rag/ask endpoint. This module decouples the
  * streaming logic from individual feature stores so each store only needs
  * to supply callbacks and the RAG layer handles HTTPStreaming.

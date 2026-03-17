@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
-import emailImg from '@/assets/images/icons8-email-64.png';
 import { GlassCard } from '@/components/ui/glass-card';
 import { StatefulButton } from '@/components/ui/stateful-button';
 import { supabase } from '@/lib/supabaseClient';
@@ -116,7 +115,9 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
       {/* ── Header ─────────────────────────────────────────────── */}
       <div className="mb-10 flex flex-col items-center text-center">
         <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20">
-          <img src={emailImg} alt="" aria-hidden className="h-9 w-9 object-contain" />
+          <span className="material-symbols-outlined text-[36px] text-primary" aria-hidden>
+            mail
+          </span>
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Check your inbox</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">

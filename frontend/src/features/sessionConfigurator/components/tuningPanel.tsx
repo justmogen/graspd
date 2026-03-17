@@ -51,16 +51,10 @@ export function TuningPanel({
 
   // deep-dive: subject remains interactive (student picks what to study);
   //            difficulty, density, hints, timer are irrelevant — blur them.
-  // general:   open conversation — no tuning applies — blur everything.
-  const shouldBlurDetails = activeMode === 'deep-dive' || activeMode === 'general';
-  const shouldBlurSubject = activeMode === 'general';
+  const shouldBlurDetails = activeMode === 'deep-dive';
+  const shouldBlurSubject = false;
 
-  const modeLabel =
-    activeMode === 'deep-dive'
-      ? 'Subject focus only'
-      : activeMode === 'general'
-        ? 'Open conversation'
-        : null;
+  const modeLabel = activeMode === 'deep-dive' ? 'Subject focus only' : null;
 
   return (
     <section className="bg-surface rounded-xl border border-border shadow-soft overflow-hidden">

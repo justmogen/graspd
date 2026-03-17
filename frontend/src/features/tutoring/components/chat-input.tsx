@@ -26,6 +26,10 @@ interface ChatInputProps {
   isLoading?: boolean;
   /** When true, the input is muted and non-interactive (session ended) */
   isEnded?: boolean;
+  /** Whether voice mode overlay is currently active */
+  voiceMode?: boolean;
+  /** Called when the mic button is pressed */
+  onVoiceModeToggle?: () => void;
   className?: string;
 }
 
@@ -33,6 +37,8 @@ export function ChatInput({
   onSend,
   isLoading = false,
   isEnded = false,
+  voiceMode = false,
+  onVoiceModeToggle,
   className,
 }: ChatInputProps) {
   const [value, setValue] = useState('');
@@ -190,17 +196,21 @@ export function ChatInput({
             <button
               type="button"
               disabled={disabled}
+              onClick={onVoiceModeToggle}
               className={cn(
                 'flex h-11 w-11 items-center justify-center rounded-lg',
-                'bg-raised text-muted',
                 'transition-colors duration-fast',
-                'hover:bg-primary-muted hover:text-primary',
+                voiceMode
+                  ? 'bg-primary text-inverse hover:bg-primary-hover'
+                  : 'bg-raised text-muted hover:bg-primary-muted hover:text-primary',
                 'disabled:cursor-not-allowed disabled:opacity-40',
               )}
-              aria-label="Voice input (coming soon)"
-              title="Voice input — coming soon"
+              aria-label={voiceMode ? 'Exit voice mode' : 'Activate voice mode'}
+              title={voiceMode ? 'Exit voice mode' : 'Switch to voice mode'}
             >
-              <span className="material-symbols-outlined text-xl">mic</span>
+              <span className="material-symbols-outlined text-xl">
+                {voiceMode ? 'mic_off' : 'mic'}
+              </span>
             </button>
           )}
         </div>

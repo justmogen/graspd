@@ -5,21 +5,12 @@
  * with timed rounds, streak tracking, and performance scoring.
  */
 
-import { TopBar } from '@/components/ui/top-bar';
-import { ProfileAvatar } from '@/features/profile';
+import { NavBar } from '@/features/dashboard/components/nav-bar';
 
 export default function QuickfirePage() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
-      <TopBar
-        center={
-          <div className="hidden items-center gap-2 rounded-full bg-accent-coral-muted px-3 py-1 sm:flex">
-            <span className="material-symbols-outlined text-sm text-accent-coral">bolt</span>
-            <span className="text-xs font-semibold text-accent-coral">Quickfire Mode</span>
-          </div>
-        }
-        right={<ProfileAvatar />}
-      />
+      <NavBar />
 
       <main className="flex flex-1 items-center justify-center p-6">
         <div className="flex flex-col items-center gap-6 text-center max-w-md">

@@ -19,8 +19,8 @@
   background: conic-gradient(
     from var(--border-angle, 0deg),
     transparent 40%,
-    #6467f2 50%,
-    #38bdf8 55%,
+    var(--color-primary) 50%,
+    var(--color-accent-blue) 55%,
     transparent 60%
   );
   -webkit-mask:
@@ -42,21 +42,21 @@
 
 .animated-border-btn:hover {
   border-color: transparent;
-  box-shadow: 0 4px 20px rgba(100, 103, 242, 0.1);
+  box-shadow: 0 4px 20px var(--color-primary-muted);
   transform: translateY(-1px);
 }
 
 /* ─── Primary filled button with shimmer gloss ───────────────── */
 .animated-border-btn-primary {
   position: relative;
-  background: #6467f2;
+  background: var(--color-primary);
   border: none;
   border-radius: 12px;
-  color: #ffffff;
+  color: white;
   overflow: hidden;
   transition: all 0.3s ease;
   cursor: pointer;
-  box-shadow: 0 2px 16px rgba(100, 103, 242, 0.35);
+  box-shadow: 0 2px 16px var(--color-primary-muted);
 }
 
 .animated-border-btn-primary::after {
@@ -73,7 +73,7 @@
 }
 
 .animated-border-btn-primary:hover {
-  box-shadow: 0 4px 28px rgba(100, 103, 242, 0.42);
+  box-shadow: 0 4px 28px var(--color-primary-muted);
   transform: translateY(-1px);
 }
 
@@ -91,7 +91,7 @@
 /* ─── Progress bar fill (uses --progress-pct CSS custom prop) ── */
 .progress-bar-fill {
   width: var(--progress-pct, 0%);
-  background: linear-gradient(90deg, #6467f2 0%, #38bdf8 100%);
+  background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-accent-blue) 100%);
 }
 
 /* ─── Divider with centred text ──────────────────────────────── */

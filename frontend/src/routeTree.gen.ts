@@ -16,6 +16,7 @@ import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SessionConfigIndexRouteImport } from './routes/sessionConfig/index'
 import { Route as QuickfireIndexRouteImport } from './routes/quickfire/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
+import { Route as PlanIndexRouteImport } from './routes/plan/index'
 import { Route as OnBoardingFormIndexRouteImport } from './routes/onBoardingForm/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
@@ -55,6 +56,11 @@ const ProfileIndexRoute = ProfileIndexRouteImport.update({
   path: '/profile/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlanIndexRoute = PlanIndexRouteImport.update({
+  id: '/plan/',
+  path: '/plan/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnBoardingFormIndexRoute = OnBoardingFormIndexRouteImport.update({
   id: '/onBoardingForm/',
   path: '/onBoardingForm/',
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/auth/': typeof AuthIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
+  '/plan/': typeof PlanIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/quickfire/': typeof QuickfireIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthIndexRoute
   '/dashboard': typeof DashboardIndexRoute
   '/onBoardingForm': typeof OnBoardingFormIndexRoute
+  '/plan': typeof PlanIndexRoute
   '/profile': typeof ProfileIndexRoute
   '/quickfire': typeof QuickfireIndexRoute
   '/sessionConfig': typeof SessionConfigIndexRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/auth/': typeof AuthIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
+  '/plan/': typeof PlanIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/quickfire/': typeof QuickfireIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/auth/'
     | '/dashboard/'
     | '/onBoardingForm/'
+    | '/plan/'
     | '/profile/'
     | '/quickfire/'
     | '/sessionConfig/'
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/onBoardingForm'
+    | '/plan'
     | '/profile'
     | '/quickfire'
     | '/sessionConfig'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/auth/'
     | '/dashboard/'
     | '/onBoardingForm/'
+    | '/plan/'
     | '/profile/'
     | '/quickfire/'
     | '/sessionConfig/'
@@ -152,6 +164,7 @@ export interface RootRouteChildren {
   AuthIndexRoute: typeof AuthIndexRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
   OnBoardingFormIndexRoute: typeof OnBoardingFormIndexRoute
+  PlanIndexRoute: typeof PlanIndexRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
   QuickfireIndexRoute: typeof QuickfireIndexRoute
   SessionConfigIndexRoute: typeof SessionConfigIndexRoute
@@ -211,6 +224,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plan/': {
+      id: '/plan/'
+      path: '/plan'
+      fullPath: '/plan/'
+      preLoaderRoute: typeof PlanIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onBoardingForm/': {
       id: '/onBoardingForm/'
       path: '/onBoardingForm'
@@ -240,6 +260,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthIndexRoute: AuthIndexRoute,
   DashboardIndexRoute: DashboardIndexRoute,
   OnBoardingFormIndexRoute: OnBoardingFormIndexRoute,
+  PlanIndexRoute: PlanIndexRoute,
   ProfileIndexRoute: ProfileIndexRoute,
   QuickfireIndexRoute: QuickfireIndexRoute,
   SessionConfigIndexRoute: SessionConfigIndexRoute,

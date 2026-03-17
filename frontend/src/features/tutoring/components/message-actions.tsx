@@ -23,17 +23,7 @@
 import { useCallback, useState } from 'react';
 
 import { cn } from '@/lib/cn';
-
-/** Strip basic markdown so text-to-speech doesn't read symbols aloud */
-function stripMarkdown(text: string): string {
-  return text
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/\*(.*?)\*/g, '$1')
-    .replace(/`(.*?)`/g, '$1')
-    .replace(/#{1,6}\s/g, '')
-    .replace(/\n{2,}/g, '. ')
-    .trim();
-}
+import { stripMarkdownForTts } from '@/lib/strip-markdown-for-tts';
 
 interface MessageActionsProps {
   /** Raw markdown content of the AI message — used for Read Aloud */
@@ -69,7 +59,7 @@ export function MessageActions({
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(stripMarkdown(content));
+    const utterance = new SpeechSynthesisUtterance(stripMarkdownForTts(content));
     utterance.rate = 0.95;
     utterance.pitch = 1;
     // Prefer an English voice — on most browsers the default is fine
@@ -147,7 +137,12 @@ export function MessageActions({
         )}
       >
         {/* Note */}
-        <ActionButton icon="edit_note" label="Note" onClick={handleNote} />
+        <ActionButton
+          icon="sticky_note_2"
+          label="Save to Notebook"
+          onClick={handleNote}
+          title="Save this explanation to your Notebook Workspace"
+        />
 
         {/* Read aloud */}
         <ActionButton

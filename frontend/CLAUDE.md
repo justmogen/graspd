@@ -32,3 +32,7 @@ Never hardcode hex values in className strings; use CSS custom property tokens.
 - Error messages below form fields: `<p className="mt-2 text-center text-xs text-error">`
 - Success confirmations: `<p className="text-xs text-success">`
 - Loading/muted hints: `<p className="text-xs text-faint">`
+
+## AI Context References
+
+Before writing any code for state management, styling, or AI streaming, you MUST read the respective documentation files located in the `../../.context/` directory to ensure you are using the latest syntax suitable for our 2026 stack.

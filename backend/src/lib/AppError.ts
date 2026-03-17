@@ -31,7 +31,7 @@ export class AppError extends Error {
     this.code = code;
   }
 
-  // ─── Factory helpers ────────────────────────────────────────────────────────
+  // ─── Factory helpers
 
   static badRequest(message: string, code: ErrorCode = 'VALIDATION_ERROR'): AppError {
     return new AppError(400, code, message);

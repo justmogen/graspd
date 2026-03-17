@@ -9,6 +9,7 @@ import { eq, and, lt, desc, isNull, sql, max, count } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { studentSessions } from '../../db/session.schema.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
+import { conversationMessages } from '../../db/conversation.schema.ts';
 import { AppError } from '../../lib/AppError.ts';
 import type {
   CreateSessionInput,
@@ -176,4 +177,25 @@ export async function getSessionSummary(userId: string) {
     .where(eq(studentSessions.userId, userId))
     .groupBy(studentSessions.subject)
     .orderBy(sql`max(${studentSessions.createdAt}) desc nulls last`);
+}
+
+export async function deleteSession(userId: string, sessionId: string) {
+  // Try to find the session to ensure ownership
+  const [session] = await db
+    .select({ id: studentSessions.id })
+    .from(studentSessions)
+    .where(and(eq(studentSessions.id, sessionId), eq(studentSessions.userId, userId)))
+    .limit(1);
+
+  if (!session) {
+    throw new AppError('Session not found', 404);
+  }
+
+  // Delete associated chat messages first (assuming no cascade set up or to ensure clean)
+  await db.delete(conversationMessages).where(eq(conversationMessages.sessionId, sessionId));
+
+  // Delete the session
+  await db.delete(studentSessions).where(eq(studentSessions.id, sessionId));
+
+  return { success: true };
 }

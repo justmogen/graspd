@@ -1,0 +1,53 @@
+import { cn } from '@/lib/cn';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'icon';
+export type ButtonSize = 'sm' | 'md' | 'lg';
+
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+}
+
+const VARIANT_CLASSES: Record<ButtonVariant, string> = {
+  primary: 'animated-border-btn-primary font-semibold text-white',
+  secondary:
+    'border border-border bg-surface text-foreground hover:bg-raised hover:border-border-hover transition-colors',
+  ghost:
+    'border border-transparent text-muted hover:bg-raised hover:text-foreground transition-colors',
+  danger:
+    'border border-transparent bg-accent-red-muted text-accent-red hover:bg-accent-red/20 transition-colors',
+  icon: 'border border-transparent bg-transparent text-muted hover:bg-raised hover:text-foreground transition-colors',
+};
+
+const SIZE_CLASSES: Record<ButtonSize, string> = {
+  sm: 'h-8 px-3 text-xs rounded-lg gap-1.5',
+  md: 'h-10 px-4 text-sm rounded-xl gap-2',
+  lg: 'h-12 px-6 text-sm rounded-xl gap-2',
+};
+
+/**
+ * Shared Button primitive — use instead of ad-hoc `<button>` with inline Tailwind.
+ * For async (loading/success/error) CTAs, use `StatefulButton` instead.
+ */
+export function Button({
+  variant = 'secondary',
+  size = 'md',
+  className,
+  children,
+  ...props
+}: ButtonProps) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        'inline-flex items-center justify-center font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 transition-transform',
+        VARIANT_CLASSES[variant],
+        SIZE_CLASSES[size],
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}

@@ -97,3 +97,14 @@ export async function summary(req: Request, res: Response, next: NextFunction) {
     next(err);
   }
 }
+
+// DELETE /api/sessions/:id - remove session
+export async function remove(req: Request<{ id: string }>, res: Response, next: NextFunction) {
+  try {
+    const { userId } = getAuth(req);
+    await service.deleteSession(userId, req.params.id);
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}

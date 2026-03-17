@@ -16,6 +16,8 @@ import { errorHandler } from './middleware/errorHandler.ts';
 import { pool } from './db/client.ts';
 import sessionRoutes from './features/session/session.routes.ts';
 import conversationRoutes from './features/conversation/conversation.routes.ts';
+import voiceRoutes from './features/voice/voice.routes.ts';
+import lessonPlanRoutes from './features/lesson-plan/lesson-plan.routes.ts';
 
 const app = express();
 const PORT = parseInt(process.env.PORT ?? '8080', 10);
@@ -53,6 +55,8 @@ app.use('/api/me', studentRoutes);
 // sessionRoutes handles session lifecycle; conversationRoutes handles per-session messages.
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/sessions', conversationRoutes);
+app.use('/api/voice', voiceRoutes);
+app.use('/api/lesson-plans', lessonPlanRoutes);
 
 // ─── Error handling ──────────────────────────────────────────────────────────
 

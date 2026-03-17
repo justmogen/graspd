@@ -2,15 +2,15 @@ import { useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { useSearch, useNavigate } from '@tanstack/react-router';
 
-import { TopBar } from '@/components/ui/top-bar';
-import { ProfileAvatar } from '@/features/profile';
+import { NavBar } from '@/features/dashboard/components/nav-bar';
 import { useTutoringStore } from './store/tutoring-store';
 import { useUserStore } from '@/stores/user-store';
 import { SUBJECTS } from './types';
 
 import { SubjectSidebar } from './components/subject-sidebar';
 import { ChatPanel } from './components/chat-panel';
-import { SessionContextPanel } from './components/session-context-panel';
+import { SessionHistoryPanel } from './components/session-history-panel';
+import { VoiceAmbientHud } from './components/voice-ambient/voice-ambient-hud';
 
 /* ─── Component ─────────────────────────────────────────────── */
 
@@ -24,10 +24,10 @@ export default function TutoringPage() {
     isStreaming,
     isLoadingSession,
     sessionStartedAt,
-    isEnded,
+    voiceMode,
     setMode,
     setSessionId,
-    setIsEnded,
+    toggleVoiceMode,
     restoreSession,
     selectSubject,
     selectTopic,
@@ -42,10 +42,10 @@ export default function TutoringPage() {
       isStreaming: s.isStreaming,
       isLoadingSession: s.isLoadingSession,
       sessionStartedAt: s.sessionStartedAt,
-      isEnded: s.isEnded,
+      voiceMode: s.voiceMode,
       setMode: s.setMode,
       setSessionId: s.setSessionId,
-      setIsEnded: s.setIsEnded,
+      toggleVoiceMode: s.toggleVoiceMode,
       restoreSession: s.restoreSession,
       selectSubject: s.selectSubject,
       selectTopic: s.selectTopic,
@@ -118,31 +118,11 @@ export default function TutoringPage() {
 
   const subjectLabel = SUBJECTS.find((s) => s.id === subject)?.label ?? subject;
 
-  const handleEndSession = () => {
-    setIsEnded(true);
-  };
-
-  const handleStartAnother = () => {
-    // Re-initiate a fresh subject-level session (store resets isEnded/sessionStartedAt)
-    void selectSubject(subject);
-  };
-
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
-      <TopBar
-        center={
-          <div className="hidden items-center gap-2 rounded-full bg-primary-muted px-3 py-1 sm:flex">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-            </span>
-            <span className="text-xs font-semibold text-primary">{subjectLabel} Session</span>
-          </div>
-        }
-        right={<ProfileAvatar />}
-      />
+      <NavBar />
 
-      <main className="flex flex-1 gap-0 overflow-hidden lg:gap-4 lg:p-4">
+      <main className="flex flex-1 gap-0 overflow-hidden bg-background">
         {/* Left sidebar — subject + topic tree */}
         <SubjectSidebar
           activeSubjectId={subjectParam ?? subject}
@@ -165,11 +145,11 @@ export default function TutoringPage() {
           messages={messages}
           isStreaming={isStreaming}
           isLoadingSession={isLoadingSession}
-          isEnded={isEnded}
+          voiceMode={voiceMode}
+          onVoiceModeToggle={toggleVoiceMode}
           onSend={(text) => {
             void sendMessage(text);
           }}
-          onStartAnother={handleStartAnother}
           subjectId={subject}
           subjectLabel={subjectLabel}
           strandLabel={activeStrandLabel}
@@ -179,17 +159,15 @@ export default function TutoringPage() {
         />
 
         {/* Right panel */}
-        <SessionContextPanel
-          grade={grade}
-          subject={subject}
-          subjectLabel={subjectLabel}
-          strandLabel={activeStrandLabel}
-          subStrandLabel={activeSubStrandLabel}
-          sessionStartedAt={sessionStartedAt}
-          messageCount={messages.length}
-          onEndSession={handleEndSession}
+        <SessionHistoryPanel
+          subjectId={subject}
+          activeSubStrandId={activeSubStrandId}
+          activeSubStrandLabel={activeSubStrandLabel}
         />
       </main>
+
+      {/* Voice mode ambient HUD — non-blocking floating interface */}
+      {voiceMode && <VoiceAmbientHud onClose={toggleVoiceMode} />}
     </div>
   );
 }

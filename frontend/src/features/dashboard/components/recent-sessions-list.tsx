@@ -1,18 +1,8 @@
-/**
- * RecentSessionsList
- *
- * Compact list of the student's last N sessions. Each row shows:
- *   - Relative timestamp (Today / Yesterday / N days ago)
- *   - Session topic / subject
- *   - Mode badge (DEEP DIVE / QUICKFIRE)
- *   - Resume or Review CTA
- */
-
 import { useNavigate } from '@tanstack/react-router';
-
 import { cn } from '@/lib/cn';
 import type { Session } from '@/lib/session-api';
 import { subjectMeta, formatTimeAgo } from '../utils';
+import { EmptyState } from '@/components/ui/empty-state';
 
 const MAX_VISIBLE = 4;
 
@@ -36,28 +26,39 @@ function SessionRow({ session }: SessionRowProps) {
   }
 
   return (
-    <div className="glass-card flex items-center justify-between p-4 transition-all hover:border-border-hover">
-      <div className="flex items-center gap-4 min-w-0">
-        {/* Relative time */}
-        <p className="w-16 shrink-0 text-xs font-bold uppercase text-faint">
-          {formatTimeAgo(session.createdAt)}
-        </p>
+    <div className="group flex items-center justify-between p-4 sm:p-5 transition-all duration-300 rounded-[20px] hover:bg-raised hover:shadow-lg hover:-translate-y-0.5 border border-transparent hover:border-border">
+      <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+        {/* Subject icon */}
+        <div
+          className={cn(
+            'hidden sm:flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-sm transition-transform duration-300 group-hover:scale-110',
+            meta.bg,
+            meta.text,
+          )}
+        >
+          <span className="material-symbols-outlined text-2xl">{meta.icon}</span>
+        </div>
 
-        {/* Topic + badge */}
-        <div className="min-w-0">
-          <p className="truncate font-bold text-foreground">{topic}</p>
-          <div className="mt-1 flex items-center gap-2">
+        {/* Info */}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-bold text-foreground tracking-tight">{topic}</p>
+          <div className="mt-1.5 flex items-center gap-2.5 flex-wrap">
             <span
               className={cn(
-                'rounded-pill px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide',
+                'rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider',
                 session.mode === 'deep_dive'
-                  ? 'bg-primary-muted text-primary'
-                  : 'bg-accent-coral-muted text-accent-coral',
+                  ? 'bg-primary/15 text-primary'
+                  : 'bg-accent-coral/15 text-accent-coral',
               )}
             >
               {session.mode === 'deep_dive' ? 'Deep Dive' : 'Quickfire'}
             </span>
-            <span className="text-[10px] text-faint">{meta.label}</span>
+            <span className="text-xs font-medium text-muted flex items-center gap-1.5">
+              <span className="w-1 h-1 rounded-full bg-border" />
+              {meta.label}
+              <span className="w-1 h-1 rounded-full bg-border" />
+              {formatTimeAgo(session.createdAt)}
+            </span>
           </div>
         </div>
       </div>
@@ -66,10 +67,10 @@ function SessionRow({ session }: SessionRowProps) {
         type="button"
         onClick={handleAction}
         className={cn(
-          'ml-4 shrink-0 rounded-lg px-4 py-2 text-xs font-bold transition-all',
+          'ml-4 shrink-0 rounded-xl px-5 py-2.5 text-sm font-bold transition-all shadow-sm active:scale-95',
           isActive
-            ? 'bg-primary-muted text-primary hover:bg-primary hover:text-white'
-            : 'border border-border bg-raised text-muted hover:bg-sunken',
+            ? 'bg-primary/10 text-primary hover:bg-primary hover:text-white'
+            : 'bg-surface border border-border text-foreground hover:bg-raised hover:border-border-hover',
         )}
       >
         {isActive ? 'Resume' : 'Review'}
@@ -77,8 +78,6 @@ function SessionRow({ session }: SessionRowProps) {
     </div>
   );
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 interface RecentSessionsListProps {
   sessions: Session[];
@@ -88,16 +87,21 @@ interface RecentSessionsListProps {
 export function RecentSessionsList({ sessions, className }: RecentSessionsListProps) {
   const displayed = sessions.slice(0, MAX_VISIBLE);
 
-  if (displayed.length === 0) return null;
+  if (displayed.length === 0) {
+    return (
+      <EmptyState
+        icon="history"
+        title="No recent sessions"
+        description="Start a tutoring session to see your history here."
+      />
+    );
+  }
 
   return (
-    <section className={className}>
-      <h3 className="font-display mb-6 text-lg font-bold text-foreground">Recent Sessions</h3>
-      <div className="space-y-3">
-        {displayed.map((s) => (
-          <SessionRow key={s.id} session={s} />
-        ))}
-      </div>
-    </section>
+    <div className={cn('space-y-2', className)}>
+      {displayed.map((s) => (
+        <SessionRow key={s.id} session={s} />
+      ))}
+    </div>
   );
 }

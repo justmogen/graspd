@@ -20,19 +20,18 @@ import type { SubjectWelcome } from '../data';
 
 import { ChatMessage } from './chat-message';
 import { ChatInput } from './chat-input';
-import { TypingIndicator } from './typing-indicator';
 import { StrandContextBanner } from './strand-context-banner';
-import { SessionSummaryCard } from './session-summary-card';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface ChatPanelProps {
   messages: ChatMessageType[];
   isStreaming: boolean;
   isLoadingSession: boolean;
-  /** True after "End Session & Summarize" — disables input */
-  isEnded?: boolean;
+  /** Whether voice mode overlay is active */
+  voiceMode?: boolean;
+  /** Called when mic button is tapped */
+  onVoiceModeToggle?: () => void;
   onSend: (message: string) => void;
-  /** Called when student taps "Start Another Session" in the summary card */
-  onStartAnother?: () => void;
   subjectId: string;
   subjectLabel: string;
   /** Parent strand label — used for the context banner */
@@ -59,7 +58,7 @@ function SubjectWelcomeState({
       <div className="flex flex-col items-center gap-4 text-center max-w-lg">
         {/* Icon */}
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-glow">
-          <span className="material-symbols-outlined text-3xl text-inverse">smart_toy</span>
+          <span className="material-symbols-outlined text-3xl text-inverse">auto_awesome</span>
         </div>
 
         {/* Greeting + subject name + tagline */}
@@ -107,15 +106,15 @@ export function ChatPanel({
   messages,
   isStreaming,
   isLoadingSession,
-  isEnded = false,
+  voiceMode = false,
+  onVoiceModeToggle,
   onSend,
-  onStartAnother,
   subjectId,
   subjectLabel,
   strandLabel,
   subStrandLabel,
   studentName,
-  sessionStartedAt,
+  _sessionStartedAt,
 }: ChatPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const isEmpty = messages.length === 0;
@@ -133,17 +132,25 @@ export function ChatPanel({
   const showLoadingSkeleton = isLoadingSession && isEmpty;
 
   return (
-    <section className="relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface/60">
+    <section className="relative flex flex-1 flex-col overflow-hidden">
+      {/* Mobile Sticky Header for actions */}
+      {!isEmpty && (
+        <div className="flex xl:hidden items-center justify-between border-b border-border bg-surface/80 p-3 backdrop-blur-sm sticky top-0 z-10">
+          <div className="flex flex-col">
+            <span className="text-sm font-semibold text-foreground">
+              {subStrandLabel || subjectLabel}
+            </span>
+          </div>
+        </div>
+      )}
+
       {showLoadingSkeleton ? (
         /* ── Loading skeleton while session fetch is in-flight ─────────────── */
-        <div className="flex flex-1 flex-col gap-4 p-6 animate-pulse">
+        <div className="flex flex-1 flex-col gap-4 p-6">
           {[1, 0.7, 0.9, 0.5].map((w, i) => (
-            <div
+            <Skeleton
               key={i}
-              className={cn(
-                'h-4 rounded-full bg-raised',
-                i % 2 === 0 ? 'max-w-2xl' : 'max-w-lg self-end',
-              )}
+              className={cn('h-4 rounded-full', i % 2 === 0 ? 'max-w-2xl' : 'max-w-lg self-end')}
               style={{ width: `${w * 100}%` }}
             />
           ))}
@@ -160,7 +167,7 @@ export function ChatPanel({
         /* ── Substrand selected but no messages (edge case) ── */
         <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-glow">
-            <span className="material-symbols-outlined text-3xl text-inverse">smart_toy</span>
+            <span className="material-symbols-outlined text-3xl text-inverse">auto_awesome</span>
           </div>
           <div className="text-center">
             <h2 className="text-xl font-bold text-foreground sm:text-2xl">{subStrandLabel}</h2>
@@ -194,30 +201,17 @@ export function ChatPanel({
                 />
               );
             })}
-
-            {isStreaming && messages[messages.length - 1]?.role !== 'assistant' && (
-              <TypingIndicator />
-            )}
           </div>
         </div>
       )}
 
-      {/* ── Session summary card (shown after "End Session") ── */}
-      {isEnded && (
-        <div className="absolute inset-x-0 bottom-20 z-10 overflow-y-auto px-4 py-4">
-          <SessionSummaryCard
-            subjectLabel={subjectLabel}
-            strandLabel={strandLabel}
-            subStrandLabel={subStrandLabel}
-            sessionStartedAt={sessionStartedAt ?? null}
-            messageCount={messages.length}
-            onStartAnother={onStartAnother ?? (() => undefined)}
-          />
-        </div>
-      )}
-
       {/* ── Input bar ─────────────────────────────────────── */}
-      <ChatInput onSend={onSend} isLoading={isStreaming} isEnded={isEnded} />
+      <ChatInput
+        onSend={onSend}
+        isLoading={isStreaming}
+        voiceMode={voiceMode}
+        onVoiceModeToggle={onVoiceModeToggle}
+      />
     </section>
   );
 }

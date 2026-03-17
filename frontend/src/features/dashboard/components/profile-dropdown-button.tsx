@@ -17,18 +17,22 @@ import { useProfile } from '@/features/profile/hooks/useProfile';
 interface ProfileDropdownButtonProps {
   /** Controls the avatar button size. */
   size?: 'sm' | 'md';
+  customTrigger?: React.ReactNode;
+  className?: string;
 }
 
-export function ProfileDropdownButton({ size = 'md' }: ProfileDropdownButtonProps) {
+export function ProfileDropdownButton({
+  size = 'md',
+  customTrigger,
+  className,
+}: ProfileDropdownButtonProps) {
   const [open, setOpen] = useState(false);
-  const btnRef = useRef<HTMLButtonElement>(null);
+  const btnRef = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const { data: profile } = useProfile();
   const signOut = useAuthStore((s) => s.signOut);
 
-  const initials = profile
-    ? `${profile.firstName?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase() || '?'
-    : '…';
+  const initials = profile ? (profile.firstName?.[0] ?? '?').toUpperCase() : '…';
 
   const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
 
@@ -129,22 +133,44 @@ export function ProfileDropdownButton({ size = 'md' }: ProfileDropdownButtonProp
   return (
     <>
       {/* Avatar button */}
-      <button
-        ref={btnRef}
-        type="button"
-        aria-label="Open profile menu"
-        aria-expanded={open}
-        aria-haspopup="true"
-        onClick={openMenu}
-        className={cn(
-          'flex items-center justify-center rounded-full font-bold backdrop-blur-sm',
-          'bg-primary/20 text-primary ring-2 ring-primary/30',
-          'transition-all hover:bg-primary/30 hover:ring-primary/50 active:scale-95',
-          btnSize,
-        )}
-      >
-        {initials}
-      </button>
+      {customTrigger ? (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label="Open profile menu"
+          aria-expanded={open}
+          aria-haspopup="true"
+          onClick={openMenu}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openMenu();
+            }
+          }}
+          ref={btnRef as React.Ref<HTMLDivElement>}
+          className={cn('cursor-pointer', className)}
+        >
+          {customTrigger}
+        </div>
+      ) : (
+        <button
+          ref={btnRef as React.Ref<HTMLButtonElement>}
+          type="button"
+          aria-label="Open profile menu"
+          aria-expanded={open}
+          aria-haspopup="true"
+          onClick={openMenu}
+          className={cn(
+            'flex items-center justify-center rounded-full font-bold backdrop-blur-sm',
+            'bg-primary/20 text-primary ring-2 ring-primary/30',
+            'transition-all hover:bg-primary/30 hover:ring-primary/50 active:scale-95',
+            btnSize,
+            className,
+          )}
+        >
+          {initials}
+        </button>
+      )}
 
       {/* Portal renders the panel into document.body, escaping all stacking contexts */}
       {createPortal(panel, document.body)}

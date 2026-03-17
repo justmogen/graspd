@@ -25,7 +25,7 @@
 
 /* Brand gradient text (Indigo → Sky) */
 .gradient-text {
-  background: linear-gradient(135deg, #6467f2 0%, #38BDF8 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent-blue) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -33,27 +33,7 @@
 
 /* Brand gradient background */
 .gradient-primary {
-  background: linear-gradient(135deg, #6467f2 0%, #38BDF8 100%);
-}
-
-/* Button gradient (Indigo → Purple) */
-.gradient-button {
-  background: linear-gradient(135deg, #6467f2 0%, #8B5CF6 100%);
-}
-
-/* Surface gradient (subtle brand tint for light-mode cards) */
-.gradient-surface {
-  background: linear-gradient(
-    180deg,
-    rgba(100, 103, 242, 0.04) 0%,
-    rgba(100, 103, 242, 0.01) 100%
-  );
-}
-
-/* Focus ring — consistent across all interactive elements */
-.focus-ring {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--g-bg), 0 0 0 4px #6467f2;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent-blue) 100%);
 }
 
 /* Glassmorphism card — reusable panel with heavy blur + decorative shadow */
@@ -70,8 +50,13 @@
 }
 
 /* ── Scrollbar (Chromium + Firefox) ──────────────────────────── */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
 ::-webkit-scrollbar-thumb {
   background: var(--g-scroll);
   border-radius: 999px;
@@ -86,28 +71,4 @@
     scrollbar-width: thin;
     scrollbar-color: var(--g-scroll) transparent;
   }
-}
-
-
-/* Hide scrollbar while preserving scroll functionality (e.g. grade strip) */
-.scrollbar-hide {
-  -ms-overflow-style: none;  /* IE / Edge */
-  /* Firefox may support scrollbar-width:none; include it only when supported */
-}
-@supports (scrollbar-width: none) {
-  .scrollbar-hide {
-    scrollbar-width: none;     /* Firefox   */
-  }
-}
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;             /* Chrome / Safari / Opera */
-}
-
-/**
- * Fades out the right edge of a horizontally-scrollable strip to indicate
- * that more content exists off-screen (e.g., the grade card carousel).
- * Uses the same glass-heavy token as glass-card so it blends seamlessly.
- */
-.scroll-fade-right {
-  background: linear-gradient(to left, var(--g-glass-heavy), transparent);
 }

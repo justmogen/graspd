@@ -53,11 +53,14 @@ interface TutoringState {
   sessionStartedAt: Date;
   /** True after the student explicitly ends the session (disables input). */
   isEnded: boolean;
+  /** Whether voice mode is active */
+  voiceMode: boolean;
 
   setSubject: (subject: string) => void;
   setMode: (mode: 'deep_dive' | 'quickfire') => void;
   setSessionId: (id: string | null) => void;
   setIsEnded: (ended: boolean) => void;
+  toggleVoiceMode: () => void;
   restoreSession: (id: string) => Promise<void>;
   selectSubject: (subjectId: string) => Promise<void>;
   selectTopic: (subStrandId: string, subStrandLabel: string, strandLabel: string) => Promise<void>;
@@ -122,6 +125,7 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   isLoadingSession: false,
   sessionStartedAt: new Date(),
   isEnded: false,
+  voiceMode: false,
 
   setSubject: (subject) => {
     const { subject: prev } = get();
@@ -141,6 +145,8 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   setSessionId: (id) => set({ sessionId: id }),
 
   setIsEnded: (ended) => set({ isEnded: ended }),
+
+  toggleVoiceMode: () => set((state) => ({ voiceMode: !state.voiceMode })),
 
   restoreSession: async (id: string) => {
     // Serve from cache if already fetched this page lifetime

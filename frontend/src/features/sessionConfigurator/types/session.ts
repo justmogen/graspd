@@ -1,4 +1,4 @@
-export type SessionModeId = 'quickfire' | 'deep-dive' | 'mock-exam' | 'general';
+export type SessionModeId = 'quickfire' | 'deep-dive' | 'mock-exam';
 
 export type AccentColor = 'blue' | 'coral' | 'green' | 'amber';
 
@@ -47,13 +47,5 @@ export const SESSION_MODES: SessionMode[] = [
     description:
       'Full exam simulation — timed, no hints, and graded. See exactly how you would score before exam day.',
     accentColor: 'green',
-  },
-  {
-    id: 'general',
-    title: 'General Chat',
-    icon: 'forum',
-    description:
-      'Ask anything, explore freely. Get a concept explained, get feedback on an essay, or just think through confusing ideas.',
-    accentColor: 'amber',
   },
 ];
