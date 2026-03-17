@@ -1,4 +1,3 @@
-import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import { Readable } from 'node:stream';
 import { stripMarkdownForTts } from '../../lib/strip-markdown-for-tts.ts';
 import { AppError } from '../../lib/AppError.ts';
@@ -29,16 +28,10 @@ export interface TtsOptions {
   style?: number;
 }
 
-/* ─── ElevenLabs client (lazy singleton) ───────────────────────── */
+/* ─── ElevenLabs configuration ─────────────────────────────────── */
 
-let _elClient: ElevenLabsClient | null = null;
-
-function getElevenLabsClient(): ElevenLabsClient | null {
-  if (_elClient) return _elClient;
-  const apiKey = process.env.ELEVENLABS_API_KEY;
-  if (!apiKey) return null;
-  _elClient = new ElevenLabsClient({ apiKey });
-  return _elClient;
+function getElevenLabsApiKey(): string | null {
+  return process.env.ELEVENLABS_API_KEY ?? null;
 }
 
 /* ─── Groq Orpheus TTS ─────────────────────────────────────────── */
@@ -148,41 +141,45 @@ async function elevenLabsTts(
   voiceId: string,
   style: number,
 ): Promise<{ stream: Readable; contentType: string }> {
-  const client = getElevenLabsClient();
-  if (!client) throw new Error('ElevenLabs not configured');
+  const apiKey = getElevenLabsApiKey();
+  if (!apiKey) throw new Error('ElevenLabs not configured');
 
   console.log(`[tts] ElevenLabs: voice=${voiceId}, text="${text.slice(0, 60)}…"`);
 
-  const audioStream = await client.textToSpeech.stream(voiceId, {
-    text,
-    modelId: 'eleven_multilingual_v2',
-    outputFormat: 'mp3_44100_128',
-    voiceSettings: {
-      stability: 0.5,
-      similarityBoost: 0.75,
-      style,
-      useSpeakerBoost: true,
+  const res = await fetch(
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream`,
+    {
+      method: 'POST',
+      headers: {
+        'xi-api-key': apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text,
+        model_id: 'eleven_multilingual_v2',
+        output_format: 'mp3_44100_128',
+        voice_settings: {
+          stability: 0.5,
+          similarity_boost: 0.75,
+          style,
+          use_speaker_boost: true,
+        },
+      }),
     },
-  });
+  );
 
-  const readable = new Readable({ read() {} });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => 'unknown');
+    throw new AppError(502, 'PIPELINE_ERROR', `ElevenLabs TTS error: ${res.status} ${errText}`);
+  }
 
-  void (async () => {
-    try {
-      let bytes = 0;
-      for await (const chunk of audioStream) {
-        readable.push(chunk);
-        bytes += chunk.length;
-      }
-      console.log(`[tts] ElevenLabs stream complete: ${bytes} bytes`);
-      readable.push(null);
-    } catch (err) {
-      console.error(`[tts] ElevenLabs stream error:`, err instanceof Error ? err.message : err);
-      readable.destroy(err instanceof Error ? err : new Error(String(err)));
-    }
-  })();
+  const audio = Buffer.from(await res.arrayBuffer());
 
-  return { stream: readable, contentType: 'audio/mpeg' };
+  console.log(`[tts] ElevenLabs stream complete: ${audio.length} bytes`);
+  return {
+    stream: Readable.from(audio),
+    contentType: 'audio/mpeg',
+  };
 }
 
 /* ─── Public: generate speech with automatic fallback ──────────── */
@@ -207,14 +204,13 @@ export async function generateSpeech(
   const style = options.style ?? 0.3;
 
   // Try ElevenLabs first
-  if (getElevenLabsClient()) {
+  if (getElevenLabsApiKey()) {
     try {
       const voiceId = options.voiceId ?? VOICES.default;
       return await elevenLabsTts(clean, voiceId, style);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'unknown';
       console.warn(`[tts] ElevenLabs failed, falling back to Groq: ${msg}`);
-      _elClient = null;
     }
   }
 

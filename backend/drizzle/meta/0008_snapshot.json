@@ -1,5 +1,5 @@
 {
-  "id": "adf793a8-a99d-4c57-8330-d0768902a747",
+  "id": "7e611658-d9aa-4ebe-ba31-288593f304d0",
   "prevId": "ae4f222a-a171-40e9-8353-facbb9e1fd65",
   "version": "7",
   "dialect": "postgresql",
@@ -1005,8 +1005,8 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
-    "public.lesson_plans": {
-      "name": "lesson_plans",
+    "public.student_workspaces": {
+      "name": "student_workspaces",
       "schema": "",
       "columns": {
         "id": {
@@ -1016,116 +1016,23 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "user_id": {
-          "name": "user_id",
+        "student_id": {
+          "name": "student_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "title": {
-          "name": "title",
+        "name": {
+          "name": "name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "subject": {
-          "name": "subject",
-          "type": "subject",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "grade": {
-          "name": "grade",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "term": {
-          "name": "term",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "week": {
-          "name": "week",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lesson_number": {
-          "name": "lesson_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "strand": {
-          "name": "strand",
+        "description": {
+          "name": "description",
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "sub_strand": {
-          "name": "sub_strand",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "specific_learning_outcomes": {
-          "name": "specific_learning_outcomes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "key_competencies": {
-          "name": "key_competencies",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "values": {
-          "name": "values",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pcis": {
-          "name": "pcis",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "learning_experiences": {
-          "name": "learning_experiences",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "assessment_rubric": {
-          "name": "assessment_rubric",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duration_minutes": {
-          "name": "duration_minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "default": 40
-        },
-        "resources_needed": {
-          "name": "resources_needed",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
         },
         "created_at": {
           "name": "created_at",
@@ -1143,11 +1050,11 @@
         }
       },
       "indexes": {
-        "idx_lesson_plans_user_id": {
-          "name": "idx_lesson_plans_user_id",
+        "idx_workspaces_student_id": {
+          "name": "idx_workspaces_student_id",
           "columns": [
             {
-              "expression": "user_id",
+              "expression": "student_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1158,17 +1065,11 @@
           "method": "btree",
           "with": {}
         },
-        "idx_lesson_plans_user_subject": {
-          "name": "idx_lesson_plans_user_subject",
+        "idx_workspaces_created_at": {
+          "name": "idx_workspaces_created_at",
           "columns": [
             {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "subject",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1180,7 +1081,210 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "student_workspaces_student_id_student_profiles_user_id_fk": {
+          "name": "student_workspaces_student_id_student_profiles_user_id_fk",
+          "tableFrom": "student_workspaces",
+          "tableTo": "student_profiles",
+          "columnsFrom": [
+            "student_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.workspace_chat_messages": {
+      "name": "workspace_chat_messages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_references": {
+          "name": "source_references",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_workspace_messages_workspace_id": {
+          "name": "idx_workspace_messages_workspace_id",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_workspace_messages_created_at": {
+          "name": "idx_workspace_messages_created_at",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "workspace_chat_messages_workspace_id_student_workspaces_id_fk": {
+          "name": "workspace_chat_messages_workspace_id_student_workspaces_id_fk",
+          "tableFrom": "workspace_chat_messages",
+          "tableTo": "student_workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.workspace_sources": {
+      "name": "workspace_sources",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_name": {
+          "name": "source_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_text": {
+          "name": "content_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_workspace_sources_workspace_id": {
+          "name": "idx_workspace_sources_workspace_id",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "workspace_sources_workspace_id_student_workspaces_id_fk": {
+          "name": "workspace_sources_workspace_id_student_workspaces_id_fk",
+          "tableFrom": "workspace_sources",
+          "tableTo": "student_workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

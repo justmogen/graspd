@@ -15,9 +15,16 @@ import * as contentSchema from './schema.ts';
 import * as studentSchema from './student-profile.schema.ts';
 import * as sessionSchema from './session.schema.ts';
 import * as lessonPlanSchema from './lesson-plan.schema.ts';
+import * as workspaceSchema from './workspace.schema.ts';
 
 // Merge both domain schemas so Drizzle query builder knows all tables.
-const schema = { ...contentSchema, ...studentSchema, ...sessionSchema, ...lessonPlanSchema };
+const schema = {
+  ...contentSchema,
+  ...studentSchema,
+  ...sessionSchema,
+  ...lessonPlanSchema,
+  ...workspaceSchema,
+};
 
 if (!process.env.DATABASE_URL) {
   throw new Error('[db/] DATABASE_URL environment variable is not set.');

@@ -14,7 +14,7 @@ export async function requireOnboarding() {
   const { data } = await supabase.auth.getSession();
   if (!data.session) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error
-    throw redirect({ to: '/auth' });
+    throw redirect({ to: '/auth', params: {} });
   }
 
   try {
@@ -50,7 +50,7 @@ export async function requireProfile() {
       }
       if (err.status === 404) {
         // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw redirect({ to: '/onBoardingForm' });
+        throw redirect({ to: '/onBoardingForm', params: {} });
       }
     }
     // Unknown error — bounce to auth

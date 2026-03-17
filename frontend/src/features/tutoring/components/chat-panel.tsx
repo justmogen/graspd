@@ -21,7 +21,6 @@ import type { SubjectWelcome } from '../data';
 import { ChatMessage } from './chat-message';
 import { ChatInput } from './chat-input';
 import { StrandContextBanner } from './strand-context-banner';
-import { Skeleton } from '@/components/ui/skeleton';
 
 interface ChatPanelProps {
   messages: ChatMessageType[];
@@ -114,7 +113,6 @@ export function ChatPanel({
   strandLabel,
   subStrandLabel,
   studentName,
-  _sessionStartedAt,
 }: ChatPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const isEmpty = messages.length === 0;
@@ -130,6 +128,7 @@ export function ChatPanel({
   // Subject-level empty state (no substrand selected, no messages yet)
   const showSubjectWelcome = isEmpty && !subStrandLabel && !isLoadingSession;
   const showLoadingSkeleton = isLoadingSession && isEmpty;
+  const skeletonWidthClasses = ['w-full', 'w-[70%]', 'w-[90%]', 'w-1/2'] as const;
 
   return (
     <section className="relative flex flex-1 flex-col overflow-hidden">
@@ -146,12 +145,15 @@ export function ChatPanel({
 
       {showLoadingSkeleton ? (
         /* ── Loading skeleton while session fetch is in-flight ─────────────── */
-        <div className="flex flex-1 flex-col gap-4 p-6">
-          {[1, 0.7, 0.9, 0.5].map((w, i) => (
-            <Skeleton
+        <div className="flex flex-1 flex-col gap-4 p-6 animate-pulse">
+          {skeletonWidthClasses.map((widthClass, i) => (
+            <div
               key={i}
-              className={cn('h-4 rounded-full', i % 2 === 0 ? 'max-w-2xl' : 'max-w-lg self-end')}
-              style={{ width: `${w * 100}%` }}
+              className={cn(
+                'h-4 rounded-full bg-raised',
+                widthClass,
+                i % 2 === 0 ? 'max-w-2xl' : 'max-w-lg self-end',
+              )}
             />
           ))}
         </div>

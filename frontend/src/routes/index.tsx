@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
  * Acts as a smart redirect based on auth + profile state:
  *   1. No Supabase session         → /auth
  *   2. Session but no profile (404) → /onBoardingForm
- *   3. Session + profile (200)      → /sessionConfig
+ *   3. Session + profile (200)      → /dashboard
  */
 export const Route = createFileRoute('/')({
   beforeLoad: async () => {
@@ -25,7 +25,7 @@ export const Route = createFileRoute('/')({
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw redirect({ to: '/onBoardingForm' });
+        throw redirect({ to: '/onBoardingForm', params: {} });
       }
       throw err;
     }

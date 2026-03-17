@@ -61,29 +61,8 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1773560005630,
-      "tag": "0008_curly_blizzard",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1773575538345,
-      "tag": "0009_lesson_plan_scheduled_at",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1773650000000,
-      "tag": "0010_lesson_plan_type",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1773660000000,
-      "tag": "0011_drop_unused_columns",
+      "when": 1773772134333,
+      "tag": "0008_faulty_roulette",
       "breakpoints": true
     }
   ]
