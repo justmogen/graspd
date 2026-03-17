@@ -188,7 +188,7 @@ export async function deleteSession(userId: string, sessionId: string) {
     .limit(1);
 
   if (!session) {
-    throw new AppError('Session not found', 404);
+    throw AppError.notFound('Session not found.');
   }
 
   // Delete associated chat messages first (assuming no cascade set up or to ensure clean)
