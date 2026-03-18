@@ -1,16 +1,25 @@
-import { useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { useSearch, useNavigate } from '@tanstack/react-router';
+import {
+  BookOpen as SubjectsIcon,
+  MessageSquare as ChatIcon,
+  History as HistoryIcon,
+} from 'lucide-react';
 
-import { NavBar } from '@/features/dashboard/components/nav-bar';
 import { useTutoringStore } from './store/tutoring-store';
 import { useUserStore } from '@/stores/user-store';
 import { SUBJECTS } from './types';
+import { cn } from '@/lib/cn';
+import { NavBar } from '@/components/shared/nav-bar';
 
 import { SubjectSidebar } from './components/subject-sidebar';
 import { ChatPanel } from './components/chat-panel';
 import { SessionHistoryPanel } from './components/session-history-panel';
 import { VoiceAmbientHud } from './components/voice-ambient/voice-ambient-hud';
+
+/* ─── Mobile tab type ──────────────────────────────────────── */
+type MobileTab = 'subjects' | 'chat' | 'history';
 
 /* ─── Component ─────────────────────────────────────────────── */
 
@@ -26,12 +35,13 @@ export default function TutoringPage() {
     sessionStartedAt,
     voiceMode,
     setMode,
-    setSessionId,
     toggleVoiceMode,
     restoreSession,
     selectSubject,
     selectTopic,
     sendMessage,
+    editAndResendMessage,
+    stopStreaming,
   } = useTutoringStore(
     useShallow((s) => ({
       subject: s.subject,
@@ -44,130 +54,169 @@ export default function TutoringPage() {
       sessionStartedAt: s.sessionStartedAt,
       voiceMode: s.voiceMode,
       setMode: s.setMode,
-      setSessionId: s.setSessionId,
       toggleVoiceMode: s.toggleVoiceMode,
       restoreSession: s.restoreSession,
       selectSubject: s.selectSubject,
       selectTopic: s.selectTopic,
       sendMessage: s.sendMessage,
+      editAndResendMessage: s.editAndResendMessage,
+      stopStreaming: s.stopStreaming,
     })),
   );
 
   const {
-    sessionId = null,
+    sessionId: urlSessionId = null,
     subject: subjectParam,
     mode: modeParam,
   } = useSearch({ from: '/tutoring/' });
 
-  // Grade and name come from the shared user store (synced once in __root.tsx)
+  const navigate = useNavigate();
   const grade = useUserStore((s) => s.grade ?? 7);
   const studentName = useUserStore((s) => s.firstName);
+  const storeSessionId = useTutoringStore((s) => s.sessionId);
 
-  // ── Effects ──────────────────────────────────────────────────────────────────
+  // Mobile tab state
+  const [mobileTab, setMobileTab] = useState<MobileTab>('chat');
 
-  // Sync URL subject → store (guards against clearing messages for same subject).
+  // ── Effect 1: URL sessionId → restore session ──────────────────────────
+  const prevUrlSessionRef = useRef<string | null>(null);
   useEffect(() => {
-    // Only update store if URL param has changed and is different from store state
-    // This prevents race conditions where the store updates first and effect reverts it
-    if (subjectParam && subjectParam !== subject) {
-      void selectSubject(subjectParam);
+    if (urlSessionId && urlSessionId !== prevUrlSessionRef.current) {
+      prevUrlSessionRef.current = urlSessionId;
+      void restoreSession(urlSessionId);
+    } else if (!urlSessionId && prevUrlSessionRef.current) {
+      prevUrlSessionRef.current = null;
     }
-  }, [subjectParam, subject, selectSubject]);
+  }, [urlSessionId, restoreSession]);
 
-  // Sync URL mode → store.
+  // ── Effect 2: Store sessionId → URL sync ───────────────────────────────
+  useEffect(() => {
+    if (!storeSessionId) return;
+    if (storeSessionId === urlSessionId) return;
+    prevUrlSessionRef.current = storeSessionId;
+    void navigate({
+      to: '/tutoring',
+      search: { sessionId: storeSessionId, subject },
+    });
+  }, [storeSessionId, urlSessionId, navigate, subject]);
+
+  // ── Effect 3: URL mode → store ─────────────────────────────────────────
   useEffect(() => {
     if (modeParam === 'deep_dive' || modeParam === 'quickfire') {
       setMode(modeParam);
     }
   }, [modeParam, setMode]);
 
-  // On first load: if URL has a sessionId, restore it; otherwise create a
-  // subject-level session so the student lands in an active workspace.
+  // ── Init ───────────────────────────────────────────────────────────────
   const didInitRef = useRef(false);
   useEffect(() => {
     if (didInitRef.current) return;
     didInitRef.current = true;
-    if (sessionId) {
-      void restoreSession(sessionId);
-    } else {
-      // First visit from session configurator — create subject-level session
-      void selectSubject(subject);
+    if (!urlSessionId) {
+      selectSubject(subjectParam ?? subject);
     }
-  }, [sessionId, restoreSession, subject, selectSubject]);
+  }, [urlSessionId, subjectParam, subject, selectSubject]);
 
-  // Clear store sessionId when leaving the page.
-  useEffect(() => {
-    return () => setSessionId(null);
-  }, [setSessionId]);
-
-  // Keep URL in sync with store (after selectTopic/selectSubject creates a session).
-  const navigate = useNavigate();
-  const storeSessionId = useTutoringStore((s) => s.sessionId);
-  useEffect(() => {
-    // If we have a stored session, but the current URL subject doesn't match the
-    // store's subject (e.g. user just clicked a new subject), don't revert the URL
-    // to the old session. Wait for the store to update to the new subject.
-    if (subjectParam && subject !== subjectParam) return;
-
-    if (!storeSessionId) return;
-    if (sessionId === storeSessionId) return;
-    void navigate({ to: '/tutoring', search: { sessionId: storeSessionId, subject } });
-  }, [storeSessionId, navigate, sessionId, subject, subjectParam]);
-
-  // ── Derived ──────────────────────────────────────────────────────────────────
-
+  // ── Derived ────────────────────────────────────────────────────────────
   const subjectLabel = SUBJECTS.find((s) => s.id === subject)?.label ?? subject;
+
+  // ── Mobile tabs config ─────────────────────────────────────────────────
+  const tabs: { key: MobileTab; label: string; icon: React.ElementType }[] = [
+    { key: 'subjects', label: 'Subjects', icon: SubjectsIcon },
+    { key: 'chat', label: 'Chat', icon: ChatIcon },
+    { key: 'history', label: 'History', icon: HistoryIcon },
+  ];
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
-      <NavBar />
+      {/* ── Global Header ─────────────────────────────── */}
+      <NavBar title={subjectLabel} />
 
-      <main className="flex flex-1 gap-0 overflow-hidden bg-background">
-        {/* Left sidebar — subject + topic tree */}
+      {/* ── Mobile tab bar (top, underline style) ──────────── */}
+      <nav className="flex lg:hidden shrink-0 border-b border-border/40 bg-background">
+        {tabs.map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setMobileTab(key)}
+            className={cn(
+              'relative flex flex-1 items-center justify-center gap-1.5 py-2.5 text-[12px] font-semibold transition-colors',
+              mobileTab === key ? 'text-primary' : 'text-muted hover:text-foreground',
+            )}
+          >
+            <Icon className="w-4 h-4" strokeWidth={mobileTab === key ? 2.5 : 2} />
+            <span>{label}</span>
+            {/* Active underline */}
+            {mobileTab === key && (
+              <span className="absolute bottom-0 left-1/4 right-1/4 h-[2px] rounded-full bg-primary" />
+            )}
+          </button>
+        ))}
+      </nav>
+
+      {/* ── Main 3-column content ──────────────────────────── */}
+      <div className="flex flex-1 flex-row overflow-hidden">
+        {/* Left sidebar */}
         <SubjectSidebar
           activeSubjectId={subjectParam ?? subject}
           activeSubStrandId={activeSubStrandId}
           grade={grade}
+          className={cn(mobileTab === 'subjects' ? 'flex' : 'hidden lg:flex')}
           onSubjectSelect={(newSubject) => {
-            // Only navigate URL - let the effect handle the store update
-            const currentSubject = subjectParam ?? subject;
-            if (newSubject !== currentSubject) {
-              void navigate({ to: '/tutoring', search: { subject: newSubject, mode: modeParam } });
-            }
+            selectSubject(newSubject);
+            void navigate({
+              to: '/tutoring',
+              search: { subject: newSubject, mode: modeParam },
+            });
+            setMobileTab('chat');
           }}
           onTopicSelect={(sub, strand) => {
             void selectTopic(sub.id, sub.label, strand.label);
+            setMobileTab('chat');
           }}
         />
 
         {/* Center chat */}
-        <ChatPanel
-          messages={messages}
-          isStreaming={isStreaming}
-          isLoadingSession={isLoadingSession}
-          voiceMode={voiceMode}
-          onVoiceModeToggle={toggleVoiceMode}
-          onSend={(text) => {
-            void sendMessage(text);
-          }}
-          subjectId={subject}
-          subjectLabel={subjectLabel}
-          strandLabel={activeStrandLabel}
-          subStrandLabel={activeSubStrandLabel}
-          studentName={studentName}
-          sessionStartedAt={sessionStartedAt}
-        />
+        <main
+          className={cn(
+            'flex flex-1 overflow-hidden',
+            mobileTab === 'chat' ? 'flex' : 'hidden lg:flex',
+          )}
+        >
+          <ChatPanel
+            messages={messages}
+            isStreaming={isStreaming}
+            isLoadingSession={isLoadingSession}
+            voiceMode={voiceMode}
+            onVoiceModeToggle={toggleVoiceMode}
+            onSend={(text) => {
+              void sendMessage(text);
+            }}
+            onEdit={(id, text) => {
+              void editAndResendMessage(id, text);
+            }}
+            onStop={stopStreaming}
+            subjectId={subject}
+            subjectLabel={subjectLabel}
+            strandLabel={activeStrandLabel}
+            subStrandLabel={activeSubStrandLabel}
+            studentName={studentName}
+            sessionStartedAt={sessionStartedAt}
+          />
+        </main>
 
-        {/* Right panel */}
+        {/* Right history panel */}
         <SessionHistoryPanel
           subjectId={subject}
           activeSubStrandId={activeSubStrandId}
           activeSubStrandLabel={activeSubStrandLabel}
+          className={cn(mobileTab === 'history' ? 'flex' : 'hidden lg:flex')}
+          onSessionSelect={() => setMobileTab('chat')}
         />
-      </main>
 
-      {/* Voice mode ambient HUD — non-blocking floating interface */}
-      {voiceMode && <VoiceAmbientHud onClose={toggleVoiceMode} />}
+        {/* Voice mode */}
+        {voiceMode && <VoiceAmbientHud onClose={toggleVoiceMode} />}
+      </div>
     </div>
   );
 }

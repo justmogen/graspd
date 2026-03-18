@@ -16,7 +16,7 @@
  *   SectionCard, Toggle, SettingRow  → section-card.tsx / settings-toggle.tsx
  */
 
-import { NavBar } from '@/features/dashboard/components/nav-bar';
+import { NavBar } from '@/components/shared/nav-bar';
 
 import { ProfileCard } from './profile-card';
 import { SubscriptionCard } from './subscription-card';
@@ -28,7 +28,7 @@ import { SettingsFooter } from './settings-footer';
 export function SettingsPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <NavBar />
+      <NavBar title="Settings" />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 lg:max-w-7xl lg:px-16 lg:py-12">
         {/* ── Page Header ── */}

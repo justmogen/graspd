@@ -1,17 +1,7 @@
 /**
  * Generic RAG streaming client — shared across all AI features.
  *
- * Tutoring, Quickfire and any future intent-based features
- * all call the same POST /api/rag/ask endpoint. This module decouples the
- * streaming logic from individual feature stores so each store only needs
- * to supply callbacks and the RAG layer handles HTTPStreaming.
- *
- * Usage in a feature store:
- *   await streamRagAsk(payload, {
- *     onToken: (chunk) => appendToLastMessage(chunk),
- *     onError: (msg)  => replaceLastMessageWith(msg),
- *     onDone:  ()     => set({ isStreaming: false }),
- *   });
+ * Supports AbortSignal for cancelling in-flight streams (stop button).
  */
 
 import { apiStream } from '@/lib/api-client';
@@ -42,20 +32,25 @@ export interface RagStreamCallbacks {
  * Opens a streaming connection to POST /api/rag/ask and relays each token
  * via `onToken`, then calls `onDone` when the stream closes.
  *
- * On any error, calls `onError` with a user-facing message and still
- * calls `onDone` so callers can always reset their loading state.
+ * Pass an AbortSignal to enable cancellation (e.g. stop streaming button).
  */
 export async function streamRagAsk(
   payload: RagAskPayload,
   { onToken, onError, onDone }: RagStreamCallbacks,
+  signal?: AbortSignal,
 ): Promise<void> {
   try {
-    const stream = apiStream('/rag/ask', payload);
+    const stream = apiStream('/rag/ask', payload, undefined, signal);
     for await (const chunk of stream) {
       onToken(chunk);
     }
-  } catch {
-    onError('Sorry, something went wrong. Please try again.');
+  } catch (err) {
+    // Don't show error for user-initiated aborts
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      // Intentional cancellation — no error message
+    } else {
+      onError('Sorry, something went wrong. Please try again.');
+    }
   } finally {
     onDone();
   }

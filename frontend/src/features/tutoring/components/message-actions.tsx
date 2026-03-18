@@ -1,8 +1,5 @@
 /**
- * MessageActions
- *
- * Action toolbar below AI message bubbles. Transforms passive reading into
- * interactive engagement.
+ * Action toolbar below AI message bubbles.
  *
  * Visibility logic:
  *   - Last AI message:  actions are ALWAYS visible (no hover needed)
@@ -11,7 +8,6 @@
  *
  * Actions:
  *   📝 Note         — bookmark message (backend coming soon)
- *   🔊 Read aloud   — SpeechSynthesis, no backend
  *   😕 I don't get it — sends follow-up via onSend
  *   👍 / 👎         — quality feedback (local state, backend soon)
  *   🔄 Explain differently — rephrases via onSend
@@ -21,54 +17,22 @@
  */
 
 import { useCallback, useState } from 'react';
+import { Bookmark, HelpCircle, ThumbsUp, ThumbsDown, RefreshCw } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { stripMarkdownForTts } from '@/lib/strip-markdown-for-tts';
 
 interface MessageActionsProps {
-  /** Raw markdown content of the AI message — used for Read Aloud */
-  content: string;
   /** Send a follow-up message on behalf of the user */
   onSend: (message: string) => void;
   /** Called when the student bookmarks this message as a note */
   onNote?: () => void;
   /** When true, actions are always visible (used for the latest AI message) */
   isLastMessage?: boolean;
-  className?: string;
 }
 
-export function MessageActions({
-  content,
-  onSend,
-  onNote,
-  isLastMessage = false,
-  className,
-}: MessageActionsProps) {
-  const [isSpeaking, setIsSpeaking] = useState(false);
+export function MessageActions({ onSend, onNote, isLastMessage = false }: MessageActionsProps) {
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
-  /** Mobile: tap to toggle visibility for non-last messages */
   const [mobileExpanded, setMobileExpanded] = useState(false);
-
-  /* ── Read aloud via browser SpeechSynthesis ──────────────── */
-  const handleReadAloud = useCallback(() => {
-    if (!('speechSynthesis' in window)) return;
-
-    if (isSpeaking) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
-      return;
-    }
-
-    const utterance = new SpeechSynthesisUtterance(stripMarkdownForTts(content));
-    utterance.rate = 0.95;
-    utterance.pitch = 1;
-    // Prefer an English voice — on most browsers the default is fine
-    utterance.lang = 'en-GB';
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    window.speechSynthesis.speak(utterance);
-  }, [content, isSpeaking]);
 
   /* ── Follow-up message shortcuts ────────────────────────── */
   const handleDontGetIt = useCallback(() => {
@@ -87,80 +51,55 @@ export function MessageActions({
 
   /* ── Feedback (no backend yet — optimistic local state) ─── */
   const handleFeedback = useCallback((vote: 'up' | 'down') => {
-    // Toggle: clicking again removes the vote
     setFeedback((prev) => (prev === vote ? null : vote));
-    // TODO: POST /api/sessions/:id/messages/:msgId/feedback when backend ready
   }, []);
 
   /* ── Note (no backend yet) ───────────────────────────────── */
   const handleNote = useCallback(() => {
-    // TODO: open notes panel / inline note editor
     if (onNote) onNote();
   }, [onNote]);
 
+  /* ── Visibility: always visible for last msg, toggle for older ── */
+  const isVisible = isLastMessage || mobileExpanded;
+
   return (
     <div
-      className={cn(
-        'flex flex-wrap items-center gap-1 pt-3 mt-1',
-        'border-t border-border/60',
-        'transition-opacity duration-150',
-        // Visibility logic:
-        // - Last message: always visible
-        // - Older messages: hidden until hover (desktop) or tap toggle (mobile)
-        isLastMessage
-          ? 'opacity-100'
-          : cn(
-              'opacity-0',
-              'group-hover/message:opacity-100', // desktop hover
-              mobileExpanded && 'opacity-100', // mobile tap
-            ),
-        className,
-      )}
+      className="flex flex-col items-start"
+      /* On mobile, tap the entire container to toggle older messages */
+      onClick={!isLastMessage && !mobileExpanded ? () => setMobileExpanded(true) : undefined}
+      onKeyDown={(e) => {
+        if (!isLastMessage && !mobileExpanded && (e.key === 'Enter' || e.key === ' ')) {
+          setMobileExpanded(true);
+        }
+      }}
+      role={!isLastMessage && !mobileExpanded ? 'button' : undefined}
+      tabIndex={!isLastMessage && !mobileExpanded ? 0 : undefined}
     >
-      {/* Mobile tap hint for older messages */}
-      {!isLastMessage && !mobileExpanded && (
-        <button
-          type="button"
-          onClick={() => setMobileExpanded(true)}
-          className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-muted hover:bg-raised lg:hidden"
-        >
-          <span className="material-symbols-outlined text-sm">touch_app</span>
-          <span>Tap for actions</span>
-        </button>
-      )}
-
-      {/* Actions — always render but hidden via parent opacity on non-last */}
+      {/* Action Bar */}
       <div
         className={cn(
-          'flex flex-wrap items-center gap-1',
-          !isLastMessage && !mobileExpanded && 'hidden lg:flex',
+          'inline-flex items-center gap-0.5 flex-wrap rounded-full border border-border/80 bg-surface/50 px-1.5 py-1 shadow-sm backdrop-blur-md transition-all duration-300',
+          isLastMessage
+            ? 'opacity-100 translate-y-0'
+            : isVisible
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-0 -translate-y-2 pointer-events-none lg:group-hover/message:opacity-100 lg:group-hover/message:translate-y-0 lg:group-hover/message:pointer-events-auto',
         )}
       >
         {/* Note */}
         <ActionButton
-          icon="sticky_note_2"
-          label="Save to Notebook"
+          icon={Bookmark}
+          label="Save"
           onClick={handleNote}
           title="Save this explanation to your Notebook Workspace"
         />
 
-        {/* Read aloud */}
-        <ActionButton
-          icon={isSpeaking ? 'stop_circle' : 'volume_up'}
-          label={isSpeaking ? 'Stop' : 'Read aloud'}
-          onClick={handleReadAloud}
-          active={isSpeaking}
-        />
-
         {/* I don't get it */}
-        <ActionButton icon="help" label="I don't get it" onClick={handleDontGetIt} />
-
-        {/* Divider */}
-        <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+        <ActionButton icon={HelpCircle} label="I don't get it" onClick={handleDontGetIt} />
 
         {/* Thumbs up */}
         <ActionButton
-          icon="thumb_up"
+          icon={ThumbsUp}
           label=""
           onClick={() => handleFeedback('up')}
           active={feedback === 'up'}
@@ -169,33 +108,33 @@ export function MessageActions({
 
         {/* Thumbs down */}
         <ActionButton
-          icon="thumb_down"
+          icon={ThumbsDown}
           label=""
           onClick={() => handleFeedback('down')}
           active={feedback === 'down'}
           title="This wasn't helpful"
         />
 
-        {/* Divider */}
-        <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
-
         {/* Explain differently */}
         <ActionButton
-          icon="refresh"
-          label="Explain differently"
+          icon={RefreshCw}
+          label="Rephrase"
           onClick={handleExplainDifferently}
           variant="accent"
         />
 
-        {/* Mobile collapse button */}
+        {/* Mobile collapse — only for expanded older messages */}
         {!isLastMessage && mobileExpanded && (
           <button
             type="button"
-            onClick={() => setMobileExpanded(false)}
-            className="ml-auto flex items-center justify-center rounded-lg p-1.5 text-muted hover:bg-raised lg:hidden"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMobileExpanded(false);
+            }}
+            className="ml-1 flex items-center justify-center rounded-full p-1.5 text-muted hover:bg-surface hover:text-foreground lg:hidden transition-colors"
             aria-label="Collapse actions"
           >
-            <span className="material-symbols-outlined text-sm">close</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider">✕</span>
           </button>
         )}
       </div>
@@ -206,7 +145,7 @@ export function MessageActions({
 /* ─── Reusable action button ─────────────────────────────────── */
 
 interface ActionButtonProps {
-  icon: string;
+  icon: React.ElementType;
   label: string;
   onClick: () => void;
   active?: boolean;
@@ -215,7 +154,7 @@ interface ActionButtonProps {
 }
 
 function ActionButton({
-  icon,
+  icon: Icon,
   label,
   onClick,
   active = false,
@@ -225,23 +164,22 @@ function ActionButton({
   return (
     <button
       type="button"
-      onClick={onClick}
-      title={title ?? label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      title={title || label}
+      aria-pressed={active}
       className={cn(
-        'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium',
-        'transition-all duration-fast select-none',
-        variant === 'default' && [
-          'text-muted hover:bg-raised hover:text-foreground',
-          active && 'bg-primary-muted text-primary hover:bg-primary-muted hover:text-primary',
-        ],
-        variant === 'accent' && [
-          'text-primary border border-primary/20 bg-primary-muted',
-          'hover:bg-primary hover:text-inverse hover:border-transparent',
-        ],
+        'group flex h-7 items-center gap-1 rounded-full px-2.5 text-[10px] font-semibold tracking-wide uppercase transition-all duration-200',
+        active
+          ? 'bg-primary/10 text-primary shadow-sm ring-1 ring-primary/20'
+          : 'text-muted hover:bg-surface hover:text-foreground hover:shadow-soft',
+        variant === 'accent' && !active && 'text-info hover:text-info hover:bg-info/10',
       )}
     >
-      <span className="material-symbols-outlined text-sm leading-none">{icon}</span>
-      {label && <span>{label}</span>}
+      <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+      {label && <span className="hidden sm:inline">{label}</span>}
     </button>
   );
 }

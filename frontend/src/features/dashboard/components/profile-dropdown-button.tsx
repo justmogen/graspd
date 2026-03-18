@@ -74,12 +74,13 @@ export function ProfileDropdownButton({
     <div
       ref={panelRef}
       className={cn(
-        'fixed z-9999 w-64',
-        'rounded-2xl border border-border bg-surface shadow-xl',
-        'transition-all duration-150 origin-top-right',
+        'fixed z-[9999] w-64',
+        'rounded-[24px] border border-border/60 bg-surface/85 backdrop-blur-2xl',
+        'shadow-[0_8px_30px_rgb(0,0,0,0.08)] ring-1 ring-border/20',
+        'transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] origin-top-right',
         open
-          ? 'pointer-events-auto scale-100 opacity-100'
-          : 'pointer-events-none scale-95 opacity-0',
+          ? 'pointer-events-auto scale-100 opacity-100 translate-y-0'
+          : 'pointer-events-none scale-95 opacity-0 -translate-y-2',
       )}
     >
       {/* Close icon at the top */}
@@ -95,12 +96,16 @@ export function ProfileDropdownButton({
       </div>
 
       {/* User info */}
-      <div className="px-4 pb-4 pt-1">
-        <p className="truncate text-sm font-bold text-foreground">{fullName || '—'}</p>
-        <p className="mt-0.5 truncate text-xs text-muted">{profile?.email ?? '—'}</p>
+      <div className="px-5 pb-3 pt-2">
+        <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+          {fullName || '—'}
+        </p>
+        <p className="mt-0.5 truncate text-[13px] font-medium text-muted">
+          {profile?.email ?? '—'}
+        </p>
       </div>
 
-      <div className="mx-4 h-px bg-border" />
+      <div className="mx-4 h-px bg-border/40" />
 
       {/* Actions */}
       <div className="flex flex-col gap-1 p-3">
@@ -108,22 +113,36 @@ export function ProfileDropdownButton({
           to="/profile"
           onClick={() => setOpen(false)}
           className={cn(
-            'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium',
-            'text-foreground transition-colors hover:bg-raised',
+            'flex items-center gap-2.5 rounded-[16px] px-3.5 py-3 text-[14px] font-medium tracking-tight',
+            'text-foreground transition-all duration-200 hover:bg-raised active:scale-[0.98]',
           )}
         >
-          <span className="material-symbols-outlined text-base">manage_accounts</span>
-          Manage Account
+          <span className="material-symbols-outlined text-[18px] text-muted">manage_accounts</span>
+          My Profile
         </Link>
+        <Link
+          to="/settings"
+          onClick={() => setOpen(false)}
+          className={cn(
+            'flex items-center gap-2.5 rounded-[16px] px-3.5 py-3 text-[14px] font-medium tracking-tight',
+            'text-foreground transition-all duration-200 hover:bg-raised active:scale-[0.98]',
+          )}
+        >
+          <span className="material-symbols-outlined text-[18px] text-muted">settings</span>
+          Settings
+        </Link>
+
+        <div className="mx-2 my-1.5 h-px bg-border/40" />
+
         <button
           type="button"
           onClick={() => void signOut()}
           className={cn(
-            'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold',
-            'text-accent-coral transition-colors hover:bg-accent-coral-muted',
+            'flex items-center gap-2.5 rounded-[16px] px-3.5 py-3 text-[14px] font-semibold tracking-tight',
+            'text-error transition-colors hover:bg-error/10 hover:text-error',
           )}
         >
-          <span className="material-symbols-outlined text-base">logout</span>
+          <span className="material-symbols-outlined text-[18px]">logout</span>
           Sign Out
         </button>
       </div>

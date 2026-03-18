@@ -1,17 +1,5 @@
-/**
- * ChatInput
- *
- * Floating, auto-resizing input bar with premium glass-morphic styling.
- * Features:
- *   - Auto-grow textarea (capped at ~6 lines)
- *   - Animated gradient ring on focus
- *   - Pulsing send button when message is ready
- *   - Character count indicator
- *   - Keyboard hint (Shift+Enter)
- *   - Mobile-optimized touch targets
- */
-
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { CheckCircle2, Send, Mic, MicOff, StopCircle } from 'lucide-react';
 
 import { IntentChip } from '@/components/ui/intent-chip';
 import { cn } from '@/lib/cn';
@@ -30,6 +18,8 @@ interface ChatInputProps {
   voiceMode?: boolean;
   /** Called when the mic button is pressed */
   onVoiceModeToggle?: () => void;
+  /** Called when the stop button is pressed during streaming */
+  onStop?: () => void;
   className?: string;
 }
 
@@ -39,6 +29,7 @@ export function ChatInput({
   isEnded = false,
   voiceMode = false,
   onVoiceModeToggle,
+  onStop,
   className,
 }: ChatInputProps) {
   const [value, setValue] = useState('');
@@ -95,30 +86,32 @@ export function ChatInput({
   return (
     <div
       className={cn(
-        'absolute bottom-2 left-1/2 w-[96%] max-w-4xl -translate-x-1/2',
-        'sm:bottom-4 sm:w-[92%]',
+        'absolute bottom-3 sm:bottom-6 left-1/2 w-[96%] sm:w-[94%] max-w-[800px] -translate-x-1/2',
         className,
       )}
     >
       <div
         className={cn(
-          'relative flex flex-col rounded-xl shadow-float',
-          'bg-surface/80 backdrop-blur-xl',
-          'border border-border',
-          'transition-all duration-normal',
-          isFocused && !disabled && 'border-primary ring-1 ring-primary/10',
-          disabled && 'opacity-60',
+          'relative flex flex-col rounded-[24px] sm:rounded-[32px] overflow-hidden',
+          'bg-surface/85 backdrop-blur-3xl shadow-[0_8px_40px_-12px_rgba(0,0,0,0.12)]',
+          'border border-border/60 transition-all duration-400 ease-out',
+          isFocused &&
+            !disabled &&
+            'border-primary/40 shadow-[0_8px_40px_-12px_rgba(99,102,241,0.2)] ring-4 ring-primary/10',
+          disabled && 'opacity-70',
         )}
       >
         {/* ── Textarea row ─────────────────────────────────────── */}
         {isEnded ? (
           /* Session-ended state */
-          <div className="flex items-center gap-2 px-4 py-3.5">
-            <span className="material-symbols-outlined text-lg text-muted">check_circle</span>
-            <span className="text-sm text-faint select-none">Session has ended</span>
+          <div className="flex items-center gap-3 px-6 py-5">
+            <CheckCircle2 className="w-5 h-5 text-muted" />
+            <span className="text-[15px] font-medium text-faint select-none tracking-tight">
+              Session has ended
+            </span>
           </div>
         ) : (
-          <div className="relative">
+          <div className="relative pt-1 pl-1">
             <textarea
               ref={textareaRef}
               value={value}
@@ -126,15 +119,15 @@ export function ChatInput({
               onKeyDown={handleKeyDown}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
-              placeholder="Ask your AI tutor anything…"
+              placeholder="Message your AI tutor..."
               disabled={disabled}
               rows={1}
               className={cn(
-                'peer w-full resize-none overflow-y-auto rounded-t-xl',
-                'bg-transparent px-5 pt-4 pb-3',
-                'text-base leading-relaxed text-foreground placeholder:text-muted/80',
+                'peer w-full resize-none overflow-y-auto rounded-t-[32px]',
+                'bg-transparent px-4 sm:px-6 pt-3.5 sm:pt-5 pb-2',
+                'text-[14px] sm:text-[15px] font-medium leading-relaxed tracking-tight text-foreground placeholder:text-muted/60',
                 'border-none outline-none focus:ring-0',
-                'disabled:cursor-not-allowed',
+                'disabled:cursor-not-allowed custom-scrollbar',
               )}
               style={{ maxHeight: MAX_TEXTAREA_HEIGHT }}
             />
@@ -142,77 +135,81 @@ export function ChatInput({
         )}
 
         {/* ── Toolbar row ──────────────────────────────────────── */}
-        <div className="flex items-center gap-2 px-4 py-2.5 sm:gap-2 sm:py-3 border-t border-border/40">
-          {/* Intent badge */}
-          <IntentChip intent="tutoring" />
+        <div className="flex items-center justify-between px-3 sm:px-4 pb-3 sm:pb-3.5 pt-1">
+          {/* Left tools */}
+          <div className="flex items-center gap-2">
+            <IntentChip intent="tutoring" />
 
-          {/* Character count — shown when approaching limit */}
-          {charCount > CHAR_SOFT_LIMIT * 0.6 && (
-            <span
-              className={cn(
-                'text-[10px] font-medium tabular-nums transition-colors',
-                isOverSoftLimit ? 'text-warning' : 'text-muted/60',
-              )}
-            >
-              {charCount}/{CHAR_SOFT_LIMIT}
-            </span>
-          )}
-
-          {/* Spacer */}
-          <div className="flex-1" />
-
-          {/* Attach (placeholder — file upload coming soon) */}
-          <button
-            type="button"
-            disabled={disabled}
-            className={cn(
-              'flex h-10 w-10 items-center justify-center rounded-lg',
-              'text-muted transition-colors duration-fast',
-              'hover:bg-raised hover:text-foreground',
-              'disabled:cursor-not-allowed disabled:opacity-40',
-            )}
-            aria-label="Attach file (coming soon)"
-            title="Attach file — coming soon"
-          >
-            <span className="material-symbols-outlined text-xl">attach_file</span>
-          </button>
-
-          {/* Send / Mic */}
-          {canSend ? (
-            <button
-              type="button"
-              onClick={handleSubmit}
-              className={cn(
-                'flex h-11 w-11 items-center justify-center rounded-lg',
-                'bg-primary text-inverse',
-                'transition-colors duration-fast',
-                'hover:bg-primary-hover',
-              )}
-              aria-label="Send message"
-            >
-              <span className="material-symbols-outlined text-xl translate-x-px">send</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={onVoiceModeToggle}
-              className={cn(
-                'flex h-11 w-11 items-center justify-center rounded-lg',
-                'transition-colors duration-fast',
-                voiceMode
-                  ? 'bg-primary text-inverse hover:bg-primary-hover'
-                  : 'bg-raised text-muted hover:bg-primary-muted hover:text-primary',
-                'disabled:cursor-not-allowed disabled:opacity-40',
-              )}
-              aria-label={voiceMode ? 'Exit voice mode' : 'Activate voice mode'}
-              title={voiceMode ? 'Exit voice mode' : 'Switch to voice mode'}
-            >
-              <span className="material-symbols-outlined text-xl">
-                {voiceMode ? 'mic_off' : 'mic'}
+            {/* Character count — shown when approaching limit */}
+            {charCount > CHAR_SOFT_LIMIT * 0.6 && (
+              <span
+                className={cn(
+                  'text-[11px] font-semibold tabular-nums transition-colors tracking-wide ml-1',
+                  isOverSoftLimit ? 'text-warning' : 'text-faint',
+                )}
+              >
+                {charCount}/{CHAR_SOFT_LIMIT}
               </span>
-            </button>
-          )}
+            )}
+          </div>
+
+          {/* Right tools */}
+          <div className="flex items-center gap-1.5">
+            {/* Send / Mic toggle */}
+            {canSend ? (
+              <button
+                type="button"
+                onClick={handleSubmit}
+                className={cn(
+                  'group flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full',
+                  'bg-foreground text-background shadow-md',
+                  'transition-all duration-300 ease-spring',
+                  'hover:scale-105 active:scale-95',
+                )}
+                aria-label="Send message"
+              >
+                <Send className="w-4 h-4 sm:w-[18px] sm:h-[18px] ml-0.5" strokeWidth={2.5} />
+              </button>
+            ) : isLoading && onStop ? (
+              /* Stop streaming button */
+              <button
+                type="button"
+                onClick={onStop}
+                className={cn(
+                  'flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full',
+                  'bg-error/10 text-error ring-1 ring-error/20',
+                  'transition-all duration-300 ease-spring',
+                  'hover:bg-error/20 hover:scale-105 active:scale-95',
+                )}
+                aria-label="Stop streaming"
+                title="Stop generating"
+              >
+                <StopCircle className="w-5 h-5 sm:w-[22px] sm:h-[22px]" strokeWidth={2} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={onVoiceModeToggle}
+                className={cn(
+                  'flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full',
+                  'transition-all duration-300 ease-spring',
+                  voiceMode
+                    ? 'bg-foreground text-background shadow-md hover:scale-105 active:scale-95'
+                    : 'bg-raised/80 text-muted hover:bg-surface hover:text-foreground active:scale-95',
+                  'disabled:cursor-not-allowed disabled:opacity-40',
+                )}
+                aria-label={voiceMode ? 'Exit voice mode' : 'Activate voice mode'}
+                title={voiceMode ? 'Exit voice mode' : 'Switch to voice mode'}
+              >
+                {voiceMode ? (
+                  <MicOff className="w-4 h-4 sm:w-[18px] sm:h-[18px]" strokeWidth={2.5} />
+                ) : (
+                  <Mic className="w-4 h-4 sm:w-[18px] sm:h-[18px]" strokeWidth={2.5} />
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

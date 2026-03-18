@@ -6,10 +6,38 @@
  */
 
 import { useState } from 'react';
+import {
+  Calculator,
+  FlaskConical,
+  BookOpen,
+  Languages,
+  Globe2,
+  Leaf,
+  Palette,
+  Wrench,
+  Building,
+  Loader2,
+  FolderOpen,
+  ChevronRight,
+} from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { type Strand, type SubStrand, SUBJECTS } from '../types';
 import { useTopics } from '../hooks/use-topics';
+
+const ICON_MAP: Record<string, React.ElementType> = {
+  calculate: Calculator,
+  science: FlaskConical,
+  menu_book: BookOpen,
+  translate: Languages,
+  public: Globe2,
+  eco: Leaf,
+  palette: Palette,
+  construction: Wrench,
+  church: Building,
+  mosque: Building,
+  temple_hindu: Building,
+};
 
 /* ─── Label helpers ────────────────────────────────────── */
 
@@ -41,6 +69,7 @@ interface SubjectSidebarProps {
   grade: number;
   onSubjectSelect: (subjectId: string) => void;
   onTopicSelect: (subStrand: SubStrand, strand: Strand) => void;
+  className?: string;
 }
 
 /* ─── Component ──────────────────────────────────────── */
@@ -51,6 +80,7 @@ export function SubjectSidebar({
   grade,
   onSubjectSelect,
   onTopicSelect,
+  className,
 }: SubjectSidebarProps) {
   const [openStrandsBySubject, setOpenStrandsBySubject] = useState<Record<string, string[]>>({});
 
@@ -75,16 +105,24 @@ export function SubjectSidebar({
   };
 
   return (
-    <aside className="hidden w-64 flex-col gap-4 overflow-y-auto pr-1 lg:flex">
+    <aside
+      className={cn(
+        'hidden lg:flex w-full lg:w-[280px] shrink-0 flex-col gap-8 overflow-y-auto custom-scrollbar h-full bg-background px-4 py-8',
+        className,
+      )}
+    >
       {/* ── Grade + Subject selector ──────────────────── */}
-      <div className="rounded-2xl border border-border bg-surface p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-foreground">Grade {grade}</h2>
+      <div className="flex flex-col shrink-0">
+        <div className="mb-4 px-2 flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-muted">
+            Grade {grade} Subjects
+          </h2>
         </div>
 
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1">
           {SUBJECTS.map((subject) => {
             const isActive = subject.id === activeSubjectId;
+            const Icon = ICON_MAP[subject.icon] || BookOpen;
 
             return (
               <button
@@ -92,20 +130,22 @@ export function SubjectSidebar({
                 onClick={() => onSubjectSelect(subject.id)}
                 type="button"
                 className={cn(
-                  'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-all',
+                  'group flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium transition-all duration-200',
                   isActive
-                    ? 'bg-primary/12 text-primary border border-primary/20'
-                    : 'text-muted hover:bg-raised hover:text-foreground border border-transparent',
+                    ? 'bg-primary/10 text-primary font-semibold'
+                    : 'text-muted hover:bg-surface hover:text-foreground border border-transparent',
                 )}
               >
-                <span
+                <div
                   className={cn(
-                    'material-symbols-outlined text-base',
-                    isActive ? 'text-primary' : 'text-muted',
+                    'flex h-8 w-8 items-center justify-center rounded-xl transition-colors',
+                    isActive
+                      ? 'bg-primary/20 text-primary'
+                      : 'bg-transparent text-muted group-hover:bg-surface group-hover:text-foreground group-hover:shadow-sm',
                   )}
                 >
-                  {subject.icon}
-                </span>
+                  <Icon size={16} strokeWidth={2.5} />
+                </div>
                 {subject.label}
               </button>
             );
@@ -114,20 +154,22 @@ export function SubjectSidebar({
       </div>
 
       {/* ── Topic tree ──────────────────────────────── */}
-      <div className="flex-1 rounded-2xl border border-border bg-surface p-4">
-        <h3 className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Topics</h3>
+      <div className="flex flex-col shrink-0">
+        <div className="mb-4 px-2 flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-widest text-muted">Topics</h3>
+        </div>
 
         {topicsLoading ? (
-          <div className="flex items-center justify-center gap-2 py-8">
-            <span className="material-symbols-outlined animate-spin text-lg text-primary">
-              progress_activity
-            </span>
-            <span className="text-xs text-muted">Loading topics...</span>
+          <div className="flex items-center justify-start gap-2 px-2 py-4">
+            <Loader2 className="animate-spin text-primary" size={16} />
+            <span className="text-xs text-muted font-medium">Loading topics...</span>
           </div>
         ) : strands.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-8 text-center">
-            <span className="material-symbols-outlined text-2xl text-faint">folder_open</span>
-            <p className="text-xs text-faint">No topics available yet for this subject.</p>
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-surface">
+              <FolderOpen size={20} className="text-muted" strokeWidth={2} />
+            </div>
+            <p className="text-xs text-faint font-medium">No topics available.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-0.5">
@@ -142,18 +184,20 @@ export function SubjectSidebar({
                     onClick={() => toggleStrand(strand.id)}
                     type="button"
                     className={cn(
-                      'flex w-full items-center gap-2 rounded-lg py-2 text-left transition-colors',
-                      isOpen ? 'text-foreground' : 'text-muted hover:text-foreground',
+                      'flex w-full items-center gap-2.5 rounded-xl py-2.5 px-2 text-left transition-all duration-200',
+                      isOpen
+                        ? 'text-foreground bg-raised/50'
+                        : 'text-muted hover:text-foreground hover:bg-raised/30',
                     )}
                   >
-                    <span
+                    <ChevronRight
+                      size={16}
+                      strokeWidth={2.5}
                       className={cn(
-                        'material-symbols-outlined shrink-0 text-sm transition-transform duration-200',
-                        isOpen ? 'rotate-90 text-primary' : 'text-muted',
+                        'shrink-0 transition-transform duration-200',
+                        isOpen ? 'rotate-90 text-primary' : 'text-muted/60',
                       )}
-                    >
-                      chevron_right
-                    </span>
+                    />
 
                     <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
                       {strandParsed.number && (
