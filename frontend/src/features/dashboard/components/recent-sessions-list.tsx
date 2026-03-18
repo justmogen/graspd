@@ -13,7 +13,8 @@ interface SessionRowProps {
 function SessionRow({ session }: SessionRowProps) {
   const navigate = useNavigate();
   const meta = subjectMeta(session.subject);
-  const topic = session.activeSubStrandLabel ?? session.title ?? meta.label;
+  // Prefer AI-generated title over sub-strand label for unique session names
+  const topic = session.title ?? session.activeSubStrandLabel ?? meta.label;
   const isActive = !session.endedAt;
 
   function handleAction() {
