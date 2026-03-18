@@ -5,17 +5,15 @@
  * The client never supplies it — prevents grade spoofing.
  */
 
-import { eq, and, lt, desc, isNull, gte, count } from 'drizzle-orm';
+import { eq, and, lt, desc, gte } from 'drizzle-orm';
+import { generateText } from 'ai';
 import db from '../../db/client.ts';
 import { studentSessions } from '../../db/session.schema.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
 import { conversationMessages } from '../../db/conversation.schema.ts';
 import { AppError } from '../../lib/AppError.ts';
-import type {
-  CreateSessionInput,
-  ListSessionsQuery,
-  FindOrCreateSessionInput,
-} from './session.schema.ts';
+import { textModel } from '../rag/models.ts';
+import type { CreateSessionInput, ListSessionsQuery } from './session.schema.ts';
 
 // Fetch profile grade
 async function getStudentGrade(userId: string): Promise<number> {
@@ -44,26 +42,10 @@ function cleanLabel(label: string): string {
 export async function createSession(userId: string, data: CreateSessionInput) {
   const grade = await getStudentGrade(userId);
 
-  const cleanTitle = data.subStrandLabel
+  // Initial title - AI will rename after first message exchange
+  const initialTitle = data.subStrandLabel
     ? cleanLabel(data.subStrandLabel)
-    : (data.title ?? `${data.subject} – ${data.mode === 'deep_dive' ? 'Deep Dive' : 'Quickfire'}`);
-
-  // Calculate session numeral by strictly counting the exact context history
-  const [existingCount] = await db
-    .select({ total: count(studentSessions.id) })
-    .from(studentSessions)
-    .where(
-      and(
-        eq(studentSessions.userId, userId),
-        eq(studentSessions.subject, data.subject),
-        data.subStrandId
-          ? eq(studentSessions.activeSubStrandId, data.subStrandId)
-          : isNull(studentSessions.activeSubStrandId),
-      ),
-    );
-
-  const sessionNumber = (existingCount?.total ?? 0) + 1;
-  const finalTitle = sessionNumber > 1 ? `${cleanTitle} (Session ${sessionNumber})` : cleanTitle;
+    : (data.title ?? `${data.subject.replace(/_/g, ' ')} session`);
 
   const [session] = await db
     .insert(studentSessions)
@@ -72,7 +54,7 @@ export async function createSession(userId: string, data: CreateSessionInput) {
       grade,
       mode: data.mode,
       subject: data.subject,
-      title: finalTitle,
+      title: initialTitle,
       activeSubStrandId: data.subStrandId ?? null,
       activeSubStrandLabel: data.subStrandLabel ?? null,
     })
@@ -83,37 +65,50 @@ export async function createSession(userId: string, data: CreateSessionInput) {
 }
 
 /**
- * Return the most recent open (not ended) session for a given sub-strand,
- * or create a new one.
+ * Auto-generate an AI-powered session title and save it to the database.
+ * Called after the first message exchange to create unique, descriptive session names.
  *
- * This prevents duplicate sessions when the student clicks the same
- * sub-strand multiple times.
+ * Uses Groq Llama to analyze the conversation and generate a concise title (max 50 chars).
+ * Examples: "Photosynthesis Process", "Solving Quadratic Equations", "Kenyan Independence Timeline"
  */
-export async function findOrCreateSession(
-  userId: string,
-  data: FindOrCreateSessionInput,
-): Promise<{ session: typeof studentSessions.$inferSelect; created: boolean }> {
-  // Look for an existing open session — scoped to sub-strand or subject-level
-  const [existing] = await db
-    .select()
-    .from(studentSessions)
-    .where(
-      and(
-        eq(studentSessions.userId, userId),
-        eq(studentSessions.subject, data.subject),
-        data.subStrandId
-          ? eq(studentSessions.activeSubStrandId, data.subStrandId)
-          : isNull(studentSessions.activeSubStrandId),
-        isNull(studentSessions.endedAt),
-      ),
-    )
-    .orderBy(desc(studentSessions.createdAt))
-    .limit(1);
+export async function autoGenerateSessionTitle(
+  sessionId: string,
+  userMessage: string,
+  assistantMessage: string,
+  subject: string,
+): Promise<void> {
+  try {
+    // Generate AI title
+    const { text } = await generateText({
+      model: textModel,
+      prompt: `Generate a very short, descriptive title (max 50 characters) for this tutoring conversation about ${subject}.
 
-  if (existing) return { session: existing, created: false };
+Student question: "${userMessage.slice(0, 200)}"
+Tutor response: "${assistantMessage.slice(0, 200)}"
 
-  const session = await createSession(userId, data);
-  return { session, created: true };
+Return ONLY the title, nothing else. Make it specific to what the student is learning about, not generic.
+Examples: "Photosynthesis Process", "Solving Quadratic Equations", "Kenyan Independence Timeline"`,
+      maxOutputTokens: 30,
+    });
+
+    const title = text.trim().replace(/^["']|["']$/g, ''); // Remove quotes if present
+
+    // Update DB
+    await db
+      .update(studentSessions)
+      .set({ title, updatedAt: new Date() })
+      .where(eq(studentSessions.id, sessionId));
+
+    console.log(`[session] Auto-generated title for ${sessionId}: "${title}"`);
+  } catch (error) {
+    console.error('[session] Failed to auto-generate title:', error);
+    // Fallback: use subject name if AI fails
+    const fallbackTitle = `${subject.replace(/_/g, ' ')} session`;
+    await db
+      .update(studentSessions)
+      .set({ title: fallbackTitle, updatedAt: new Date() })
+      .where(eq(studentSessions.id, sessionId));
+  }
 }
 
 // Get single session

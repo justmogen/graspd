@@ -289,7 +289,14 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
           activeAbortController = null;
           store.setState({ isStreaming: false });
           const { messages: finalMsgs, sessionId: sid } = store.getState();
-          if (sid) messageCache.set(sid, finalMsgs);
+          if (sid) {
+            messageCache.set(sid, finalMsgs);
+            // Refetch sessions after first exchange to get AI-generated title
+            // Only need to invalidate once (after first 2 messages: user + assistant)
+            if (finalMsgs.length === 2) {
+              void queryClient.invalidateQueries({ queryKey: sessionKeys.all });
+            }
+          }
         },
       },
       controller.signal,
