@@ -5,12 +5,12 @@
  * with timed rounds, streak tracking, and performance scoring.
  */
 
-import { NavBar } from '@/features/dashboard/components/nav-bar';
+import { NavBar } from '@/components/shared/nav-bar';
 
 export default function QuickfirePage() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
-      <NavBar />
+      <NavBar title="Quickfire Challenge" />
 
       <main className="flex flex-1 items-center justify-center p-6">
         <div className="flex flex-col items-center gap-6 text-center max-w-md">

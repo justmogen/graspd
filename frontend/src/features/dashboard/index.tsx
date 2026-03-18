@@ -6,7 +6,7 @@ import { useRecentSessions } from './hooks/use-recent-sessions';
 import { getGreeting, subjectMeta, formatTimeAgo } from './utils';
 import type { Session } from '@/lib/session-api';
 
-import { NavBar } from './components/nav-bar';
+import { NavBar } from '@/components/shared/nav-bar';
 import { QuickStartRow } from './components/quick-start-row';
 import { RecentSessionsList } from './components/recent-sessions-list';
 import { Skeleton } from '@/components/ui/skeleton';

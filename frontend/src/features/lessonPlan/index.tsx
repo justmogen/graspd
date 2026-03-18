@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 
-import { NavBar } from '@/features/dashboard/components/nav-bar';
+import { NavBar } from '@/components/shared/nav-bar';
 import { ProfileDropdownButton } from '@/features/dashboard/components/profile-dropdown-button';
 import { useLessonPlans } from './hooks/use-lesson-plans';
 import { usePlannerStore } from './store/planner-store';
@@ -101,7 +101,7 @@ export default function StudyPlannerPage() {
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background">
-      <NavBar />
+      <NavBar title="Lesson Planner" />
 
       <main className="flex flex-1 flex-col overflow-hidden">
         {/* ── Mobile top bar ── */}

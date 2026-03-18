@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { Sparkles, Info, Lightbulb } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import type { ChatMessage as ChatMessageType } from '../types';
@@ -31,6 +32,10 @@ interface ChatPanelProps {
   /** Called when mic button is tapped */
   onVoiceModeToggle?: () => void;
   onSend: (message: string) => void;
+  /** Called when a user edits an existing message */
+  onEdit?: (messageId: string, text: string) => void;
+  /** Called when the stop button is pressed during streaming */
+  onStop?: () => void;
   subjectId: string;
   subjectLabel: string;
   /** Parent strand label — used for the context banner */
@@ -56,8 +61,8 @@ function SubjectWelcomeState({
     <div className="flex flex-1 flex-col items-center justify-center gap-8 px-4 sm:px-6 pb-48">
       <div className="flex flex-col items-center gap-4 text-center max-w-lg">
         {/* Icon */}
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-glow">
-          <span className="material-symbols-outlined text-3xl text-inverse">auto_awesome</span>
+        <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-indigo-500 to-violet-500 shadow-glow">
+          <Sparkles className="text-3xl text-inverse w-8 h-8" strokeWidth={2} />
         </div>
 
         {/* Greeting + subject name + tagline */}
@@ -71,8 +76,8 @@ function SubjectWelcomeState({
         <p className="text-sm leading-relaxed text-muted max-w-md">{welcome.description}</p>
 
         {/* Sidebar tip */}
-        <div className="flex items-center gap-2 rounded-lg bg-primary-muted/50 px-3 py-2 text-xs text-primary font-medium">
-          <span className="material-symbols-outlined text-sm">info</span>
+        <div className="flex items-center gap-2 rounded-xl bg-primary-muted/50 px-3 py-2 text-xs text-primary font-medium">
+          <Info className="w-4 h-4 shrink-0" strokeWidth={2.5} />
           {welcome.tip}
         </div>
       </div>
@@ -85,14 +90,14 @@ function SubjectWelcomeState({
             onClick={() => onSend(s.prompt)}
             type="button"
             className={cn(
-              'flex w-44 sm:w-52 flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:p-5 text-left transition-all',
-              'hover:border-primary/30 hover:shadow-soft hover:-translate-y-0.5',
+              'group flex w-44 sm:w-52 flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4 sm:p-5 text-left transition-all duration-200',
+              'hover:border-primary/40 hover:shadow-soft hover:-translate-y-1',
             )}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-muted">
-              <span className="material-symbols-outlined text-lg text-primary">{s.icon}</span>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/20">
+              <Lightbulb className="w-5 h-5 text-primary" strokeWidth={2.5} />
             </div>
-            <span className="text-sm font-semibold text-foreground">{s.label}</span>
+            <span className="text-sm font-bold text-foreground">{s.label}</span>
             <span className="text-xs leading-relaxed text-muted line-clamp-2">{s.prompt}</span>
           </button>
         ))}
@@ -108,6 +113,8 @@ export function ChatPanel({
   voiceMode = false,
   onVoiceModeToggle,
   onSend,
+  onEdit,
+  onStop,
   subjectId,
   subjectLabel,
   strandLabel,
@@ -131,18 +138,7 @@ export function ChatPanel({
   const skeletonWidthClasses = ['w-full', 'w-[70%]', 'w-[90%]', 'w-1/2'] as const;
 
   return (
-    <section className="relative flex flex-1 flex-col overflow-hidden">
-      {/* Mobile Sticky Header for actions */}
-      {!isEmpty && (
-        <div className="flex xl:hidden items-center justify-between border-b border-border bg-surface/80 p-3 backdrop-blur-sm sticky top-0 z-10">
-          <div className="flex flex-col">
-            <span className="text-sm font-semibold text-foreground">
-              {subStrandLabel || subjectLabel}
-            </span>
-          </div>
-        </div>
-      )}
-
+    <section className="relative flex flex-1 flex-col overflow-hidden bg-background lg:bg-surface lg:rounded-3xl lg:border lg:border-border/80 lg:shadow-soft lg:m-2">
       {showLoadingSkeleton ? (
         /* ── Loading skeleton while session fetch is in-flight ─────────────── */
         <div className="flex flex-1 flex-col gap-4 p-6 animate-pulse">
@@ -168,8 +164,8 @@ export function ChatPanel({
       ) : isEmpty ? (
         /* ── Substrand selected but no messages (edge case) ── */
         <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-glow">
-            <span className="material-symbols-outlined text-3xl text-inverse">auto_awesome</span>
+          <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-indigo-500 to-violet-500 shadow-glow">
+            <Sparkles className="text-3xl text-inverse w-8 h-8" strokeWidth={2} />
           </div>
           <div className="text-center">
             <h2 className="text-xl font-bold text-foreground sm:text-2xl">{subStrandLabel}</h2>
@@ -198,6 +194,7 @@ export function ChatPanel({
                   key={msg.id}
                   message={msg}
                   onSend={onSend}
+                  onEdit={onEdit}
                   isLastMessage={isLastAI}
                   isStreaming={isStreamingMessage}
                 />
@@ -213,6 +210,7 @@ export function ChatPanel({
         isLoading={isStreaming}
         voiceMode={voiceMode}
         onVoiceModeToggle={onVoiceModeToggle}
+        onStop={onStop}
       />
     </section>
   );
