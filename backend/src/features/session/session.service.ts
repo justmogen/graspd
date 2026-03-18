@@ -5,7 +5,7 @@
  * The client never supplies it — prevents grade spoofing.
  */
 
-import { eq, and, lt, desc, isNull, sql, max, count } from 'drizzle-orm';
+import { eq, and, lt, desc, isNull, gte, count } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { studentSessions } from '../../db/session.schema.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
@@ -13,7 +13,6 @@ import { conversationMessages } from '../../db/conversation.schema.ts';
 import { AppError } from '../../lib/AppError.ts';
 import type {
   CreateSessionInput,
-  UpdateSessionInput,
   ListSessionsQuery,
   FindOrCreateSessionInput,
 } from './session.schema.ts';
@@ -49,6 +48,23 @@ export async function createSession(userId: string, data: CreateSessionInput) {
     ? cleanLabel(data.subStrandLabel)
     : (data.title ?? `${data.subject} – ${data.mode === 'deep_dive' ? 'Deep Dive' : 'Quickfire'}`);
 
+  // Calculate session numeral by strictly counting the exact context history
+  const [existingCount] = await db
+    .select({ total: count(studentSessions.id) })
+    .from(studentSessions)
+    .where(
+      and(
+        eq(studentSessions.userId, userId),
+        eq(studentSessions.subject, data.subject),
+        data.subStrandId
+          ? eq(studentSessions.activeSubStrandId, data.subStrandId)
+          : isNull(studentSessions.activeSubStrandId),
+      ),
+    );
+
+  const sessionNumber = (existingCount?.total ?? 0) + 1;
+  const finalTitle = sessionNumber > 1 ? `${cleanTitle} (Session ${sessionNumber})` : cleanTitle;
+
   const [session] = await db
     .insert(studentSessions)
     .values({
@@ -56,7 +72,7 @@ export async function createSession(userId: string, data: CreateSessionInput) {
       grade,
       mode: data.mode,
       subject: data.subject,
-      title: cleanTitle,
+      title: finalTitle,
       activeSubStrandId: data.subStrandId ?? null,
       activeSubStrandLabel: data.subStrandLabel ?? null,
     })
@@ -142,43 +158,6 @@ export async function listSessions(userId: string, query: ListSessionsQuery) {
     .limit(query.limit);
 }
 
-// Update
-export async function updateSession(userId: string, sessionId: string, data: UpdateSessionInput) {
-  // Verify ownership before updating
-  await getSession(userId, sessionId);
-
-  const patch: Partial<typeof studentSessions.$inferInsert> = {};
-  if (data.title !== undefined) patch.title = data.title;
-  if (data.ended === true) patch.endedAt = new Date();
-  if (data.activeSubStrandId !== undefined) patch.activeSubStrandId = data.activeSubStrandId;
-  if (data.activeSubStrandLabel !== undefined)
-    patch.activeSubStrandLabel = data.activeSubStrandLabel;
-
-  patch.updatedAt = new Date();
-
-  const [updated] = await db
-    .update(studentSessions)
-    .set(patch)
-    .where(and(eq(studentSessions.id, sessionId), eq(studentSessions.userId, userId)))
-    .returning();
-
-  return updated;
-}
-
-/** Returns session counts + last active timestamp grouped by subject. */
-export async function getSessionSummary(userId: string) {
-  return db
-    .select({
-      subject: studentSessions.subject,
-      sessionCount: count(studentSessions.id).as('session_count'),
-      lastSessionAt: max(studentSessions.createdAt).as('last_session_at'),
-    })
-    .from(studentSessions)
-    .where(eq(studentSessions.userId, userId))
-    .groupBy(studentSessions.subject)
-    .orderBy(sql`max(${studentSessions.createdAt}) desc nulls last`);
-}
-
 export async function deleteSession(userId: string, sessionId: string) {
   // Try to find the session to ensure ownership
   const [session] = await db
@@ -196,6 +175,47 @@ export async function deleteSession(userId: string, sessionId: string) {
 
   // Delete the session
   await db.delete(studentSessions).where(eq(studentSessions.id, sessionId));
+
+  return { success: true };
+}
+
+// ─ Truncate messages from a specific point (Edit feature)
+
+export async function truncateSessionMessages(
+  userId: string,
+  sessionId: string,
+  fromMsgId: string,
+) {
+  const [session] = await db
+    .select({ id: studentSessions.id })
+    .from(studentSessions)
+    .where(and(eq(studentSessions.id, sessionId), eq(studentSessions.userId, userId)))
+    .limit(1);
+
+  if (!session) {
+    throw AppError.notFound('Session not found.');
+  }
+
+  const [targetMsg] = await db
+    .select({ createdAt: conversationMessages.createdAt })
+    .from(conversationMessages)
+    .where(
+      and(eq(conversationMessages.sessionId, sessionId), eq(conversationMessages.id, fromMsgId)),
+    )
+    .limit(1);
+
+  if (!targetMsg) {
+    throw AppError.notFound('Message not found in this session.');
+  }
+
+  await db
+    .delete(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.sessionId, sessionId),
+        gte(conversationMessages.createdAt, targetMsg.createdAt),
+      ),
+    );
 
   return { success: true };
 }
