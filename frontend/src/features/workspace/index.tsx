@@ -17,6 +17,7 @@ import { useWorkspaces, useCreateWorkspace } from './hooks/use-workspaces';
 import { WorkspaceForm } from './components/workspace-form';
 import { WorkspaceHeader } from './components/workspace-header';
 import { RecentWorkspaces } from './components/recent-workspaces';
+import { NavBar } from '@/components/shared/nav-bar';
 import type { Workspace, CreateWorkspacePayload } from './types/workspace';
 
 export default function WorkspacePage() {
@@ -55,6 +56,8 @@ export default function WorkspacePage() {
       <div className="blob-1"></div>
       <div className="blob-2"></div>
       <div className="blob-3"></div>
+
+      <NavBar title="Notebook Workspace" />
 
       {/* Main Content */}
       <main className="relative z-10 flex flex-col items-center pt-16 pb-24 px-6 md:px-12 w-full max-w-7xl mx-auto">

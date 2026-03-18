@@ -2,40 +2,34 @@
  * Manages:
  *   - Selected subject and sub-strand
  *   - Chat message history (per-session, DB-backed)
- *   - Loading/streaming state
+ *   - Loading/streaming state + abort support
  *
  * Session lifecycle:
- *   1. Student lands on tutoring page → selectSubject() creates a subject-level
- *      session (no substrand). Welcome state shown in chat panel.
- *   2. Student clicks a sub-strand → selectTopic() creates a substrand-scoped
- *      session. A local AI welcome message is shown (no fake user seed).
- *   3. Student clicks subject name → returns to subject-level session with
- *      prior messages restored if any exist.
- *   4. On page refresh with sessionId in URL → session restored from store.
- *
- * Design principles (Finland + Singapore research):
- *   - Never put words in the student's mouth (no auto-sent fake user messages)
- *   - Show contextual welcome that orients and invites
- *   - Let the student initiate all real conversations
- *
- * Caching:
- *   - Session messages are cached in memory (messageCache) keyed by sessionId.
- *     getSessionMessages() is only called once per session per page lifetime.
- *   - Grade and student name come from useUserStore (synced from /api/me in __root.tsx)
- *     rather than being duplicated here.
+ *   1. Student clicks a subject → selectSubject() resets to subject-level welcome.
+ *   2. Student clicks a sub-strand → selectTopic() shows a local welcome message.
+ *   3. Student sends first message → sendMessage() JIT-creates a DB session.
+ *   4. Student clicks history item → restoreSession() loads messages from DB/cache.
  */
 
 import { create } from 'zustand';
 
 import type { ChatMessage } from '@/features/tutoring/types';
 import { streamRagAsk } from '@/features/rag/api/rag-stream';
-import { startSession, getSessionMessages } from '@/lib/session-api';
+import {
+  createSession,
+  getSessionMessages,
+  truncateMessages,
+  type Session,
+} from '@/lib/session-api';
 import { useUserStore } from '@/stores/user-store';
+import { queryClient } from '@/lib/query-provider';
+import { sessionKeys } from '../hooks/use-sessions';
 
 // ─── In-memory session message cache ─────────────────────────────────────────
-// Avoids repeated DB fetches when the student navigates between sessions
-// within the same page lifetime.
 const messageCache = new Map<string, ChatMessage[]>();
+
+// ─── Active AbortController for streaming ────────────────────────────────────
+let activeAbortController: AbortController | null = null;
 
 interface TutoringState {
   subject: string;
@@ -47,25 +41,19 @@ interface TutoringState {
 
   messages: ChatMessage[];
   isStreaming: boolean;
-  /** True while a session fetch/create is in-flight — prevents the welcome flash. */
   isLoadingSession: boolean;
-  /** Timestamp when the current session started — used for the timer in context panel. */
   sessionStartedAt: Date;
-  /** True after the student explicitly ends the session (disables input). */
-  isEnded: boolean;
-  /** Whether voice mode is active */
   voiceMode: boolean;
 
-  setSubject: (subject: string) => void;
   setMode: (mode: 'deep_dive' | 'quickfire') => void;
   setSessionId: (id: string | null) => void;
-  setIsEnded: (ended: boolean) => void;
   toggleVoiceMode: () => void;
   restoreSession: (id: string) => Promise<void>;
-  selectSubject: (subjectId: string) => Promise<void>;
-  selectTopic: (subStrandId: string, subStrandLabel: string, strandLabel: string) => Promise<void>;
+  selectSubject: (subjectId: string) => void;
+  selectTopic: (subStrandId: string, subStrandLabel: string, strandLabel: string) => void;
   sendMessage: (text: string) => Promise<void>;
-  clearChat: () => void;
+  editAndResendMessage: (messageId: string, newText: string) => Promise<void>;
+  stopStreaming: () => void;
 }
 
 let msgCounter = 0;
@@ -73,7 +61,6 @@ function nextId(): string {
   return `msg-${Date.now()}-${++msgCounter}`;
 }
 
-/** Strip lesson counts and CBC numbering: "1.1 Importance of…" → "Importance of…" */
 function cleanLabel(label: string): string {
   return label
     .replace(/\s*\(\d+\s+lessons?\)/i, '')
@@ -81,7 +68,6 @@ function cleanLabel(label: string): string {
     .trim();
 }
 
-/** Read initial subject from URL so a full-page reload preserves the sidebar selection. */
 function getInitialSubject(): string {
   try {
     return new URLSearchParams(window.location.search).get('subject') ?? 'mathematics';
@@ -90,7 +76,6 @@ function getInitialSubject(): string {
   }
 }
 
-/** Read initial mode from URL (set by the session configurator). */
 function getInitialMode(): 'deep_dive' | 'quickfire' {
   try {
     const raw = new URLSearchParams(window.location.search).get('mode');
@@ -100,7 +85,6 @@ function getInitialMode(): 'deep_dive' | 'quickfire' {
   }
 }
 
-/** Restore ChatMessage[] from DB conversation messages. */
 function toChat(
   dbMessages: { id: string; role: string; content: string; createdAt: string }[],
 ): ChatMessage[] {
@@ -110,6 +94,11 @@ function toChat(
     content: m.content,
     createdAt: new Date(m.createdAt).getTime(),
   }));
+}
+
+function getSessionFromCache(sessionId: string): Session | null {
+  const sessions = queryClient.getQueryData<Session[]>(sessionKeys.all);
+  return sessions?.find((s) => s.id === sessionId) ?? null;
 }
 
 export const useTutoringStore = create<TutoringState>((set, get) => ({
@@ -124,186 +113,78 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   isStreaming: false,
   isLoadingSession: false,
   sessionStartedAt: new Date(),
-  isEnded: false,
   voiceMode: false,
 
-  setSubject: (subject) => {
-    const { subject: prev } = get();
-    if (subject === prev) return;
-    set({
-      subject,
-      activeStrandLabel: null,
-      activeSubStrandId: null,
-      activeSubStrandLabel: null,
-      sessionId: null,
-      messages: [],
-    });
-  },
-
   setMode: (mode) => set({ mode }),
-
   setSessionId: (id) => set({ sessionId: id }),
-
-  setIsEnded: (ended) => set({ isEnded: ended }),
-
   toggleVoiceMode: () => set((state) => ({ voiceMode: !state.voiceMode })),
 
+  /* ─── Stop streaming ──────────────────────────────────────────────────── */
+
+  stopStreaming: () => {
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
+    set({ isStreaming: false });
+  },
+
+  /* ─── Restore a session by ID (history click or page refresh) ─────────── */
+
   restoreSession: async (id: string) => {
-    // Serve from cache if already fetched this page lifetime
+    const { sessionId: currentId } = get();
+    if (id === currentId) return;
+
+    const meta = getSessionFromCache(id);
+    const metaPatch: Partial<TutoringState> = {};
+    if (meta) {
+      metaPatch.subject = meta.subject;
+      metaPatch.activeSubStrandId = meta.activeSubStrandId;
+      metaPatch.activeSubStrandLabel = meta.activeSubStrandLabel;
+    }
+
     const cached = messageCache.get(id);
     if (cached && cached.length > 0) {
-      set({ sessionId: id, messages: cached });
+      set({ ...metaPatch, sessionId: id, messages: cached, isLoadingSession: false });
       return;
     }
 
-    set({ sessionId: id });
+    set({ ...metaPatch, sessionId: id, messages: [], isLoadingSession: true });
     try {
       const dbMessages = await getSessionMessages(id);
-      if (dbMessages.length > 0) {
-        const msgs = toChat(dbMessages);
-        messageCache.set(id, msgs);
-        set({ messages: msgs, isStreaming: false });
-      }
+      const msgs = dbMessages.length > 0 ? toChat(dbMessages) : [];
+      if (msgs.length > 0) messageCache.set(id, msgs);
+      set({ messages: msgs, isLoadingSession: false });
     } catch {
-      // History unavailable — student starts with a blank slate
+      set({ isLoadingSession: false });
     }
   },
 
-  /* ─── Subject-level session ─────────────────────────────────────────────── */
+  /* ─── Subject-level reset ─────────────────────────────────────────────── */
 
-  selectSubject: async (subjectId: string) => {
-    const { subject: prev, mode, activeSubStrandId, sessionId: prevSessionId } = get();
-
-    // Already at subject level for this subject with a session — no-op
-    if (subjectId === prev && !activeSubStrandId && prevSessionId) return;
-
-    // Mark loading — keep existing messages visible so there's no flash of empty state
+  selectSubject: (subjectId: string) => {
     set({
       subject: subjectId,
       activeStrandLabel: null,
       activeSubStrandId: null,
       activeSubStrandLabel: null,
       sessionId: null,
-      isLoadingSession: true,
+      messages: [],
+      isLoadingSession: false,
       sessionStartedAt: new Date(),
-      isEnded: false,
-      // intentionally NOT clearing messages here — we clear them only when new ones arrive
     });
-
-    try {
-      const session = await startSession({ mode, subject: subjectId });
-      const isNew = session.created !== false;
-
-      if (!isNew && session.id) {
-        // Check cache before hitting the DB
-        const cached = messageCache.get(session.id);
-        if (cached && cached.length > 0) {
-          set({ sessionId: session.id, messages: cached, isLoadingSession: false });
-          return;
-        }
-
-        try {
-          const dbMessages = await getSessionMessages(session.id);
-          if (dbMessages.length > 0) {
-            const msgs = toChat(dbMessages);
-            messageCache.set(session.id, msgs);
-            // Atomic swap: replace old messages with history in one update
-            set({ sessionId: session.id, messages: msgs, isLoadingSession: false });
-            return;
-          }
-        } catch {
-          /* fall through — show welcome */
-        }
-      }
-
-      // New session (or no history) — only now clear messages (never flashed empty)
-      set({ sessionId: session.id, messages: [], isLoadingSession: false });
-    } catch {
-      set({ isLoadingSession: false });
-    }
   },
 
-  /* ─── Sub-strand–scoped session ─────────────────────────────────────────── */
+  /* ─── Sub-strand topic selection ──────────────────────────────────────── */
 
-  selectTopic: async (subStrandId, subStrandLabel, strandLabel) => {
-    const { subject, mode, activeSubStrandId } = get();
-
-    // Already viewing this sub-strand — no-op
+  selectTopic: (subStrandId, subStrandLabel, strandLabel) => {
+    const { activeSubStrandId } = get();
     if (subStrandId === activeSubStrandId) return;
 
     const title = cleanLabel(subStrandLabel);
-
-    // Find existing open session or create a new one (backend deduplicates)
-    let sessionId: string | null = null;
-    let isNewSession = true;
-    try {
-      const session = await startSession({ mode, subject, subStrandId, subStrandLabel });
-      sessionId = session.id;
-      isNewSession = session.created !== false;
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      set({
-        activeStrandLabel: strandLabel,
-        activeSubStrandId: subStrandId,
-        activeSubStrandLabel: subStrandLabel,
-        sessionId: null,
-        messages: [
-          {
-            id: nextId(),
-            role: 'assistant',
-            content: `⚠️ Could not start session: ${msg}. Chat will work but history won't be saved.`,
-            createdAt: Date.now(),
-          },
-        ],
-        isStreaming: false,
-        sessionStartedAt: new Date(),
-        isEnded: false,
-      });
-      return;
-    }
-
-    // ── Existing session: restore prior messages (cache-first) ─────────────
-    if (!isNewSession && sessionId) {
-      const cached = messageCache.get(sessionId);
-      if (cached && cached.length > 0) {
-        set({
-          activeStrandLabel: strandLabel,
-          activeSubStrandId: subStrandId,
-          activeSubStrandLabel: subStrandLabel,
-          sessionId,
-          messages: cached,
-          isStreaming: false,
-          sessionStartedAt: new Date(),
-          isEnded: false,
-        });
-        return;
-      }
-
-      try {
-        const dbMessages = await getSessionMessages(sessionId);
-        if (dbMessages.length > 0) {
-          const msgs = toChat(dbMessages);
-          messageCache.set(sessionId, msgs);
-          set({
-            activeStrandLabel: strandLabel,
-            activeSubStrandId: subStrandId,
-            activeSubStrandLabel: subStrandLabel,
-            sessionId,
-            messages: msgs,
-            isStreaming: false,
-            sessionStartedAt: new Date(),
-            isEnded: false,
-          });
-          return;
-        }
-      } catch {
-        // Fall through — show welcome
-      }
-    }
-
-    // The student initiates the real conversation by typing or clicking
     const firstName = useUserStore.getState().firstName;
     const nameGreet = firstName ? `${firstName}, l` : 'L';
+
     const welcomeMsg: ChatMessage = {
       id: nextId(),
       role: 'assistant',
@@ -322,23 +203,21 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       createdAt: Date.now(),
     };
 
-    const welcomeMessages = [welcomeMsg];
-    if (sessionId) messageCache.set(sessionId, welcomeMessages);
     set({
       activeStrandLabel: strandLabel,
       activeSubStrandId: subStrandId,
       activeSubStrandLabel: subStrandLabel,
-      sessionId,
-      messages: welcomeMessages,
+      sessionId: null,
+      messages: [welcomeMsg],
       isStreaming: false,
       sessionStartedAt: new Date(),
-      isEnded: false,
     });
   },
 
+  /* ─── Send message (JIT session creation + AbortController) ──────────── */
+
   sendMessage: async (text) => {
     const { subject, messages, activeStrandLabel, sessionId } = get();
-    // Grade from shared user store — no duplication in this store
     const grade = useUserStore.getState().grade ?? 7;
 
     const userMsg: ChatMessage = {
@@ -356,6 +235,29 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       createdAt: Date.now(),
     };
 
+    // JIT Session Creation
+    let activeSessionId = sessionId;
+    if (!activeSessionId) {
+      try {
+        const { activeSubStrandId, activeSubStrandLabel, mode } = get();
+        const newSession = await createSession({
+          mode,
+          subject,
+          subStrandId: activeSubStrandId ?? undefined,
+          subStrandLabel: activeSubStrandLabel ?? undefined,
+        });
+        activeSessionId = newSession.id;
+        set({ sessionId: activeSessionId });
+        void queryClient.invalidateQueries({ queryKey: sessionKeys.all });
+      } catch (err) {
+        console.error('Failed to create session on first message', err);
+      }
+    }
+
+    // Create AbortController for this stream
+    const controller = new AbortController();
+    activeAbortController = controller;
+
     set({ messages: [...messages, userMsg, aiMsg], isStreaming: true });
 
     const history = [...messages, userMsg]
@@ -369,7 +271,7 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
         grade,
         subject,
         history: history.slice(0, -1),
-        sessionId: sessionId ?? undefined,
+        sessionId: activeSessionId ?? undefined,
         strandLabel: activeStrandLabel ?? undefined,
       },
       {
@@ -384,22 +286,41 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
             messages: s.messages.map((m) => (m.id === aiMsgId ? { ...m, content: msg } : m)),
           })),
         onDone: () => {
+          activeAbortController = null;
           store.setState({ isStreaming: false });
-          // Persist completed conversation into the cache
           const { messages: finalMsgs, sessionId: sid } = store.getState();
           if (sid) messageCache.set(sid, finalMsgs);
         },
       },
+      controller.signal,
     );
   },
 
-  clearChat: () => {
-    set({
-      messages: [],
-      activeStrandLabel: null,
-      activeSubStrandId: null,
-      activeSubStrandLabel: null,
-      sessionId: null,
-    });
+  /* ─── Edit and Resend Message (Branching) ──────────────────────────────── */
+
+  editAndResendMessage: async (messageId: string, newText: string) => {
+    const state = get();
+    const { sessionId, messages, sendMessage, isStreaming } = state;
+
+    if (isStreaming || !sessionId) return;
+
+    // 1. Find the target message index
+    const idx = messages.findIndex((m) => m.id === messageId);
+    if (idx === -1) return;
+
+    // 2. Clear subsequent DB messages
+    try {
+      await truncateMessages(sessionId, messageId);
+    } catch (err) {
+      console.error('Failed to truncate session messages', err);
+      // We can optionally return here if it strictly fails, but we want to allow optimistic updates.
+    }
+
+    // 3. Truncate local state
+    const truncated = messages.slice(0, idx);
+    set({ messages: truncated });
+
+    // 4. Send new text organically
+    await sendMessage(newText);
   },
 }));

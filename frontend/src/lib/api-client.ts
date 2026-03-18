@@ -66,6 +66,7 @@ export async function* apiStream(
   path: string,
   body: unknown,
   onHeaders?: (headers: Headers) => void,
+  signal?: AbortSignal,
 ): AsyncGenerator<string, void, unknown> {
   const authHeaders = await getAuthHeaders();
   const headers: Record<string, string> = {
@@ -77,6 +78,7 @@ export async function* apiStream(
     method: 'POST',
     headers,
     body: JSON.stringify(body),
+    signal,
   });
 
   if (onHeaders) {
