@@ -17,7 +17,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { jwtVerify, createRemoteJWKSet, errors as joseErrors } from 'jose';
 import { AppError } from '../lib/AppError.ts';
 
-// ─── St.tsup guard ────────────────────────────────────────────────────────────
+// ─── Startup guard ───────────────────────────────────────────────────────────
 
 if (!process.env.SUPABASE_URL) {
   throw new Error('[requireAuth] SUPABASE_URL is not set.');

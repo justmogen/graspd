@@ -10,16 +10,29 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as WorkspaceIndexRouteImport } from './routes/workspace/index'
 import { Route as UploadDashboardIndexRouteImport } from './routes/uploadDashboard/index'
 import { Route as TutoringIndexRouteImport } from './routes/tutoring/index'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SessionConfigIndexRouteImport } from './routes/sessionConfig/index'
+import { Route as QuickfireIndexRouteImport } from './routes/quickfire/index'
+import { Route as ProfileIndexRouteImport } from './routes/profile/index'
+import { Route as PlanIndexRouteImport } from './routes/plan/index'
 import { Route as OnBoardingFormIndexRouteImport } from './routes/onBoardingForm/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
+import { Route as WorkspaceWorkspaceIdRouteImport } from './routes/workspace/$workspaceId'
+import { Route as WorkspaceWorkspaceIdIndexRouteImport } from './routes/workspace/$workspaceId/index'
+import { Route as WorkspaceWorkspaceIdStudioRouteImport } from './routes/workspace/$workspaceId/studio'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceIndexRoute = WorkspaceIndexRouteImport.update({
+  id: '/workspace/',
+  path: '/workspace/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UploadDashboardIndexRoute = UploadDashboardIndexRouteImport.update({
@@ -32,9 +45,29 @@ const TutoringIndexRoute = TutoringIndexRouteImport.update({
   path: '/tutoring/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SessionConfigIndexRoute = SessionConfigIndexRouteImport.update({
   id: '/sessionConfig/',
   path: '/sessionConfig/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuickfireIndexRoute = QuickfireIndexRouteImport.update({
+  id: '/quickfire/',
+  path: '/quickfire/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileIndexRoute = ProfileIndexRouteImport.update({
+  id: '/profile/',
+  path: '/profile/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanIndexRoute = PlanIndexRouteImport.update({
+  id: '/plan/',
+  path: '/plan/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnBoardingFormIndexRoute = OnBoardingFormIndexRouteImport.update({
@@ -52,73 +85,142 @@ const AuthIndexRoute = AuthIndexRouteImport.update({
   path: '/auth/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkspaceWorkspaceIdRoute = WorkspaceWorkspaceIdRouteImport.update({
+  id: '/workspace/$workspaceId',
+  path: '/workspace/$workspaceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceWorkspaceIdIndexRoute =
+  WorkspaceWorkspaceIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => WorkspaceWorkspaceIdRoute,
+  } as any)
+const WorkspaceWorkspaceIdStudioRoute =
+  WorkspaceWorkspaceIdStudioRouteImport.update({
+    id: '/studio',
+    path: '/studio',
+    getParentRoute: () => WorkspaceWorkspaceIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/workspace/$workspaceId': typeof WorkspaceWorkspaceIdRouteWithChildren
   '/auth/': typeof AuthIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
+  '/plan/': typeof PlanIndexRoute
+  '/profile/': typeof ProfileIndexRoute
+  '/quickfire/': typeof QuickfireIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/tutoring/': typeof TutoringIndexRoute
   '/uploadDashboard/': typeof UploadDashboardIndexRoute
+  '/workspace/': typeof WorkspaceIndexRoute
+  '/workspace/$workspaceId/studio': typeof WorkspaceWorkspaceIdStudioRoute
+  '/workspace/$workspaceId/': typeof WorkspaceWorkspaceIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthIndexRoute
   '/dashboard': typeof DashboardIndexRoute
   '/onBoardingForm': typeof OnBoardingFormIndexRoute
+  '/plan': typeof PlanIndexRoute
+  '/profile': typeof ProfileIndexRoute
+  '/quickfire': typeof QuickfireIndexRoute
   '/sessionConfig': typeof SessionConfigIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/tutoring': typeof TutoringIndexRoute
   '/uploadDashboard': typeof UploadDashboardIndexRoute
+  '/workspace': typeof WorkspaceIndexRoute
+  '/workspace/$workspaceId/studio': typeof WorkspaceWorkspaceIdStudioRoute
+  '/workspace/$workspaceId': typeof WorkspaceWorkspaceIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/workspace/$workspaceId': typeof WorkspaceWorkspaceIdRouteWithChildren
   '/auth/': typeof AuthIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
+  '/plan/': typeof PlanIndexRoute
+  '/profile/': typeof ProfileIndexRoute
+  '/quickfire/': typeof QuickfireIndexRoute
   '/sessionConfig/': typeof SessionConfigIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/tutoring/': typeof TutoringIndexRoute
   '/uploadDashboard/': typeof UploadDashboardIndexRoute
+  '/workspace/': typeof WorkspaceIndexRoute
+  '/workspace/$workspaceId/studio': typeof WorkspaceWorkspaceIdStudioRoute
+  '/workspace/$workspaceId/': typeof WorkspaceWorkspaceIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/workspace/$workspaceId'
     | '/auth/'
     | '/dashboard/'
     | '/onBoardingForm/'
+    | '/plan/'
+    | '/profile/'
+    | '/quickfire/'
     | '/sessionConfig/'
+    | '/settings/'
     | '/tutoring/'
     | '/uploadDashboard/'
+    | '/workspace/'
+    | '/workspace/$workspaceId/studio'
+    | '/workspace/$workspaceId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/dashboard'
     | '/onBoardingForm'
+    | '/plan'
+    | '/profile'
+    | '/quickfire'
     | '/sessionConfig'
+    | '/settings'
     | '/tutoring'
     | '/uploadDashboard'
+    | '/workspace'
+    | '/workspace/$workspaceId/studio'
+    | '/workspace/$workspaceId'
   id:
     | '__root__'
     | '/'
+    | '/workspace/$workspaceId'
     | '/auth/'
     | '/dashboard/'
     | '/onBoardingForm/'
+    | '/plan/'
+    | '/profile/'
+    | '/quickfire/'
     | '/sessionConfig/'
+    | '/settings/'
     | '/tutoring/'
     | '/uploadDashboard/'
+    | '/workspace/'
+    | '/workspace/$workspaceId/studio'
+    | '/workspace/$workspaceId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  WorkspaceWorkspaceIdRoute: typeof WorkspaceWorkspaceIdRouteWithChildren
   AuthIndexRoute: typeof AuthIndexRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
   OnBoardingFormIndexRoute: typeof OnBoardingFormIndexRoute
+  PlanIndexRoute: typeof PlanIndexRoute
+  ProfileIndexRoute: typeof ProfileIndexRoute
+  QuickfireIndexRoute: typeof QuickfireIndexRoute
   SessionConfigIndexRoute: typeof SessionConfigIndexRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
   TutoringIndexRoute: typeof TutoringIndexRoute
   UploadDashboardIndexRoute: typeof UploadDashboardIndexRoute
+  WorkspaceIndexRoute: typeof WorkspaceIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -128,6 +230,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspace/': {
+      id: '/workspace/'
+      path: '/workspace'
+      fullPath: '/workspace/'
+      preLoaderRoute: typeof WorkspaceIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/uploadDashboard/': {
@@ -144,11 +253,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TutoringIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/': {
+      id: '/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sessionConfig/': {
       id: '/sessionConfig/'
       path: '/sessionConfig'
       fullPath: '/sessionConfig/'
       preLoaderRoute: typeof SessionConfigIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quickfire/': {
+      id: '/quickfire/'
+      path: '/quickfire'
+      fullPath: '/quickfire/'
+      preLoaderRoute: typeof QuickfireIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile/': {
+      id: '/profile/'
+      path: '/profile'
+      fullPath: '/profile/'
+      preLoaderRoute: typeof ProfileIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plan/': {
+      id: '/plan/'
+      path: '/plan'
+      fullPath: '/plan/'
+      preLoaderRoute: typeof PlanIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onBoardingForm/': {
@@ -172,17 +309,57 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workspace/$workspaceId': {
+      id: '/workspace/$workspaceId'
+      path: '/workspace/$workspaceId'
+      fullPath: '/workspace/$workspaceId'
+      preLoaderRoute: typeof WorkspaceWorkspaceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspace/$workspaceId/': {
+      id: '/workspace/$workspaceId/'
+      path: '/'
+      fullPath: '/workspace/$workspaceId/'
+      preLoaderRoute: typeof WorkspaceWorkspaceIdIndexRouteImport
+      parentRoute: typeof WorkspaceWorkspaceIdRoute
+    }
+    '/workspace/$workspaceId/studio': {
+      id: '/workspace/$workspaceId/studio'
+      path: '/studio'
+      fullPath: '/workspace/$workspaceId/studio'
+      preLoaderRoute: typeof WorkspaceWorkspaceIdStudioRouteImport
+      parentRoute: typeof WorkspaceWorkspaceIdRoute
+    }
   }
 }
 
+interface WorkspaceWorkspaceIdRouteChildren {
+  WorkspaceWorkspaceIdStudioRoute: typeof WorkspaceWorkspaceIdStudioRoute
+  WorkspaceWorkspaceIdIndexRoute: typeof WorkspaceWorkspaceIdIndexRoute
+}
+
+const WorkspaceWorkspaceIdRouteChildren: WorkspaceWorkspaceIdRouteChildren = {
+  WorkspaceWorkspaceIdStudioRoute: WorkspaceWorkspaceIdStudioRoute,
+  WorkspaceWorkspaceIdIndexRoute: WorkspaceWorkspaceIdIndexRoute,
+}
+
+const WorkspaceWorkspaceIdRouteWithChildren =
+  WorkspaceWorkspaceIdRoute._addFileChildren(WorkspaceWorkspaceIdRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  WorkspaceWorkspaceIdRoute: WorkspaceWorkspaceIdRouteWithChildren,
   AuthIndexRoute: AuthIndexRoute,
   DashboardIndexRoute: DashboardIndexRoute,
   OnBoardingFormIndexRoute: OnBoardingFormIndexRoute,
+  PlanIndexRoute: PlanIndexRoute,
+  ProfileIndexRoute: ProfileIndexRoute,
+  QuickfireIndexRoute: QuickfireIndexRoute,
   SessionConfigIndexRoute: SessionConfigIndexRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
   TutoringIndexRoute: TutoringIndexRoute,
   UploadDashboardIndexRoute: UploadDashboardIndexRoute,
+  WorkspaceIndexRoute: WorkspaceIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,8 +1,5 @@
 import { create } from 'zustand';
 import type { SessionModeId, DifficultyLevel } from '../types/session';
-import { createSession } from '@/lib/session-api';
-
-// ─── Types ────────────────────────────────────────────────────────────────────
 
 interface SessionConfigState {
   activeMode: SessionModeId;
@@ -11,8 +8,7 @@ interface SessionConfigState {
   questionDensity: number;
   aiHints: boolean;
   strictTimer: boolean;
-  sessionId: string | null;
-  isStarting: boolean;
+  timerMinutes: number;
 }
 
 interface SessionConfigActions {
@@ -22,23 +18,21 @@ interface SessionConfigActions {
   setQuestionDensity: (n: number) => void;
   toggleAiHints: () => void;
   toggleStrictTimer: () => void;
-  initializeSession: () => Promise<void>;
+  setTimerMinutes: (n: number) => void;
+  adjustTimer: (field: 'hours' | 'minutes', delta: number) => void;
 }
 
 type SessionConfigStore = SessionConfigState & SessionConfigActions;
 
-// ─── Store ────────────────────────────────────────────────────────────────────
-
-export const useSessionConfigStore = create<SessionConfigStore>((set, get) => ({
+export const useSessionConfigStore = create<SessionConfigStore>((set) => ({
   // state
   activeMode: 'quickfire',
   difficulty: 'medium',
-  subject: 'Mathematics',
+  subject: 'mathematics', // stored as subject ID matching tutoring SUBJECTS
   questionDensity: 20,
   aiHints: false,
   strictTimer: false,
-  sessionId: null,
-  isStarting: false,
+  timerMinutes: 60,
 
   // actions
   setActiveMode: (id) => set({ activeMode: id }),
@@ -47,29 +41,11 @@ export const useSessionConfigStore = create<SessionConfigStore>((set, get) => ({
   setQuestionDensity: (n) => set({ questionDensity: n }),
   toggleAiHints: () => set((s) => ({ aiHints: !s.aiHints })),
   toggleStrictTimer: () => set((s) => ({ strictTimer: !s.strictTimer })),
-
-  initializeSession: async () => {
-    const state = get();
-    set({ isStarting: true });
-
-    try {
-      // Map display subject (e.g. "Mathematics") to DB enum value (e.g. "mathematics")
-      const subjectId = state.subject.toLowerCase().replace(/ /g, '_');
-
-      const session = await createSession({
-        // frontend uses 'deep-dive' (hyphen); backend enum uses 'deep_dive' (underscore)
-        mode: state.activeMode === 'deep-dive' ? 'deep_dive' : 'quickfire',
-        subject: subjectId,
-      });
-
-      set({ sessionId: session.id, isStarting: false });
-
-      // Navigate — useNavigate can't be called inside Zustand, so we export
-      // the sessionId and navigate from the component. See section 6b below.
-      // OR: use a global router ref. See note at bottom of this section.
-    } catch (err) {
-      set({ isStarting: false });
-      console.error('[session] failed to create session:', err);
-    }
-  },
+  setTimerMinutes: (n) => set({ timerMinutes: Math.max(0, Math.min(240, n)) }),
+  adjustTimer: (field, delta) =>
+    set((s) => {
+      const step = field === 'hours' ? 60 : 5;
+      const next = s.timerMinutes + delta * step;
+      return { timerMinutes: Math.max(0, Math.min(240, next)) };
+    }),
 }));

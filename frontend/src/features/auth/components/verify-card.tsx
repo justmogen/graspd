@@ -2,17 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
-import emailImg from '@/assets/images/icons8-email-64.png';
 import { GlassCard } from '@/components/ui/glass-card';
 import { StatefulButton } from '@/components/ui/stateful-button';
 import { supabase } from '@/lib/supabaseClient';
 
-/* ─── Constants ─────────────────────────────────────────────────── */
-
 const CODE_LENGTH = 6;
 const RESEND_COOLDOWN = 30; // seconds
-
-/* ─── Types ─────────────────────────────────────────────────────── */
 
 interface VerifyCardProps {
   email: string;
@@ -41,7 +36,6 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
   }, [cooldown]);
 
   /* ── OTP input handlers ── */
-
   const handleChange = (value: string, idx: number) => {
     if (!/^\d?$/.test(value)) return;
     setVerifyError(null);
@@ -70,8 +64,6 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
     const target = Math.min(pasted.length, CODE_LENGTH - 1);
     inputsRef.current[target]?.focus();
   };
-
-  /* ── Async actions ── */
 
   const handleVerify = async () => {
     setVerifyError(null);
@@ -111,7 +103,6 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
 
   return (
     <GlassCard className="w-110 max-w-[calc(100vw-2rem)] p-10">
-      {/* ── Back button ────────────────────────────────────────── */}
       <button
         onClick={onBack}
         type="button"
@@ -124,7 +115,9 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
       {/* ── Header ─────────────────────────────────────────────── */}
       <div className="mb-10 flex flex-col items-center text-center">
         <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20">
-          <img src={emailImg} alt="" aria-hidden className="h-9 w-9 object-contain" />
+          <span className="material-symbols-outlined text-[36px] text-primary" aria-hidden>
+            mail
+          </span>
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Check your inbox</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">

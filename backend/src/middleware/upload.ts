@@ -20,3 +20,9 @@ export const pdfUpload = multer({
     cb(null, true);
   },
 });
+
+/** Accepts any file type up to 50 MB, up to 5 files at a time — for workspace sources */
+export const sourceUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 50 * 1024 * 1024, files: 5 },
+});

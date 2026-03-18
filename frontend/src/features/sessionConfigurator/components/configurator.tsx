@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { useNavigate } from '@tanstack/react-router';
 
@@ -17,32 +16,36 @@ export function Configurator() {
     questionDensity,
     aiHints,
     strictTimer,
-    sessionId,
-    isStarting,
+    timerMinutes,
     setActiveMode,
     setDifficulty,
     setSubject,
     setQuestionDensity,
     toggleAiHints,
     toggleStrictTimer,
-    initializeSession,
+    setTimerMinutes,
+    adjustTimer,
   } = useSessionConfigStore(useShallow((s) => s));
 
-  // When sessionId becomes non-null after a successful createSession call,
-  // navigate to the tutoring page and then reset the session state so the
-  // back-button doesn't immediately re-trigger navigation on remount.
-  useEffect(() => {
-    if (!sessionId) return;
-    const subjectId = subject.toLowerCase().replace(/ /g, '_');
-    void navigate({ to: '/tutoring', search: { sessionId, subject: subjectId } });
-    return () => {
-      useSessionConfigStore.setState({ sessionId: null, isStarting: false });
-    };
-  }, [sessionId, subject, navigate]);
+  /**
+   * Navigate to tutoring page with the configured subject pre-selected.
+   * No session is created here — that happens when the student clicks a
+   * specific sub-strand on the tutoring page.
+   */
+  const handleStart = () => {
+    if (activeMode === 'quickfire') {
+      void navigate({ to: '/quickfire' });
+      return;
+    }
+
+    // subject is already a canonical ID (e.g. 'mathematics', 'pre_technical_studies')
+    const modeId = activeMode === 'deep-dive' ? 'deep_dive' : 'quickfire';
+    void navigate({ to: '/tutoring', search: { subject, mode: modeId } });
+  };
 
   return (
-    <div className="flex min-h-screen flex-col overflow-hidden bg-background">
-      <main className="relative z-10 p-4 sm:p-6 lg:p-10 max-w-7xl mx-auto w-full flex flex-col gap-8 lg:gap-10">
+    <div className="flex flex-col overflow-hidden bg-background">
+      <main className="relative z-10 p-4 sm:p-6 lg:p-10 pb-8 max-w-350 mx-auto w-full flex flex-col gap-6 sm:gap-8 lg:gap-10">
         <header className="space-y-2">
           <h1 className="text-2xl sm:text-[32px] font-bold leading-tight text-foreground tracking-tight">
             Design Your Practice Session
@@ -53,7 +56,7 @@ export function Configurator() {
         </header>
 
         {/* 2 cols on mobile, 4 cols on md+ */}
-        <section className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+        <section className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 xl:gap-8 auto-rows-fr">
           {SESSION_MODES.map((mode) => (
             <ModeCard
               key={mode.id}
@@ -65,8 +68,6 @@ export function Configurator() {
         </section>
 
         <div className="w-full">
-          {/* TuningPanel owns the "Initialize Session" StatefulButton in its footer.
-              isStarting disables it externally while the API call is in-flight. */}
           <TuningPanel
             activeMode={activeMode}
             difficulty={difficulty}
@@ -74,13 +75,15 @@ export function Configurator() {
             questionDensity={questionDensity}
             aiHints={aiHints}
             strictTimer={strictTimer}
+            timerMinutes={timerMinutes}
             onDifficultyChange={setDifficulty}
             onSubjectChange={setSubject}
             onQuestionDensityChange={setQuestionDensity}
             onToggleAiHints={toggleAiHints}
             onToggleStrictTimer={toggleStrictTimer}
-            isStarting={isStarting}
-            onInitialize={initializeSession}
+            onTimerAdjust={adjustTimer}
+            onTimerPresetSelect={setTimerMinutes}
+            onInitialize={handleStart}
           />
         </div>
       </main>

@@ -25,6 +25,7 @@
     "@ai-sdk/cohere": "^3.0.21",
     "@ai-sdk/google": "^3.0.30",
     "@ai-sdk/groq": "^3.0.24",
+    "@elevenlabs/elevenlabs-js": "^2.39.0",
     "@llamaindex/llama-cloud": "^1.6.0",
     "@supabase/supabase-js": "^2.97.0",
     "ai": "^6.0.97",

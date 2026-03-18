@@ -19,5 +19,8 @@ export interface StudentProfile {
 
 /** Fields the user can update via PATCH /api/me */
 export type ProfileUpdatePayload = Partial<
-  Pick<StudentProfile, 'firstName' | 'lastName' | 'schoolName' | 'grade' | 'learningGoal'>
+  Pick<
+    StudentProfile,
+    'firstName' | 'lastName' | 'schoolName' | 'grade' | 'learningGoal' | 'defaultMode'
+  >
 >;

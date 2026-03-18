@@ -9,11 +9,13 @@ import { eq } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
 import { AppError } from '../../lib/AppError.ts';
+import { supabase } from '../../lib/supabase.ts';
 import type { CreateProfileInput, UpdateProfileInput } from './student.schema.ts';
 
-type CurriculumType = 'cbc_primary' | 'cbc_junior_secondary' | 'kcse_secondary';
-type DefaultMode = 'deep_dive' | 'quickfire';
-type LearningGoal = 'deep_understanding' | 'exam_readiness' | 'both';
+// Derive narrow types from the Drizzle schema — single source of truth.
+type CurriculumType = NonNullable<typeof studentProfiles.$inferInsert.curriculumType>;
+type DefaultMode = NonNullable<typeof studentProfiles.$inferInsert.defaultMode>;
+type LearningGoal = NonNullable<typeof studentProfiles.$inferInsert.learningGoal>;
 
 function deriveCurriculumType(grade: number): CurriculumType {
   if (grade <= 6) return 'cbc_primary';
@@ -151,4 +153,17 @@ export async function updateProfile(userId: string, data: UpdateProfileInput) {
   }
 
   return updated;
+}
+
+/**
+ * Permanently deletes the Supabase auth user for this account.
+ * The `handle_auth_user_deleted` DB trigger cascades and removes the
+ * matching student_profiles row automatically.
+ */
+export async function deleteAccount(userId: string) {
+  const { error } = await supabase.auth.admin.deleteUser(userId);
+
+  if (error) {
+    throw AppError.badRequest(`Failed to delete account: ${error.message}`);
+  }
 }

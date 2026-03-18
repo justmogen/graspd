@@ -1,6 +1,4 @@
 /**
- * MarkdownRenderer
- *
  * Production-grade markdown + LaTeX renderer for AI chat responses.
  * Uses react-markdown with remark-math (parses $...$ and $$...$$)
  * and rehype-katex (renders LaTeX via KaTeX).
@@ -26,24 +24,24 @@ interface MarkdownRendererProps {
 const components = {
   // Headings
   h1: ({ children, ...props }: ComponentPropsWithoutRef<'h1'>) => (
-    <h1 className="mb-3 mt-6 text-xl font-bold text-foreground" {...props}>
+    <h1 className="mb-4 mt-8 text-2xl font-bold tracking-tight text-foreground" {...props}>
       {children}
     </h1>
   ),
   h2: ({ children, ...props }: ComponentPropsWithoutRef<'h2'>) => (
-    <h2 className="mb-2 mt-5 text-lg font-bold text-foreground" {...props}>
+    <h2 className="mb-3 mt-6 text-xl font-semibold tracking-tight text-foreground" {...props}>
       {children}
     </h2>
   ),
   h3: ({ children, ...props }: ComponentPropsWithoutRef<'h3'>) => (
-    <h3 className="mb-2 mt-4 text-base font-semibold text-foreground" {...props}>
+    <h3 className="mb-2 mt-5 text-lg font-medium tracking-tight text-foreground" {...props}>
       {children}
     </h3>
   ),
 
   // Paragraphs
   p: ({ children, ...props }: ComponentPropsWithoutRef<'p'>) => (
-    <p className="mb-3 leading-relaxed" {...props}>
+    <p className="mb-4 text-[16px] leading-[1.75] text-foreground/90" {...props}>
       {children}
     </p>
   ),
@@ -51,14 +49,17 @@ const components = {
   // Lists
   ol: ({ children, ...props }: ComponentPropsWithoutRef<'ol'>) => (
     <ol
-      className="mb-3 list-decimal space-y-1.5 pl-6 marker:font-semibold marker:text-primary"
+      className="mb-4 list-decimal space-y-2 pl-6 text-[16px] leading-[1.75] marker:font-medium marker:text-foreground/70"
       {...props}
     >
       {children}
     </ol>
   ),
   ul: ({ children, ...props }: ComponentPropsWithoutRef<'ul'>) => (
-    <ul className="mb-3 list-disc space-y-1.5 pl-6 marker:text-primary" {...props}>
+    <ul
+      className="mb-4 list-disc space-y-2 pl-6 text-[16px] leading-[1.75] marker:text-foreground/70"
+      {...props}
+    >
       {children}
     </ul>
   ),
@@ -146,7 +147,7 @@ const components = {
 
 export function MarkdownRenderer({ content, className }: MarkdownRendererProps) {
   return (
-    <div className={cn('text-sm text-foreground', className)}>
+    <div className={cn('text-[16px] text-foreground/90 font-normal', className)}>
       <Markdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]} components={components}>
         {content}
       </Markdown>

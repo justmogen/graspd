@@ -14,10 +14,16 @@ export function SuccessPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void navigate({ to: '/sessionConfig' });
+      void navigate({ to: '/workspace' });
     }, 2800);
     return () => clearTimeout(timer);
   }, [navigate]);
+
+  const dotDelayClasses = [
+    '[animation-delay:0s]',
+    '[animation-delay:0.2s]',
+    '[animation-delay:0.4s]',
+  ];
 
   return (
     <motion.div
@@ -57,11 +63,10 @@ export function SuccessPage() {
 
       {/* Loading dots */}
       <div className="flex gap-1.5">
-        {[0, 1, 2].map((i) => (
+        {dotDelayClasses.map((delayClass) => (
           <div
-            key={i}
-            className="h-2 w-2 rounded-full bg-primary"
-            style={{ animation: `typing-dot 1.2s ease-in-out ${i * 0.2}s infinite` }}
+            key={delayClass}
+            className={`h-2 w-2 rounded-full bg-primary animate-[typing-dot_1.2s_ease-in-out_infinite] ${delayClass}`}
           />
         ))}
       </div>

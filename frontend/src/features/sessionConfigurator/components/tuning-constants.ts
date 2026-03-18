@@ -1,17 +1,5 @@
 import type { DifficultyLevel } from '../types/session';
 
-export const DEFAULT_SUBJECTS = [
-  'Mathematics',
-  'Pre-Technical Studies',
-  'Kiswahili',
-  'Language Activities',
-  'Integrated Science',
-  'CRE',
-  'IRE',
-  'Creative Arts & Sports',
-  'Agriculture',
-];
-
 export interface DifficultyOption {
   label: string;
   value: DifficultyLevel;

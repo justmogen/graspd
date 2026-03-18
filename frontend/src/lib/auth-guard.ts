@@ -3,39 +3,25 @@ import { redirect } from '@tanstack/react-router';
 import api, { ApiError } from './api-client';
 import { supabase } from './supabaseClient';
 
-// ─── requireAuth ─────────────────────────────────────────────────────────────
-// Lightweight session check only. Redirects to /auth if no session.
-// WARNING: does NOT check profile — use requireOnboarding or requireProfile
-// for routes that need a finer-grained check.
-
-export async function requireAuth() {
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) {
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
-    throw redirect({ to: '/auth' });
-  }
-  return { session: data.session };
-}
-
 // ─── requireOnboarding ───────────────────────────────────────────────────────
 // Use ONLY on the /onBoardingForm route.
 // Requires a session AND confirms no profile exists yet.
 //   No session    → /auth
-//   Profile exists → /sessionConfig  (re-onboarding blocked)
+//   Profile exists → /dashboard  (re-onboarding blocked)
 //   Profile 404   → allow (this is the expected state for new users)
 
 export async function requireOnboarding() {
   const { data } = await supabase.auth.getSession();
   if (!data.session) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error
-    throw redirect({ to: '/auth' });
+    throw redirect({ to: '/auth', params: {} });
   }
 
   try {
     await api.get('/me');
     // Profile already exists — this user has completed onboarding
     // eslint-disable-next-line @typescript-eslint/only-throw-error
-    throw redirect({ to: '/sessionConfig' });
+    throw redirect({ to: '/dashboard' });
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
       // No profile yet — allow access to onboarding
@@ -64,7 +50,7 @@ export async function requireProfile() {
       }
       if (err.status === 404) {
         // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw redirect({ to: '/onBoardingForm' });
+        throw redirect({ to: '/onBoardingForm', params: {} });
       }
     }
     // Unknown error — bounce to auth

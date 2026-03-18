@@ -19,8 +19,11 @@ const router = Router();
 router.use(requireAuth);
 
 router.post('/', ctrl.create);
+router.post('/start', ctrl.findOrCreate);
+router.get('/summary', ctrl.summary);
 router.get('/', ctrl.list);
 router.get('/:id', ctrl.getOne);
 router.patch('/:id', ctrl.update);
+router.delete('/:id', ctrl.remove);
 
 export default router;

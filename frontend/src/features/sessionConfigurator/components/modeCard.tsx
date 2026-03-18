@@ -35,7 +35,7 @@ export const ModeCard = memo(function ModeCard({
       }}
       className={cn(
         'relative flex h-full flex-col cursor-pointer transition-all duration-normal rounded-2xl group',
-        'p-5 sm:p-6',
+        'p-4 sm:p-5 lg:p-7 min-h-37.5 sm:min-h-45 lg:min-h-60 xl:min-h-64',
         isActive
           ? 'bg-surface border-2 border-primary shadow-glow ring-1 ring-primary/10'
           : 'bg-surface border border-border hover:border-border-hover hover:shadow-float hover:-translate-y-1',
@@ -56,16 +56,16 @@ export const ModeCard = memo(function ModeCard({
       {/* Icon area */}
       <div
         className={cn(
-          'flex h-14 w-14 items-center justify-center rounded-xl border mb-5 transition-transform duration-200 group-hover:scale-105',
+          'flex h-10 w-10 sm:h-12 sm:w-12 lg:h-14 lg:w-14 items-center justify-center rounded-xl border mb-3 sm:mb-4 lg:mb-5 transition-transform duration-200 group-hover:scale-105',
           accentClass,
         )}
       >
-        <span className="material-symbols-outlined text-[26px]">{icon}</span>
+        <span className="material-symbols-outlined text-xl sm:text-2xl lg:text-[26px]">{icon}</span>
       </div>
 
       {/* Text content */}
-      <h3 className="text-base font-bold text-foreground leading-snug mb-1.5">{title}</h3>
-      <p className="flex-1 text-sm leading-relaxed text-muted">{description}</p>
+      <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug mb-1">{title}</h3>
+      <p className="flex-1 text-xs sm:text-sm leading-relaxed text-muted">{description}</p>
 
       {/* Active label — always reserves space */}
       <div className="mt-4 h-5">

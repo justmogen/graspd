@@ -5,15 +5,17 @@
  * The client never supplies it — prevents grade spoofing.
  */
 
-import { eq, and, lt, desc } from 'drizzle-orm';
+import { eq, and, lt, desc, isNull, sql, max, count } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { studentSessions } from '../../db/session.schema.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
+import { conversationMessages } from '../../db/conversation.schema.ts';
 import { AppError } from '../../lib/AppError.ts';
 import type {
   CreateSessionInput,
   UpdateSessionInput,
   ListSessionsQuery,
+  FindOrCreateSessionInput,
 } from './session.schema.ts';
 
 // Fetch profile grade
@@ -30,10 +32,22 @@ async function getStudentGrade(userId: string): Promise<number> {
   return profile.grade;
 }
 
+/** Strip lesson counts and CBC numbering: "1.1 Importance of…" → "Importance of…" */
+function cleanLabel(label: string): string {
+  return label
+    .replace(/\s*\(\d+\s+lessons?\)/i, '')
+    .replace(/^\d+\.\d+\s+/, '')
+    .trim();
+}
+
 // Create
 
 export async function createSession(userId: string, data: CreateSessionInput) {
   const grade = await getStudentGrade(userId);
+
+  const cleanTitle = data.subStrandLabel
+    ? cleanLabel(data.subStrandLabel)
+    : (data.title ?? `${data.subject} – ${data.mode === 'deep_dive' ? 'Deep Dive' : 'Quickfire'}`);
 
   const [session] = await db
     .insert(studentSessions)
@@ -42,13 +56,48 @@ export async function createSession(userId: string, data: CreateSessionInput) {
       grade,
       mode: data.mode,
       subject: data.subject,
-      title:
-        data.title ?? `${data.subject} – ${data.mode === 'deep_dive' ? 'Deep Dive' : 'Quickfire'}`,
+      title: cleanTitle,
+      activeSubStrandId: data.subStrandId ?? null,
+      activeSubStrandLabel: data.subStrandLabel ?? null,
     })
     .returning();
 
   if (!session) throw new Error('Session insert returned no rows.');
   return session;
+}
+
+/**
+ * Return the most recent open (not ended) session for a given sub-strand,
+ * or create a new one.
+ *
+ * This prevents duplicate sessions when the student clicks the same
+ * sub-strand multiple times.
+ */
+export async function findOrCreateSession(
+  userId: string,
+  data: FindOrCreateSessionInput,
+): Promise<{ session: typeof studentSessions.$inferSelect; created: boolean }> {
+  // Look for an existing open session — scoped to sub-strand or subject-level
+  const [existing] = await db
+    .select()
+    .from(studentSessions)
+    .where(
+      and(
+        eq(studentSessions.userId, userId),
+        eq(studentSessions.subject, data.subject),
+        data.subStrandId
+          ? eq(studentSessions.activeSubStrandId, data.subStrandId)
+          : isNull(studentSessions.activeSubStrandId),
+        isNull(studentSessions.endedAt),
+      ),
+    )
+    .orderBy(desc(studentSessions.createdAt))
+    .limit(1);
+
+  if (existing) return { session: existing, created: false };
+
+  const session = await createSession(userId, data);
+  return { session, created: true };
 }
 
 // Get single session
@@ -114,4 +163,39 @@ export async function updateSession(userId: string, sessionId: string, data: Upd
     .returning();
 
   return updated;
+}
+
+/** Returns session counts + last active timestamp grouped by subject. */
+export async function getSessionSummary(userId: string) {
+  return db
+    .select({
+      subject: studentSessions.subject,
+      sessionCount: count(studentSessions.id).as('session_count'),
+      lastSessionAt: max(studentSessions.createdAt).as('last_session_at'),
+    })
+    .from(studentSessions)
+    .where(eq(studentSessions.userId, userId))
+    .groupBy(studentSessions.subject)
+    .orderBy(sql`max(${studentSessions.createdAt}) desc nulls last`);
+}
+
+export async function deleteSession(userId: string, sessionId: string) {
+  // Try to find the session to ensure ownership
+  const [session] = await db
+    .select({ id: studentSessions.id })
+    .from(studentSessions)
+    .where(and(eq(studentSessions.id, sessionId), eq(studentSessions.userId, userId)))
+    .limit(1);
+
+  if (!session) {
+    throw AppError.notFound('Session not found.');
+  }
+
+  // Delete associated chat messages first (assuming no cascade set up or to ensure clean)
+  await db.delete(conversationMessages).where(eq(conversationMessages.sessionId, sessionId));
+
+  // Delete the session
+  await db.delete(studentSessions).where(eq(studentSessions.id, sessionId));
+
+  return { success: true };
 }

@@ -33,27 +33,12 @@ import { z } from 'zod';
 import { eq, and, isNull } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { curriculumChunks } from '../../db/schema.ts';
+import { SUBJECT_IDS, type SubjectId } from '../../lib/subjects.ts';
 
 // ─── Validation ───────────────────────────────────────────────────────────────
-const SUBJECTS = [
-  'mathematics',
-  'english',
-  'kiswahili',
-  'integrated_science',
-  'social_studies',
-  'agriculture_and_nutrition',
-  'creative_arts_and_sports',
-  'pre_technical_studies',
-  'cre',
-  'ire',
-  'hre',
-  'general',
-] as const;
-
-type SubjectEnum = (typeof SUBJECTS)[number];
 const StrandContextQuerySchema = z.object({
   grade: z.coerce.number().int().min(4).max(10),
-  subject: z.enum(SUBJECTS),
+  subject: z.enum(SUBJECT_IDS),
   // The exact strand label as returned by /api/rag/topics (e.g. "Numbers & Algebra")
   strand: z.string().min(1).max(300),
 });
@@ -143,7 +128,7 @@ export async function getStrandContext(req: Request, res: Response, next: NextFu
  */
 export async function fetchStrandContext(
   grade: number,
-  subject: SubjectEnum,
+  subject: SubjectId,
   strand: string,
 ): Promise<StrandSection[]> {
   const rows = await db

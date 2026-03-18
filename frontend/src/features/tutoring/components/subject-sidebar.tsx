@@ -8,32 +8,10 @@
 import { useState } from 'react';
 
 import { cn } from '@/lib/cn';
-import type { Strand, SubStrand } from '../types';
-import { SUBJECTS } from '../types';
+import { type Strand, type SubStrand, SUBJECTS } from '../types';
 import { useTopics } from '../hooks/use-topics';
 
-/* ─── Icon map (Material Symbols) ───────────────────────────── */
-
-const SUBJECT_ICONS: Record<string, string> = {
-  mathematics: 'calculate',
-  integrated_science: 'science',
-  english: 'menu_book',
-  kiswahili: 'translate',
-  social_studies: 'public',
-  agriculture_and_nutrition: 'eco',
-  creative_arts_and_sports: 'palette',
-  pre_technical_studies: 'construction',
-  cre: 'church',
-  ire: 'mosque',
-  hre: 'temple_hindu',
-};
-
 /* ─── Label helpers ────────────────────────────────────── */
-
-/** Strip trailing lesson count: "Fractions (6 lessons)" → "Fractions" */
-function stripLessonCount(label: string): string {
-  return label.replace(/\s*\(\d+\s+lessons?\)/i, '').trim();
-}
 
 /**
  * Split a numbered CBC label into its ordinal prefix and title.
@@ -41,11 +19,17 @@ function stripLessonCount(label: string): string {
  * "Creation" (no number) → { number: null, title: "Creation" }
  */
 function parseLabel(label: string): { number: string | null; title: string } {
-  const clean = stripLessonCount(label);
+  // Strip trailing lesson count
+  const clean = label.replace(/\s*\(\d+\s+lessons?\)/i, '').trim();
+
+  // Try X.X format
   const m = clean.match(/^(\d+\.\d+)\s+(.+)$/);
   if (m) return { number: m[1], title: m[2].trim() };
+
+  // Try X.0 format
   const m2 = clean.match(/^(\d+\.0)\s+(.+)$/);
   if (m2) return { number: m2[1], title: m2[2].trim() };
+
   return { number: null, title: clean };
 }
 
@@ -68,23 +52,25 @@ export function SubjectSidebar({
   onSubjectSelect,
   onTopicSelect,
 }: SubjectSidebarProps) {
-  const [openStrands, setOpenStrands] = useState<Set<string>>(new Set());
+  const [openStrandsBySubject, setOpenStrandsBySubject] = useState<Record<string, string[]>>({});
 
   const { data: topicsData, isLoading: topicsLoading } = useTopics(grade, activeSubjectId);
 
   const strands = topicsData?.strands ?? [];
 
-  // Auto-open first strand when topics arrive
-  if (strands.length > 0 && openStrands.size === 0) {
-    setOpenStrands(new Set([strands[0].id]));
-  }
+  const openIdsForSubject = openStrandsBySubject[activeSubjectId] ?? [];
+  const fallbackOpenId = strands[0]?.id;
+  const openStrands = new Set(
+    openIdsForSubject.length > 0 ? openIdsForSubject : fallbackOpenId ? [fallbackOpenId] : [],
+  );
 
   const toggleStrand = (strandId: string) => {
-    setOpenStrands((prev) => {
-      const next = new Set(prev);
+    setOpenStrandsBySubject((prev) => {
+      const current = prev[activeSubjectId] ?? (fallbackOpenId ? [fallbackOpenId] : []);
+      const next = new Set(current);
       if (next.has(strandId)) next.delete(strandId);
       else next.add(strandId);
-      return next;
+      return { ...prev, [activeSubjectId]: Array.from(next) };
     });
   };
 
@@ -98,7 +84,6 @@ export function SubjectSidebar({
 
         <div className="flex flex-col gap-0.5">
           {SUBJECTS.map((subject) => {
-            const iconName = SUBJECT_ICONS[subject.id] ?? 'book_2';
             const isActive = subject.id === activeSubjectId;
 
             return (
@@ -119,7 +104,7 @@ export function SubjectSidebar({
                     isActive ? 'text-primary' : 'text-muted',
                   )}
                 >
-                  {iconName}
+                  {subject.icon}
                 </span>
                 {subject.label}
               </button>
@@ -210,7 +195,7 @@ export function SubjectSidebar({
                             {subParsed.number && (
                               <span
                                 className={cn(
-                                  'shrink-0 text-xs tabular-nums',
+                                  'shrink-0 text-xs tabular-nums min-w-5',
                                   isActiveSub
                                     ? 'font-bold text-primary'
                                     : 'text-faint group-hover:text-muted',

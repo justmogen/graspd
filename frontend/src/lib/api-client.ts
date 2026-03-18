@@ -48,6 +48,16 @@ api.interceptors.response.use(
   },
 );
 
+// ─── Shared auth helper — use this instead of calling supabase directly ───────
+// Used by streaming/binary endpoints that can't use the axios instance.
+export async function getAuthHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export { BASE_URL };
+
 // ─── Streaming ────────────────────────────────────────────────────────────────
 // Native fetch — axios doesn't expose ReadableStream in the browser.
 // Auth header is kept in sync with the interceptor above manually.
@@ -55,14 +65,13 @@ api.interceptors.response.use(
 export async function* apiStream(
   path: string,
   body: unknown,
-  // optional callback receives the raw response object before streaming begins
   onHeaders?: (headers: Headers) => void,
 ): AsyncGenerator<string, void, unknown> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-
-  const { data: sessionData } = await supabase.auth.getSession();
-  const token = sessionData.session?.access_token;
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const authHeaders = await getAuthHeaders();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...authHeaders,
+  };
 
   const res = await fetch(`${BASE_URL}${path}`, {
     method: 'POST',

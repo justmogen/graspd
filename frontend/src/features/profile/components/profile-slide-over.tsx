@@ -4,11 +4,13 @@
  * Dismisses on outside click or Escape.
  */
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useCallback } from 'react';
+import { Link } from '@tanstack/react-router';
 
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { useProfile } from '../hooks/useProfile';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface ProfileSlideOverProps {
   open: boolean;
@@ -16,7 +18,6 @@ interface ProfileSlideOverProps {
 }
 
 export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
-  const panelRef = useRef<HTMLDivElement>(null);
   const { data: profile, isLoading } = useProfile();
   const signOut = useAuthStore((s) => s.signOut);
 
@@ -33,11 +34,6 @@ export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
     return () => document.removeEventListener('keydown', handleKey);
   }, [open, handleKey]);
 
-  // Close on click outside
-  const handleBackdrop = (e: React.MouseEvent) => {
-    if (panelRef.current && !panelRef.current.contains(e.target as Node)) onClose();
-  };
-
   const initials = profile
     ? `${profile.firstName?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase() || '?'
     : '…';
@@ -52,75 +48,92 @@ export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
 
   return (
     <>
-      {/* Backdrop */}
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-      <div
+      {/* Backdrop — keyboard-accessible close button covering the inert area */}
+      <button
+        type="button"
+        aria-label="Close panel"
+        tabIndex={open ? 0 : -1}
         className={cn(
-          'fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] transition-opacity duration-300',
+          'fixed inset-0 z-40 cursor-default bg-background/60 backdrop-blur-[2px] transition-opacity duration-300',
           open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
         )}
-        onClick={handleBackdrop}
+        onClick={onClose}
+      />
+
+      {/* Panel */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-panel-title"
+        className={cn(
+          'fixed right-0 top-0 z-50 h-full w-full max-w-sm border-l border-border bg-surface shadow-xl',
+          'flex flex-col transition-transform duration-300 ease-out',
+          open ? 'translate-x-0' : 'translate-x-full',
+        )}
       >
-        {/* Panel */}
-        <div
-          ref={panelRef}
-          className={cn(
-            'absolute right-0 top-0 h-full w-full max-w-sm border-l border-border bg-surface shadow-xl',
-            'flex flex-col transition-transform duration-300 ease-out',
-            open ? 'translate-x-0' : 'translate-x-full',
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-border px-6 py-5">
+          <h2 id="profile-panel-title" className="text-base font-bold text-foreground">
+            Profile
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close panel"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-foreground"
+          >
+            <span className="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto">
+          {isLoading ? (
+            <LoadingSkeleton />
+          ) : profile ? (
+            <ProfileContent
+              initials={initials}
+              name={[profile.firstName, profile.lastName].filter(Boolean).join(' ')}
+              email={profile.email}
+              grade={gradeLabel}
+              school={profile.schoolName}
+              curriculum={profile.curriculumType ? curriculumLabels[profile.curriculumType] : null}
+              role={profile.role}
+            />
+          ) : (
+            <div className="flex flex-col items-center gap-3 p-10 text-center text-muted">
+              <span className="material-symbols-outlined text-3xl">person_off</span>
+              <p className="text-sm">Could not load profile</p>
+            </div>
           )}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-border px-6 py-5">
-            <h2 className="text-base font-bold text-foreground">Profile</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-foreground"
-            >
-              <span className="material-symbols-outlined text-lg">close</span>
-            </button>
-          </div>
+        </div>
 
-          {/* Body */}
-          <div className="flex-1 overflow-y-auto">
-            {isLoading ? (
-              <LoadingSkeleton />
-            ) : profile ? (
-              <ProfileContent
-                initials={initials}
-                name={[profile.firstName, profile.lastName].filter(Boolean).join(' ')}
-                email={profile.email}
-                grade={gradeLabel}
-                school={profile.schoolName}
-                curriculum={
-                  profile.curriculumType ? curriculumLabels[profile.curriculumType] : null
-                }
-                role={profile.role}
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-3 p-10 text-center text-muted">
-                <span className="material-symbols-outlined text-3xl">person_off</span>
-                <p className="text-sm">Could not load profile</p>
-              </div>
+        {/* Footer */}
+        <div className="flex flex-col gap-3 border-t border-border p-5">
+          <Link
+            to="/profile"
+            onClick={onClose}
+            className={cn(
+              'flex w-full items-center justify-center gap-2 rounded-xl border border-border',
+              'bg-raised px-4 py-2.5 text-sm font-medium text-foreground',
+              'transition-colors hover:bg-sunken',
             )}
-          </div>
-
-          {/* Footer */}
-          <div className="border-t border-border p-5">
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className={cn(
-                'flex w-full items-center justify-center gap-2 rounded-xl border border-accent-coral/20',
-                'bg-accent-coral-muted px-4 py-3 text-sm font-semibold text-accent-coral',
-                'transition-colors hover:bg-accent-coral/15',
-              )}
-            >
-              <span className="material-symbols-outlined text-base">logout</span>
-              Sign Out
-            </button>
-          </div>
+          >
+            <span className="material-symbols-outlined text-base">manage_accounts</span>
+            Edit Profile
+          </Link>
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className={cn(
+              'flex w-full items-center justify-center gap-2 rounded-xl border border-accent-coral/20',
+              'bg-accent-coral-muted px-4 py-3 text-sm font-semibold text-accent-coral',
+              'transition-colors hover:bg-accent-coral/15',
+            )}
+          >
+            <span className="material-symbols-outlined text-base">logout</span>
+            Sign Out
+          </button>
         </div>
       </div>
     </>
@@ -193,15 +206,15 @@ function InfoRow({ icon, label, value }: { icon: string; label: string; value: s
 
 function LoadingSkeleton() {
   return (
-    <div className="animate-pulse space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <div className="flex flex-col items-center gap-3">
-        <div className="h-20 w-20 rounded-2xl bg-raised" />
-        <div className="h-5 w-32 rounded-lg bg-raised" />
-        <div className="h-4 w-48 rounded-lg bg-raised" />
+        <Skeleton className="h-20 w-20 rounded-2xl" />
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-4 w-48" />
       </div>
       <div className="space-y-2.5">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-14 rounded-xl bg-raised" />
+          <Skeleton key={i} className="h-14 rounded-xl" />
         ))}
       </div>
     </div>
