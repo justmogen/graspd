@@ -7,7 +7,7 @@
  *   POST   /api/sessions          → create session
  *   GET    /api/sessions          → list user's sessions
  *   GET    /api/sessions/:id      → get single session
- *   PATCH  /api/sessions/:id      → update title / mark ended
+ *   DELETE /api/sessions/:id      → delete session
  */
 
 import { Router } from 'express';
@@ -19,11 +19,9 @@ const router = Router();
 router.use(requireAuth);
 
 router.post('/', ctrl.create);
-router.post('/start', ctrl.findOrCreate);
-router.get('/summary', ctrl.summary);
 router.get('/', ctrl.list);
 router.get('/:id', ctrl.getOne);
-router.patch('/:id', ctrl.update);
 router.delete('/:id', ctrl.remove);
+router.delete('/:id/messages', ctrl.truncateMessages);
 
 export default router;

@@ -5,18 +5,15 @@
  * The client never supplies it — prevents grade spoofing.
  */
 
-import { eq, and, lt, desc, isNull, sql, max, count } from 'drizzle-orm';
+import { eq, and, lt, desc, gte } from 'drizzle-orm';
+import { generateText } from 'ai';
 import db from '../../db/client.ts';
 import { studentSessions } from '../../db/session.schema.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
 import { conversationMessages } from '../../db/conversation.schema.ts';
 import { AppError } from '../../lib/AppError.ts';
-import type {
-  CreateSessionInput,
-  UpdateSessionInput,
-  ListSessionsQuery,
-  FindOrCreateSessionInput,
-} from './session.schema.ts';
+import { textModel } from '../rag/models.ts';
+import type { CreateSessionInput, ListSessionsQuery } from './session.schema.ts';
 
 // Fetch profile grade
 async function getStudentGrade(userId: string): Promise<number> {
@@ -45,9 +42,10 @@ function cleanLabel(label: string): string {
 export async function createSession(userId: string, data: CreateSessionInput) {
   const grade = await getStudentGrade(userId);
 
-  const cleanTitle = data.subStrandLabel
+  // Initial title - AI will rename after first message exchange
+  const initialTitle = data.subStrandLabel
     ? cleanLabel(data.subStrandLabel)
-    : (data.title ?? `${data.subject} – ${data.mode === 'deep_dive' ? 'Deep Dive' : 'Quickfire'}`);
+    : (data.title ?? `${data.subject.replace(/_/g, ' ')} session`);
 
   const [session] = await db
     .insert(studentSessions)
@@ -56,7 +54,7 @@ export async function createSession(userId: string, data: CreateSessionInput) {
       grade,
       mode: data.mode,
       subject: data.subject,
-      title: cleanTitle,
+      title: initialTitle,
       activeSubStrandId: data.subStrandId ?? null,
       activeSubStrandLabel: data.subStrandLabel ?? null,
     })
@@ -67,37 +65,50 @@ export async function createSession(userId: string, data: CreateSessionInput) {
 }
 
 /**
- * Return the most recent open (not ended) session for a given sub-strand,
- * or create a new one.
+ * Auto-generate an AI-powered session title and save it to the database.
+ * Called after the first message exchange to create unique, descriptive session names.
  *
- * This prevents duplicate sessions when the student clicks the same
- * sub-strand multiple times.
+ * Uses Groq Llama to analyze the conversation and generate a concise title (max 50 chars).
+ * Examples: "Photosynthesis Process", "Solving Quadratic Equations", "Kenyan Independence Timeline"
  */
-export async function findOrCreateSession(
-  userId: string,
-  data: FindOrCreateSessionInput,
-): Promise<{ session: typeof studentSessions.$inferSelect; created: boolean }> {
-  // Look for an existing open session — scoped to sub-strand or subject-level
-  const [existing] = await db
-    .select()
-    .from(studentSessions)
-    .where(
-      and(
-        eq(studentSessions.userId, userId),
-        eq(studentSessions.subject, data.subject),
-        data.subStrandId
-          ? eq(studentSessions.activeSubStrandId, data.subStrandId)
-          : isNull(studentSessions.activeSubStrandId),
-        isNull(studentSessions.endedAt),
-      ),
-    )
-    .orderBy(desc(studentSessions.createdAt))
-    .limit(1);
+export async function autoGenerateSessionTitle(
+  sessionId: string,
+  userMessage: string,
+  assistantMessage: string,
+  subject: string,
+): Promise<void> {
+  try {
+    // Generate AI title
+    const { text } = await generateText({
+      model: textModel,
+      prompt: `Generate a very short, descriptive title (max 50 characters) for this tutoring conversation about ${subject}.
 
-  if (existing) return { session: existing, created: false };
+Student question: "${userMessage.slice(0, 200)}"
+Tutor response: "${assistantMessage.slice(0, 200)}"
 
-  const session = await createSession(userId, data);
-  return { session, created: true };
+Return ONLY the title, nothing else. Make it specific to what the student is learning about, not generic.
+Examples: "Photosynthesis Process", "Solving Quadratic Equations", "Kenyan Independence Timeline"`,
+      maxOutputTokens: 30,
+    });
+
+    const title = text.trim().replace(/^["']|["']$/g, ''); // Remove quotes if present
+
+    // Update DB
+    await db
+      .update(studentSessions)
+      .set({ title, updatedAt: new Date() })
+      .where(eq(studentSessions.id, sessionId));
+
+    console.log(`[session] Auto-generated title for ${sessionId}: "${title}"`);
+  } catch (error) {
+    console.error('[session] Failed to auto-generate title:', error);
+    // Fallback: use subject name if AI fails
+    const fallbackTitle = `${subject.replace(/_/g, ' ')} session`;
+    await db
+      .update(studentSessions)
+      .set({ title: fallbackTitle, updatedAt: new Date() })
+      .where(eq(studentSessions.id, sessionId));
+  }
 }
 
 // Get single session
@@ -142,43 +153,6 @@ export async function listSessions(userId: string, query: ListSessionsQuery) {
     .limit(query.limit);
 }
 
-// Update
-export async function updateSession(userId: string, sessionId: string, data: UpdateSessionInput) {
-  // Verify ownership before updating
-  await getSession(userId, sessionId);
-
-  const patch: Partial<typeof studentSessions.$inferInsert> = {};
-  if (data.title !== undefined) patch.title = data.title;
-  if (data.ended === true) patch.endedAt = new Date();
-  if (data.activeSubStrandId !== undefined) patch.activeSubStrandId = data.activeSubStrandId;
-  if (data.activeSubStrandLabel !== undefined)
-    patch.activeSubStrandLabel = data.activeSubStrandLabel;
-
-  patch.updatedAt = new Date();
-
-  const [updated] = await db
-    .update(studentSessions)
-    .set(patch)
-    .where(and(eq(studentSessions.id, sessionId), eq(studentSessions.userId, userId)))
-    .returning();
-
-  return updated;
-}
-
-/** Returns session counts + last active timestamp grouped by subject. */
-export async function getSessionSummary(userId: string) {
-  return db
-    .select({
-      subject: studentSessions.subject,
-      sessionCount: count(studentSessions.id).as('session_count'),
-      lastSessionAt: max(studentSessions.createdAt).as('last_session_at'),
-    })
-    .from(studentSessions)
-    .where(eq(studentSessions.userId, userId))
-    .groupBy(studentSessions.subject)
-    .orderBy(sql`max(${studentSessions.createdAt}) desc nulls last`);
-}
-
 export async function deleteSession(userId: string, sessionId: string) {
   // Try to find the session to ensure ownership
   const [session] = await db
@@ -196,6 +170,47 @@ export async function deleteSession(userId: string, sessionId: string) {
 
   // Delete the session
   await db.delete(studentSessions).where(eq(studentSessions.id, sessionId));
+
+  return { success: true };
+}
+
+// ─ Truncate messages from a specific point (Edit feature)
+
+export async function truncateSessionMessages(
+  userId: string,
+  sessionId: string,
+  fromMsgId: string,
+) {
+  const [session] = await db
+    .select({ id: studentSessions.id })
+    .from(studentSessions)
+    .where(and(eq(studentSessions.id, sessionId), eq(studentSessions.userId, userId)))
+    .limit(1);
+
+  if (!session) {
+    throw AppError.notFound('Session not found.');
+  }
+
+  const [targetMsg] = await db
+    .select({ createdAt: conversationMessages.createdAt })
+    .from(conversationMessages)
+    .where(
+      and(eq(conversationMessages.sessionId, sessionId), eq(conversationMessages.id, fromMsgId)),
+    )
+    .limit(1);
+
+  if (!targetMsg) {
+    throw AppError.notFound('Message not found in this session.');
+  }
+
+  await db
+    .delete(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.sessionId, sessionId),
+        gte(conversationMessages.createdAt, targetMsg.createdAt),
+      ),
+    );
 
   return { success: true };
 }

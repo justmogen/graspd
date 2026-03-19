@@ -1,11 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { getAuth } from '../../middleware/requireAuth.ts';
-import {
-  CreateSessionSchema,
-  UpdateSessionSchema,
-  ListSessionsQuerySchema,
-  FindOrCreateSessionSchema,
-} from './session.schema.ts';
+import { CreateSessionSchema, ListSessionsQuerySchema } from './session.schema.ts';
 import * as service from './session.service.ts';
 
 // POST /api/sessions — create a new session
@@ -53,46 +48,23 @@ export async function getOne(req: Request<{ id: string }>, res: Response, next: 
   }
 }
 
-// PATCH /api/sessions/:id — update title or mark as ended
-export async function update(req: Request<{ id: string }>, res: Response, next: NextFunction) {
+// DELETE /api/sessions/:id/messages?from=:fromMsgId — truncate session messages
+export async function truncateMessages(
+  req: Request<{ id: string }>,
+  res: Response,
+  next: NextFunction,
+) {
   try {
-    const parsed = UpdateSessionSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten().fieldErrors });
+    const { userId } = getAuth(req);
+    const fromMsgId = req.query.from as string;
+
+    if (!fromMsgId) {
+      res.status(400).json({ error: 'Missing ?from query parameter' });
       return;
     }
 
-    const { userId } = getAuth(req);
-    const session = await service.updateSession(userId, req.params.id, parsed.data);
-    res.json(session);
-  } catch (err) {
-    next(err);
-  }
-}
-
-// POST /api/sessions/start — find or create a session scoped to a sub-strand
-export async function findOrCreate(req: Request, res: Response, next: NextFunction) {
-  try {
-    const parsed = FindOrCreateSessionSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten().fieldErrors });
-      return;
-    }
-
-    const { userId } = getAuth(req);
-    const { session, created } = await service.findOrCreateSession(userId, parsed.data);
-    res.json({ ...session, created });
-  } catch (err) {
-    next(err);
-  }
-}
-
-// GET /api/sessions/summary — per-subject session counts + last active
-export async function summary(req: Request, res: Response, next: NextFunction) {
-  try {
-    const { userId } = getAuth(req);
-    const rows = await service.getSessionSummary(userId);
-    res.json(rows);
+    await service.truncateSessionMessages(userId, req.params.id, fromMsgId);
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }
