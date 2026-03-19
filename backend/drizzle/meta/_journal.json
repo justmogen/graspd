@@ -64,6 +64,13 @@
       "when": 1773772134333,
       "tag": "0008_faulty_roulette",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1773901032226,
+      "tag": "0009_equal_patriot",
+      "breakpoints": true
     }
   ]
 }

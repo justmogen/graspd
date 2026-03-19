@@ -17,6 +17,7 @@ import conversationRoutes from './features/conversation/conversation.routes.ts';
 import voiceRoutes from './features/voice/voice.routes.ts';
 import lessonPlanRoutes from './features/lesson-plan/lesson-plan.routes.ts';
 import workspaceRoutes from './features/workspace/workspace.routes.ts';
+import quickfireRoutes from './features/quickfire/quickfire.routes.ts';
 import { errorHandler } from './middleware/errorHandler.ts';
 import { pool } from './db/client.ts';
 
@@ -56,6 +57,7 @@ app.use('/api/sessions', conversationRoutes);
 app.use('/api/voice', voiceRoutes);
 app.use('/api/lesson-plans', lessonPlanRoutes);
 app.use('/api/workspaces', workspaceRoutes);
+app.use('/api/quickfire', quickfireRoutes);
 
 // ─── Error handling ───────────────────────────────────────────────────────────
 
