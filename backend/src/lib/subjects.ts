@@ -4,7 +4,6 @@
  *
  * Consumers:
  *   - features/rag/rag.controller.ts
- *   - features/rag/strand-context.controller.ts
  */
 
 export const SUBJECT_IDS = [

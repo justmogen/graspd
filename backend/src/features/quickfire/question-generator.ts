@@ -12,22 +12,10 @@
 import { generateObject } from 'ai';
 import { textModel } from '../rag/models.ts';
 import { z } from 'zod';
-import { eq, and, gte, lte, sql } from 'drizzle-orm';
+import { eq, and, gte, lte, sql, type SQL } from 'drizzle-orm';
 import db from '../../db/client.ts';
-import { syntheticQaPairs, curriculumChunks } from '../../db/schema.ts';
+import { syntheticQaPairs, curriculumChunks, curriculumSubjects } from '../../db/schema.ts';
 import type { GeneratedQuestion } from './types.ts';
-type Subject =
-  | 'mathematics'
-  | 'english'
-  | 'kiswahili'
-  | 'integrated_science'
-  | 'social_studies'
-  | 'agriculture_and_nutrition'
-  | 'creative_arts_and_sports'
-  | 'pre_technical_studies'
-  | 'cre'
-  | 'ire'
-  | 'hre';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -87,10 +75,6 @@ export async function generateQuestions(
   }
 
   // Fallback: Generate new questions from curriculum chunks
-  console.log(
-    `[QuickFire] Insufficient synthetic QA pairs (${existing.length}/${count}). Generating from curriculum...`,
-  );
-
   return await generateQuestionsFromCurriculum(grade, subject, difficulty, count);
 }
 
@@ -114,28 +98,41 @@ async function getQuestionsFromSyntheticPairs(
     chunkId: string;
   }>
 > {
+  const [subjectRow] = await db
+    .select({ id: curriculumSubjects.id })
+    .from(curriculumSubjects)
+    .where(eq(curriculumSubjects.slug, subject))
+    .limit(1);
+
+  const conditions: SQL[] = [
+    eq(syntheticQaPairs.grade, grade),
+    eq(syntheticQaPairs.contentType, 'notes'),
+    gte(syntheticQaPairs.bloomsLevel, bloomRange.min),
+    lte(syntheticQaPairs.bloomsLevel, bloomRange.max),
+  ];
+  if (subjectRow) conditions.push(eq(syntheticQaPairs.subjectId, subjectRow.id));
+
   const results = await db
     .select({
       id: syntheticQaPairs.id,
       question: syntheticQaPairs.question,
       idealAnswer: syntheticQaPairs.idealAnswer,
       bloomsLevel: syntheticQaPairs.bloomsLevel,
-      subStrand: syntheticQaPairs.subStrand,
       chunkId: syntheticQaPairs.chunkId,
     })
     .from(syntheticQaPairs)
-    .where(
-      and(
-        eq(syntheticQaPairs.grade, grade),
-        eq(syntheticQaPairs.subject, subject as Subject),
-        gte(syntheticQaPairs.bloomsLevel, bloomRange.min),
-        lte(syntheticQaPairs.bloomsLevel, bloomRange.max),
-      ),
-    )
+    .where(and(...conditions))
     .orderBy(sql`RANDOM()`)
     .limit(count);
 
-  return results;
+  return results.map((r) => ({
+    id: r.id,
+    question: r.question,
+    idealAnswer: r.idealAnswer,
+    bloomsLevel: r.bloomsLevel,
+    subStrand: null,
+    chunkId: r.chunkId,
+  }));
 }
 
 /**
@@ -228,15 +225,26 @@ async function generateQuestionsFromCurriculum(
     throw new Error(`Invalid difficulty level: ${difficulty}`);
   }
 
+  const [subjectRow] = await db
+    .select({ id: curriculumSubjects.id })
+    .from(curriculumSubjects)
+    .where(eq(curriculumSubjects.slug, subject))
+    .limit(1);
+
+  const chunkConditions: SQL[] = [
+    eq(curriculumChunks.grade, grade),
+    eq(curriculumChunks.contentType, 'notes'),
+  ];
+  if (subjectRow) chunkConditions.push(eq(curriculumChunks.subjectId, subjectRow.id));
+
   // Fetch diverse curriculum chunks
   const chunks = await db
     .select({
       id: curriculumChunks.id,
       chunkText: curriculumChunks.chunkText,
-      subStrand: curriculumChunks.subStrand,
     })
     .from(curriculumChunks)
-    .where(and(eq(curriculumChunks.grade, grade), eq(curriculumChunks.subject, subject as Subject)))
+    .where(and(...chunkConditions))
     .orderBy(sql`RANDOM()`)
     .limit(20); // Get diverse chunks for variety
 

@@ -15,7 +15,7 @@
 import { generateText, Output, embedMany } from 'ai';
 import { textModel, embeddingModel } from './models.ts';
 import { z } from 'zod';
-import { eq, type InferInsertModel } from 'drizzle-orm';
+import { eq, inArray, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { curriculumChunks, syntheticQaPairs } from '../../db/schema.ts';
 
@@ -71,8 +71,6 @@ export interface QaGenerationOptions {
   skipExisting?: boolean;
   /** Limit to specific grade (useful for incremental runs). Optional. */
   grade?: number;
-  /** Limit to specific subject. Optional. */
-  subject?: string;
 }
 
 /**
@@ -91,18 +89,25 @@ export async function generateQaPairsForDocument(
     .from(curriculumChunks)
     .where(eq(curriculumChunks.documentId, documentId));
 
+  if (chunks.length === 0) return 0;
+
+  // Prefetch existing QA chunk IDs once to avoid per-chunk N+1 checks.
+  const existingChunkIds = new Set<string>();
+  if (skipExisting) {
+    const chunkIds = chunks.map((c) => c.id);
+    const existing = await db
+      .select({ chunkId: syntheticQaPairs.chunkId })
+      .from(syntheticQaPairs)
+      .where(inArray(syntheticQaPairs.chunkId, chunkIds));
+
+    for (const row of existing) existingChunkIds.add(row.chunkId);
+  }
+
   let totalGenerated = 0;
 
   for (const chunk of chunks) {
     // Skip if QA pairs already exist for this chunk (idempotency)
-    if (skipExisting) {
-      const existing = await db
-        .select({ id: syntheticQaPairs.id })
-        .from(syntheticQaPairs)
-        .where(eq(syntheticQaPairs.chunkId, chunk.id))
-        .limit(1);
-      if (existing.length > 0) continue;
-    }
+    if (skipExisting && existingChunkIds.has(chunk.id)) continue;
 
     // Skip chunks that are too short to be meaningful
     if ((chunk.tokenCount ?? 0) < 30) continue;
@@ -116,15 +121,14 @@ export async function generateQaPairsForDocument(
         model: textModel,
         output: Output.object({ schema: QaBatchSchema }),
         prompt: `
-You are a CBC curriculum specialist creating original revision questions for Grade ${chunk.grade} ${chunk.subject}.
+You are a CBC curriculum specialist creating original revision questions for Grade ${chunk.grade} learners.
 
 CURRICULUM CHUNK (your authoritative source):
 ---
 ${chunk.chunkText}
 ---
 
-${chunk.sectionHeading ? `Section: ${chunk.sectionHeading}` : ''}
-${chunk.subStrand ? `Sub-Strand: ${chunk.subStrand}` : ''}
+Topic ID: ${chunk.topicId}
 
 Generate exactly ${QA_PER_CHUNK} original question-answer pairs.
 
@@ -160,10 +164,9 @@ RULES:
     const rows: QaInsert[] = result.pairs.map((pair, i) => ({
       chunkId: chunk.id,
       grade: chunk.grade,
-      subject: chunk.subject,
+      subjectId: chunk.subjectId,
+      topicId: chunk.topicId,
       contentType: chunk.contentType,
-      strand: chunk.strand,
-      subStrand: chunk.subStrand,
       question: pair.question,
       idealAnswer: pair.idealAnswer,
       bloomsLevel: pair.bloomsLevel,

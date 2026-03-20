@@ -8,7 +8,7 @@
  *      b. tsvector ts_rank (keyword / BM25-style)
  *   3. Merge results via Reciprocal Rank Fusion (RRF, k=60).
  *   4. Over-retrieve top-20 → re-rank with Cohere Rerank v3.5.
- *   5. Return top-N chunks with image metadata attached.
+ *   5. Return top-N ranked chunks.
  *
  * Per-bucket limits are now dynamic — driven by `queryRewriter.ts`
  * intent classification (tutoring / exam_practice / explanation / check_work).
@@ -18,10 +18,8 @@ import { embeddingModel } from './models.ts';
 import { embed } from 'ai';
 import { sql } from 'drizzle-orm';
 import db from '../../db/client.ts';
-import { curriculumChunks, curriculumImages } from '../../db/schema.ts';
+import { curriculumChunks } from '../../db/schema.ts';
 import { rerankChunks } from './reranker.ts';
-
-// ─── Defaults ─────────────────────────────────────────────────────────────────
 
 const DEFAULT_BUCKET_TOP_K: Record<string, number> = {
   notes: 4,
@@ -38,12 +36,11 @@ const RRF_K = 60;
 /** How many candidates to over-retrieve before re-ranking. */
 const RERANK_POOL_SIZE = 20;
 
-// ─── Public types ─────────────────────────────────────────────────────────────
-
 export interface RetrievalInput {
   query: string;
   grade: number;
-  subject: string;
+  subjectId: string;
+  topicId: string;
   contentTypes?: string[];
   bucketWeights?: Record<string, number>;
   totalLimit?: number;
@@ -53,20 +50,9 @@ export interface RetrievalInput {
 
 export interface RetrievedChunk {
   chunkText: string;
-  chunkType: 'text' | 'image' | 'table';
+  chunkType: 'text' | 'table';
   contentType: string;
-  sectionHeading: string | null;
-  strand: string | null;
-  subStrand: string | null;
   score: number;
-  /** Present only for image chunks. */
-  image?: {
-    imageId: string;
-    storagePath: string | null;
-    caption: string;
-    tags: string[] | null;
-    mimeType: string;
-  };
 }
 
 // ─── Shared row shape from both SQL queries ───────────────────────────────────
@@ -77,10 +63,6 @@ interface RawRow {
   chunk_text: string;
   chunk_type: string;
   content_type: string;
-  section_heading: string | null;
-  strand: string | null;
-  sub_strand: string | null;
-  image_id: string | null;
   rank_score: number;
 }
 
@@ -127,7 +109,8 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
   const {
     query,
     grade,
-    subject,
+    subjectId,
+    topicId,
     contentTypes = Object.keys(DEFAULT_BUCKET_TOP_K),
     bucketWeights = DEFAULT_BUCKET_TOP_K,
     totalLimit = 8,
@@ -152,11 +135,10 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
 
   // 2. Run vector search + FTS in parallel
   const [vectorResult, ftsResult] = await Promise.all([
-    // ── A. pgvector cosine similarity ──────────────────────────────────
+    // ── A. pgvector cosine similarity
     db.execute<RawRow>(sql`
       WITH ranked AS (
         SELECT c.id, c.chunk_text, c.chunk_type, c.content_type,
-               c.section_heading, c.strand, c.sub_strand, c.image_id,
                1 - (c.embedding <=> ${sql.raw(`'${vecLiteral}'::vector`)}) AS rank_score,
                ROW_NUMBER() OVER (
                  PARTITION BY c.content_type
@@ -164,11 +146,13 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
                ) AS rn,
                CASE c.content_type ${sql.raw(bucketCases)} ELSE 2 END AS bucket_limit
         FROM ${curriculumChunks} c
-        WHERE c.grade = ${grade} AND c.subject = ${subject}
+        WHERE c.grade = ${grade}
+          AND c.subject_id = ${subjectId}
+          AND c.topic_id = ${topicId}
           AND c.content_type IN (${sql.raw(typeList)})
       )
       SELECT id, chunk_text, chunk_type, content_type,
-             section_heading, strand, sub_strand, image_id, rank_score
+              rank_score
       FROM ranked WHERE rn <= bucket_limit
       ORDER BY rank_score DESC LIMIT ${poolSize}
     `),
@@ -176,10 +160,11 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
     // ── B. tsvector full-text search ───────────────────────────────────
     db.execute<RawRow>(sql`
       SELECT c.id, c.chunk_text, c.chunk_type, c.content_type,
-             c.section_heading, c.strand, c.sub_strand, c.image_id,
              ts_rank(c.chunk_tsv, plainto_tsquery('english', ${query})) AS rank_score
       FROM ${curriculumChunks} c
-      WHERE c.grade = ${grade} AND c.subject = ${subject}
+      WHERE c.grade = ${grade}
+        AND c.subject_id = ${subjectId}
+        AND c.topic_id = ${topicId}
         AND c.content_type IN (${sql.raw(typeList)})
         AND c.chunk_tsv @@ plainto_tsquery('english', ${query})
       ORDER BY rank_score DESC LIMIT ${poolSize}
@@ -208,48 +193,7 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
       .map((_, i) => ({ idx: i, score: candidates[i]!.rrfScore }));
   }
 
-  // 5. Collect image IDs that need a JOIN
-  const imageIds = new Set<string>();
-  for (const { idx } of finalOrder) {
-    const c = candidates[idx]!;
-    if (c.chunk_type === 'image' && c.image_id) imageIds.add(c.image_id);
-  }
-
-  // Batch-fetch image metadata in one query if needed
-  const imageMap = new Map<
-    string,
-    {
-      storagePath: string | null;
-      caption: string;
-      tags: string[] | null;
-      mimeType: string;
-    }
-  >();
-
-  if (imageIds.size > 0) {
-    const idList = [...imageIds].map((id) => `'${id}'`).join(',');
-    const imgRows = await db.execute<{
-      id: string;
-      storage_path: string | null;
-      caption: string;
-      tags: string[] | null;
-      mime_type: string;
-    }>(sql`
-      SELECT id, storage_path, caption, tags, mime_type
-      FROM ${curriculumImages}
-      WHERE id IN (${sql.raw(idList)})
-    `);
-    for (const r of imgRows.rows) {
-      imageMap.set(r.id, {
-        storagePath: r.storage_path,
-        caption: r.caption,
-        tags: r.tags,
-        mimeType: r.mime_type,
-      });
-    }
-  }
-
-  // 6. Build final output
+  // 5. Build final output
   const results: RetrievedChunk[] = [];
   const seen = new Set<string>();
 
@@ -263,24 +207,8 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
       chunkText: c.chunk_text,
       chunkType: c.chunk_type as RetrievedChunk['chunkType'],
       contentType: c.content_type,
-      sectionHeading: c.section_heading,
-      strand: c.strand,
-      subStrand: c.sub_strand,
       score,
     };
-
-    if (c.chunk_type === 'image' && c.image_id) {
-      const img = imageMap.get(c.image_id);
-      if (img) {
-        chunk.image = {
-          imageId: c.image_id,
-          storagePath: img.storagePath,
-          caption: img.caption,
-          tags: img.tags,
-          mimeType: img.mimeType,
-        };
-      }
-    }
 
     results.push(chunk);
   }

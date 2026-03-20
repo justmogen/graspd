@@ -13,7 +13,6 @@ import {
   numeric,
   unique,
 } from 'drizzle-orm/pg-core';
-import { subjectEnum } from './schema.ts';
 
 // ─── QuickFire Enums ──────────────────────────────────────────────
 
@@ -37,7 +36,7 @@ export const quickfireSessions = pgTable(
     userId: text('user_id').notNull(),
 
     // Session Config
-    subject: subjectEnum('subject').notNull(),
+    subject: text('subject').notNull(),
     grade: integer('grade').notNull(),
     difficulty: difficultyEnum('difficulty').notNull(),
     timerMinutes: integer('timer_minutes').notNull(),

@@ -12,6 +12,7 @@ import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as contentSchema from './schema.ts';
+import * as contentRelations from './schema.relations.ts';
 import * as studentSchema from './student-profile.schema.ts';
 import * as sessionSchema from './session.schema.ts';
 import * as lessonPlanSchema from './lesson-plan.schema.ts';
@@ -20,6 +21,7 @@ import * as workspaceSchema from './workspace.schema.ts';
 // Merge both domain schemas so Drizzle query builder knows all tables.
 const schema = {
   ...contentSchema,
+  ...contentRelations,
   ...studentSchema,
   ...sessionSchema,
   ...lessonPlanSchema,

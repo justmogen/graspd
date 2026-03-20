@@ -65,20 +65,18 @@ app.use(errorHandler);
 
 // ─── Graceful shutdown ────────────────────────────────────────────────────────
 
-async function shutdown(signal: string) {
-  console.log(`[server] ${signal} received — shutting down…`);
-  server?.close(() => console.log('[server] HTTP server closed.'));
+async function shutdown() {
+  server?.close();
   try {
     await pool.end();
-    console.log('[server] DB pool drained.');
   } catch (err) {
     console.error('[server] Error draining DB pool:', err);
   }
   process.exit(0);
 }
 
-process.on('SIGTERM', () => void shutdown('SIGTERM'));
-process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown());
+process.on('SIGINT', () => void shutdown());
 
 process.on('unhandledRejection', (reason) => {
   console.error('[server] Unhandled rejection:', reason);
@@ -91,8 +89,6 @@ process.on('uncaughtException', (err) => {
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 
-const server = app.listen(PORT, () => {
-  console.log(`[server] Graspd backend → http://localhost:${PORT}`);
-});
+const server = app.listen(PORT);
 
 export default app;

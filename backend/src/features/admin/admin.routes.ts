@@ -11,6 +11,15 @@ import * as ctrl from './admin.controller.ts';
 
 const router = Router();
 
+router.post('/subjects', ctrl.createSubject);
+router.get('/subjects', ctrl.listSubjects);
+router.patch('/subjects/:id', ctrl.updateSubject);
+
+router.post('/topics', ctrl.createTopic);
+router.get('/topics', ctrl.listTopics);
+router.patch('/topics/:id', ctrl.updateTopic);
+router.get('/topics/:topicId/subtopics', ctrl.listDerivedSubtopics);
+
 router.post('/upload', pdfUpload.single('file'), ctrl.upload);
 router.get('/documents', ctrl.list);
 router.get('/documents/:id', ctrl.getOne);

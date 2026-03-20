@@ -3,6 +3,11 @@
  *
  * Grade is always fetched from the student profile here.
  * The client never supplies it — prevents grade spoofing.
+ *
+ * Sessions now use UUID-based taxonomy:
+ *   - subjectId: References curriculum_subjects
+ *   - topicId: References curriculum_topics
+ *   - subtopicId (optional): References curriculum_topic_subtopics (parser-derived)
  */
 
 import { eq, and, lt, desc, gte } from 'drizzle-orm';
@@ -11,6 +16,7 @@ import db from '../../db/client.ts';
 import { studentSessions } from '../../db/session.schema.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
 import { conversationMessages } from '../../db/conversation.schema.ts';
+import { curriculumTopics, curriculumTopicSubtopics } from '../../db/schema.ts';
 import { AppError } from '../../lib/AppError.ts';
 import { textModel } from '../rag/models.ts';
 import type { CreateSessionInput, ListSessionsQuery } from './session.schema.ts';
@@ -29,23 +35,46 @@ async function getStudentGrade(userId: string): Promise<number> {
   return profile.grade;
 }
 
-/** Strip lesson counts and CBC numbering: "1.1 Importance of…" → "Importance of…" */
-function cleanLabel(label: string): string {
-  return label
-    .replace(/\s*\(\d+\s+lessons?\)/i, '')
-    .replace(/^\d+\.\d+\s+/, '')
-    .trim();
+// Fetch topic + subtopic names for initial session title
+async function getTaxonomyContext(
+  topicId: string,
+  subtopicId?: string | null,
+): Promise<{ topicName: string; subtopicName?: string }> {
+  const [topic] = await db
+    .select({ name: curriculumTopics.name })
+    .from(curriculumTopics)
+    .where(eq(curriculumTopics.id, topicId))
+    .limit(1);
+
+  if (!topic) {
+    throw AppError.notFound('Topic not found.');
+  }
+
+  let subtopicName: string | undefined;
+  if (subtopicId) {
+    const [subtopic] = await db
+      .select({ name: curriculumTopicSubtopics.name })
+      .from(curriculumTopicSubtopics)
+      .where(eq(curriculumTopicSubtopics.id, subtopicId))
+      .limit(1);
+
+    if (subtopic) {
+      subtopicName = subtopic.name;
+    }
+  }
+
+  return subtopicName ? { topicName: topic.name, subtopicName } : { topicName: topic.name };
 }
 
-// Create
-
+// Create session
 export async function createSession(userId: string, data: CreateSessionInput) {
   const grade = await getStudentGrade(userId);
 
+  // Fetch taxonomy names for initial title
+  const { topicName, subtopicName } = await getTaxonomyContext(data.topicId, data.subtopicId);
+
   // Initial title - AI will rename after first message exchange
-  const initialTitle = data.subStrandLabel
-    ? cleanLabel(data.subStrandLabel)
-    : (data.title ?? `${data.subject.replace(/_/g, ' ')} session`);
+  const initialTitle = data.title ?? (subtopicName ? `${topicName} - ${subtopicName}` : topicName);
 
   const [session] = await db
     .insert(studentSessions)
@@ -53,10 +82,10 @@ export async function createSession(userId: string, data: CreateSessionInput) {
       userId,
       grade,
       mode: data.mode,
-      subject: data.subject,
+      subjectId: data.subjectId,
+      topicId: data.topicId,
+      subtopicId: data.subtopicId ?? null,
       title: initialTitle,
-      activeSubStrandId: data.subStrandId ?? null,
-      activeSubStrandLabel: data.subStrandLabel ?? null,
     })
     .returning();
 
@@ -68,20 +97,39 @@ export async function createSession(userId: string, data: CreateSessionInput) {
  * Auto-generate an AI-powered session title and save it to the database.
  * Called after the first message exchange to create unique, descriptive session names.
  *
- * Uses Groq Llama to analyze the conversation and generate a concise title (max 50 chars).
+ * Uses LLM to analyze the conversation and generate a concise title (max 50 chars).
  * Examples: "Photosynthesis Process", "Solving Quadratic Equations", "Kenyan Independence Timeline"
  */
 export async function autoGenerateSessionTitle(
   sessionId: string,
   userMessage: string,
   assistantMessage: string,
-  subject: string,
 ): Promise<void> {
   try {
+    // Fetch session to get taxonomy context
+    const [session] = await db
+      .select({
+        topicId: studentSessions.topicId,
+        subtopicId: studentSessions.subtopicId,
+      })
+      .from(studentSessions)
+      .where(eq(studentSessions.id, sessionId))
+      .limit(1);
+
+    if (!session) {
+      throw AppError.notFound('Session not found for title generation.');
+    }
+
+    const { topicName, subtopicName } = await getTaxonomyContext(
+      session.topicId,
+      session.subtopicId,
+    );
+    const contextStr = subtopicName ? `${topicName} - ${subtopicName}` : topicName;
+
     // Generate AI title
     const { text } = await generateText({
       model: textModel,
-      prompt: `Generate a very short, descriptive title (max 50 characters) for this tutoring conversation about ${subject}.
+      prompt: `Generate a very short, descriptive title (max 50 characters) for this tutoring conversation about "${contextStr}".
 
 Student question: "${userMessage.slice(0, 200)}"
 Tutor response: "${assistantMessage.slice(0, 200)}"
@@ -98,16 +146,9 @@ Examples: "Photosynthesis Process", "Solving Quadratic Equations", "Kenyan Indep
       .update(studentSessions)
       .set({ title, updatedAt: new Date() })
       .where(eq(studentSessions.id, sessionId));
-
-    console.log(`[session] Auto-generated title for ${sessionId}: "${title}"`);
   } catch (error) {
     console.error('[session] Failed to auto-generate title:', error);
-    // Fallback: use subject name if AI fails
-    const fallbackTitle = `${subject.replace(/_/g, ' ')} session`;
-    await db
-      .update(studentSessions)
-      .set({ title: fallbackTitle, updatedAt: new Date() })
-      .where(eq(studentSessions.id, sessionId));
+    // Fallback: don't update title on error, leave initial title in place
   }
 }
 

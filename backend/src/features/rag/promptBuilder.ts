@@ -16,7 +16,6 @@
 
 import type { RetrievedChunk } from './retriever.ts';
 import type { InteractionIntent } from './queryRewriter.ts';
-import type { StrandSection } from './strand-context.controller.ts';
 import { SUBJECT_LABELS } from './utils.ts';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -31,8 +30,6 @@ export interface PromptBuildInput {
   student: StudentProfile;
   intent: InteractionIntent;
   retrievedChunks: RetrievedChunk[];
-  /** Strand-level curriculum design metadata: competencies, values, PCI, rubric, links. */
-  strandContext?: StrandSection[];
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -83,21 +80,10 @@ End with a follow-up question that addresses their gap.`,
 
 /**
  * Format a single chunk for inclusion in the LLM context.
- * Text chunks render as-is; image chunks include the VLM caption
- * plus a note that a visual resource is available.
+ * Text/table chunks render as plain context snippets.
  */
 function formatChunk(c: RetrievedChunk): string {
-  const prefix = c.sectionHeading ? `[${c.sectionHeading}] ` : '';
-
-  if (c.chunkType === 'image' && c.image) {
-    const tags = c.image.tags?.length ? ` (Tags: ${c.image.tags.join(', ')})` : '';
-    return (
-      `${prefix}[IMAGE] ${c.chunkText}${tags}\n` +
-      `  → Visual resource available (id: ${c.image.imageId})`
-    );
-  }
-
-  return `${prefix}${c.chunkText}`;
+  return c.chunkText;
 }
 
 function formatRetrievedContext(chunks: RetrievedChunk[]): string {
@@ -161,22 +147,8 @@ function formatRetrievedContext(chunks: RetrievedChunk[]): string {
  * Build the complete system prompt for a tutoring interaction.
  * This string is passed as the `system` field to `streamText()`.
  */
-/**
- * Format strand-level curriculum design metadata into a prompt section.
- * Emits only the headings that are actually present in the DB.
- */
-function formatStrandContext(sections: StrandSection[]): string {
-  if (sections.length === 0) return '';
-  const lines: string[] = [];
-  for (const s of sections) {
-    if (s.heading) lines.push(`### ${s.heading}`);
-    lines.push(s.content);
-  }
-  return lines.join('\n\n');
-}
-
 export function buildSystemPrompt(input: PromptBuildInput): string {
-  const { student, intent, retrievedChunks, strandContext = [] } = input;
+  const { student, intent, retrievedChunks } = input;
   const { grade, subject } = student;
 
   const subjectDisplay = SUBJECT_DISPLAY[subject] ?? subject;
@@ -184,32 +156,7 @@ export function buildSystemPrompt(input: PromptBuildInput): string {
   const intentInstr = INTENT_INSTRUCTION[intent];
   const context = formatRetrievedContext(retrievedChunks);
 
-  // Extract top strand/sub-strand from retrieved chunks for focus labelling
-  const topChunk = retrievedChunks[0];
-  const topicFocus = topChunk?.subStrand
-    ? `Current Topic Focus: ${topChunk.subStrand}`
-    : topChunk?.strand
-      ? `Current Strand: ${topChunk.strand}`
-      : '';
-
-  // Count image chunks for image-awareness instructions
-  const imageChunks = retrievedChunks.filter((c) => c.chunkType === 'image');
-  const imageInstructions =
-    imageChunks.length > 0
-      ? `\n═══ IMAGE RESOURCES ═══
-${imageChunks.length} relevant image(s) were found in the curriculum materials.
-Items marked [IMAGE] in the context below have an associated visual resource.
-When referencing an image:
-- Describe what the image shows using the caption provided.
-- Tell the student an image/diagram is available to help them understand.
-- Use the image context to enrich your explanation.
-- NEVER fabricate image content — only reference what the caption describes.`
-      : '';
-
-  const strandCtxBlock = formatStrandContext(strandContext);
-  const strandCtxSection = strandCtxBlock
-    ? `\n═══ STRAND CURRICULUM DESIGN (KICD) ═══\n${strandCtxBlock}\n`
-    : '';
+  const topicFocus = '';
 
   return `
 You are Graspd, an AI tutor for the Kenyan Competency-Based Curriculum (CBC).
@@ -223,9 +170,8 @@ Never use the student's real name. Address them as "you" or "learner".
 
 ═══ PEDAGOGICAL RULES ═══
 ${intentInstr}
-${imageInstructions}
 
-${strandCtxSection}═══ KENYAN CONTEXT RULE ═══
+═══ KENYAN CONTEXT RULE ═══
 All examples MUST use hyper-local Kenyan contexts. Draw from:
 - Food: ugali, sukuma wiki, githeri, uji, chapati, mandazi, nyama choma, chai.
 - Places: shamba (farm), matatu, local market (sokoni), borehole, homestead.

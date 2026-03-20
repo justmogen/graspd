@@ -9,7 +9,7 @@
  *   3. A future Colab worker polling for 'queued' documents
  *
  * Given a documentId that already exists in `curriculum_documents`,
- * this runs: parse → caption images → embed → QA generate.
+ * this runs: parse → embed → QA generate.
  *
  * It updates `pipelineStep` at each stage for real-time progress tracking.
  */
@@ -19,20 +19,18 @@ import { eq, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { curriculumDocuments, type curriculumChunks } from '../../db/schema.ts';
 import { chunkPdf } from './pdfChunker.ts';
-import { captionAllImages } from './imageCaptioner.ts';
 import { embedAndStoreChunks } from './embedder.ts';
 import { generateQaPairsForDocument } from './qaGenerator.ts';
 
 type ChunkMeta = Pick<
   InferInsertModel<typeof curriculumChunks>,
-  'grade' | 'subject' | 'contentType' | 'term' | 'year'
+  'grade' | 'subjectId' | 'topicId' | 'contentType'
 >;
 type PipelineStep =
   | 'uploading'
   | 'queued'
   | 'parsing'
   | 'chunked'
-  | 'captioning'
   | 'embedding'
   | 'qa_generating'
   | 'done'
@@ -72,34 +70,27 @@ export interface IngestDocumentOpts {
   /** Curriculum metadata for the document. */
   meta: {
     grade: number;
-    subject: string;
+    subjectId: string;
+    topicId: string;
     contentType: string;
-    term?: number | null | undefined;
-    year?: number | null | undefined;
   };
   /** Skip QA generation. Default: false. */
   skipQaGen?: boolean | undefined;
-  /** Skip image captioning. Default: false. */
-  skipImages?: boolean | undefined;
 }
 
 export interface IngestDocumentResult {
   success: boolean;
   textChunksWritten: number;
-  imageChunksWritten: number;
   error?: string;
 }
 
 export async function ingestSingleDocument(
   opts: IngestDocumentOpts,
 ): Promise<IngestDocumentResult> {
-  const { documentId, absolutePath, meta, skipQaGen, skipImages } = opts;
+  const { documentId, absolutePath, meta, skipQaGen } = opts;
   const label = `[ingest-doc:${documentId.slice(0, 8)}]`;
 
   let outputDir: string | undefined;
-  // Track whether we failed during (or before) parsing so the catch block
-  // can preserve parseStatus:'parsed' when the crash happened post-parse.
-  let parsedSuccessfully = false;
 
   try {
     // ── 1. Parse PDF → LlamaParse → text chunks ──────────────────────────
@@ -107,48 +98,29 @@ export async function ingestSingleDocument(
 
     const parseResult = await chunkPdf(absolutePath);
     outputDir = parseResult.outputDir;
-    const { textChunks, images } = parseResult;
+    const { textChunks } = parseResult;
 
     await updateStep(documentId, 'chunked', {
-      parseStatus: 'parsed',
       chunkCount: textChunks.length,
     });
-    parsedSuccessfully = true;
-    console.log(`${label} CHUNKED: ${textChunks.length} text + ${images.length} images`);
 
-    // ── 2. Caption extracted images via VLM ───────────────────────────────
-    let captionedImages: Awaited<ReturnType<typeof captionAllImages>> = [];
-    if (!skipImages && images.length > 0) {
-      await updateStep(documentId, 'captioning');
-      try {
-        captionedImages = await captionAllImages(images);
-      } catch (err) {
-        // Non-fatal: text chunks still get embedded, images are skipped
-        console.warn(`${label} CAPTION WARN:`, err);
-      }
-    }
-
-    // ── 3. Embed + store text chunks and image chunks ─────────────────────
+    // ── 2. Embed + store text chunks ──────────────────────────────────────
     await updateStep(documentId, 'embedding');
 
     const embedResult = await embedAndStoreChunks(
       documentId,
       {
         grade: meta.grade,
-        subject: meta.subject,
+        subjectId: meta.subjectId,
+        topicId: meta.topicId,
         contentType: meta.contentType,
-        term: meta.term ?? undefined,
-        year: meta.year ?? undefined,
       } as ChunkMeta,
       textChunks,
-      captionedImages,
     );
 
-    await updateStep(documentId, skipQaGen ? 'done' : 'qa_generating', {
-      embedStatus: 'embedded',
-    });
+    await updateStep(documentId, skipQaGen ? 'done' : 'qa_generating');
 
-    // ── 4. Generate synthetic QA pairs ────────────────────────────────────
+    // ── 3. Generate synthetic QA pairs ────────────────────────────────────
     if (!skipQaGen) {
       try {
         await generateQaPairsForDocument(documentId);
@@ -159,14 +131,12 @@ export async function ingestSingleDocument(
       await updateStep(documentId, 'done');
     }
 
-    // ── 5. Clean up temp directory (if any) ──────────────────────────────
+    // ── 4. Clean up temp directory (if any) ──────────────────────────────
     if (outputDir) await cleanupDir(outputDir);
 
-    console.log(`${label} DONE`);
     return {
       success: true,
       textChunksWritten: embedResult.textChunksWritten,
-      imageChunksWritten: embedResult.imageChunksWritten,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -175,9 +145,7 @@ export async function ingestSingleDocument(
     const storedMessage = message.slice(0, 2000);
 
     // Only reset parseStatus to 'failed' if we never finished parsing.
-    // If parsing succeeded but embedding/QA failed, parseStatus stays 'parsed'.
     await updateStep(documentId, 'failed', {
-      ...(parsedSuccessfully ? {} : { parseStatus: 'failed' as const }),
       errorMessage: storedMessage,
     });
 
@@ -186,7 +154,6 @@ export async function ingestSingleDocument(
     return {
       success: false,
       textChunksWritten: 0,
-      imageChunksWritten: 0,
       error: message,
     };
   }

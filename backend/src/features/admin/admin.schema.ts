@@ -9,20 +9,24 @@ import { z } from 'zod';
 
 // ─── Shared enum schemas (re-usable across features) ─────────────────────────
 
-export const SubjectSchema = z.enum([
-  'mathematics', 'english', 'kiswahili', 'integrated_science',
-  'social_studies', 'agriculture_and_nutrition', 'creative_arts_and_sports',
-  'pre_technical_studies', 'cre', 'ire', 'hre', 'general',
-]);
-
 export const ContentTypeSchema = z.enum([
-  'curriculum_design', 'notes', 'scheme_of_work',
-  'lesson_plan', 'knec_exam', 'knec_scoring_guide',
+  'curriculum_design',
+  'notes',
+  'scheme_of_work',
+  'lesson_plan',
+  'knec_exam',
+  'knec_scoring_guide',
 ]);
 
 export const PipelineStepSchema = z.enum([
-  'uploading', 'queued', 'parsing', 'chunked',
-  'captioning', 'embedding', 'qa_generating', 'done', 'failed',
+  'uploading',
+  'queued',
+  'parsing',
+  'chunked',
+  'embedding',
+  'qa_generating',
+  'done',
+  'failed',
 ]);
 
 // ─── Coerce-boolean helper (form fields arrive as strings) ───────────────────
@@ -36,40 +40,133 @@ const coerceBool = z
 // ─── Upload ──────────────────────────────────────────────────────────────────
 
 export const UploadBodySchema = z.object({
-  grade:       z.coerce.number().int().min(4).max(10),
-  subject:     SubjectSchema,
+  grade: z.coerce.number().int().min(4).max(10),
+  subjectId: z.string().uuid(),
+  topicId: z.string().uuid(),
   contentType: ContentTypeSchema,
-  term:        z.coerce.number().int().min(1).max(3).optional(),
-  year:        z.coerce.number().int().min(2020).max(2030).optional(),
-  title:       z.string().min(1).max(300).optional(),
-  skipImages:  coerceBool.default(true),   // images skipped by default
-  skipQa:      coerceBool,
+  title: z.string().min(1).max(300).optional(),
+  skipQa: coerceBool,
 });
 
 // ─── List query ──────────────────────────────────────────────────────────────
 
 export const ListDocumentsQuerySchema = z.object({
-  grade:        z.coerce.number().int().min(4).max(10).optional(),
-  subject:      SubjectSchema.optional(),
-  contentType:  ContentTypeSchema.optional(),
-  parseStatus:  z.enum(['pending', 'parsed', 'failed']).optional(),
-  embedStatus:  z.enum(['pending', 'embedded', 'failed']).optional(),
+  grade: z.coerce.number().int().min(4).max(10).optional(),
+  subjectId: z.string().uuid().optional(),
+  topicId: z.string().uuid().optional(),
+  contentType: ContentTypeSchema.optional(),
   pipelineStep: PipelineStepSchema.optional(),
-  limit:        z.coerce.number().int().min(1).max(200).optional().default(50),
-  offset:       z.coerce.number().int().min(0).optional().default(0),
+  limit: z.coerce.number().int().min(1).max(200).optional().default(50),
+  cursor: z.string().uuid().optional(),
 });
 
 // ─── Retry body ──────────────────────────────────────────────────────────────
 
 export const RetryBodySchema = z.object({
-  skipImages: coerceBool.default(true),   // images skipped by default
-  skipQa:     coerceBool,
+  skipQa: coerceBool,
+});
+
+// ─── Admin taxonomy management ─────────────────────────────────────────────
+
+export const CreateSubjectBodySchema = z.object({
+  name: z.string().min(2).max(120),
+  slug: z
+    .string()
+    .min(2)
+    .max(120)
+    .regex(/^[a-z0-9-]+$/),
+  sortOrder: z.coerce.number().int().min(0).max(10_000).optional(),
+});
+
+export const UpdateSubjectBodySchema = z.object({
+  name: z.string().min(2).max(120).optional(),
+  slug: z
+    .string()
+    .min(2)
+    .max(120)
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  isActive: z.boolean().optional(),
+  sortOrder: z.coerce.number().int().min(0).max(10_000).optional(),
+});
+
+export const CreateTopicBodySchema = z.object({
+  subjectId: z.string().uuid(),
+  grade: z.coerce.number().int().min(4).max(10),
+  name: z.string().min(2).max(200),
+  sortOrder: z.coerce.number().int().min(0).max(10_000).optional(),
+});
+
+export const UpdateTopicBodySchema = z.object({
+  name: z.string().min(2).max(200).optional(),
+  isActive: z.boolean().optional(),
+  sortOrder: z.coerce.number().int().min(0).max(10_000).optional(),
+});
+
+export const ListTopicsQuerySchema = z.object({
+  subjectId: z.string().uuid().optional(),
+  grade: z.coerce.number().int().min(4).max(10).optional(),
+  includeInactive: coerceBool,
 });
 
 // ─── Derived types ───────────────────────────────────────────────────────────
 
-export type Subject = z.infer<typeof SubjectSchema>;
 export type ContentType = z.infer<typeof ContentTypeSchema>;
 export type UploadBody = z.infer<typeof UploadBodySchema>;
 export type ListDocumentsQuery = z.infer<typeof ListDocumentsQuerySchema>;
 export type RetryBody = z.infer<typeof RetryBodySchema>;
+export type CreateSubjectBody = z.infer<typeof CreateSubjectBodySchema>;
+export type UpdateSubjectBody = z.infer<typeof UpdateSubjectBodySchema>;
+export type CreateTopicBody = z.infer<typeof CreateTopicBodySchema>;
+export type UpdateTopicBody = z.infer<typeof UpdateTopicBodySchema>;
+export type ListTopicsQuery = z.infer<typeof ListTopicsQuerySchema>;
+
+type ParseResult<T> = { success: true; data: T } | { success: false };
+
+export function parseCreateSubjectBody(input: unknown): ParseResult<CreateSubjectBody> {
+  const parsed = CreateSubjectBodySchema.safeParse(input);
+  if (!parsed.success) return { success: false };
+  return { success: true, data: parsed.data };
+}
+
+export function parseUpdateSubjectBody(input: unknown): ParseResult<UpdateSubjectBody> {
+  const parsed = UpdateSubjectBodySchema.safeParse(input);
+  if (!parsed.success) return { success: false };
+  return { success: true, data: parsed.data };
+}
+
+export function parseCreateTopicBody(input: unknown): ParseResult<CreateTopicBody> {
+  const parsed = CreateTopicBodySchema.safeParse(input);
+  if (!parsed.success) return { success: false };
+  return { success: true, data: parsed.data };
+}
+
+export function parseUpdateTopicBody(input: unknown): ParseResult<UpdateTopicBody> {
+  const parsed = UpdateTopicBodySchema.safeParse(input);
+  if (!parsed.success) return { success: false };
+  return { success: true, data: parsed.data };
+}
+
+export function parseListTopicsQuery(input: unknown): ParseResult<ListTopicsQuery> {
+  const parsed = ListTopicsQuerySchema.safeParse(input);
+  if (!parsed.success) return { success: false };
+  return { success: true, data: parsed.data };
+}
+
+export function parseUploadBody(input: unknown): ParseResult<UploadBody> {
+  const parsed = UploadBodySchema.safeParse(input);
+  if (!parsed.success) return { success: false };
+  return { success: true, data: parsed.data };
+}
+
+export function parseListDocumentsQuery(input: unknown): ParseResult<ListDocumentsQuery> {
+  const parsed = ListDocumentsQuerySchema.safeParse(input);
+  if (!parsed.success) return { success: false };
+  return { success: true, data: parsed.data };
+}
+
+export function parseRetryBody(input: unknown): ParseResult<RetryBody> {
+  const parsed = RetryBodySchema.safeParse(input);
+  if (!parsed.success) return { success: false };
+  return { success: true, data: parsed.data };
+}

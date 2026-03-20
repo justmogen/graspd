@@ -15,26 +15,31 @@ import { z } from 'zod';
 import { rewriteQuery } from './queryRewriter.ts';
 import { retrieveContext } from './retriever.ts';
 import { buildSystemPrompt } from './promptBuilder.ts';
-import { fetchStrandContext } from './strand-context.controller.ts';
 import { chatModel } from './models.ts';
 import { saveExchange } from '../conversation/conversation.service.ts';
-import { SUBJECT_IDS } from '../../lib/subjects.ts';
 
 const MessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string().min(1).max(4000),
 });
 
+/**
+ * Ask endpoint payload.
+ *
+ * Taxonomy (UUID-based):
+ *   - subjectId, topicId: Admin-controlled, required for filtering
+ *   - subtopicId (optional): Parser-derived substrand, used for context/logging
+ *   - subject (deprecated): Legacy string, kept for backward compat
+ */
 const AskBodySchema = z.object({
   query: z.string().min(1).max(2000),
   grade: z.coerce.number().int().min(4).max(10),
-  subject: z.enum(SUBJECT_IDS),
+  subjectId: z.string().uuid(),
+  topicId: z.string().uuid(),
+  subtopicId: z.string().uuid().optional(), // Parser-derived, for context only
+  subject: z.string().min(1).max(120).optional(), // Deprecated
   history: z.array(MessageSchema).max(10).optional().default([]),
   sessionId: z.string().uuid().optional(),
-  // The active strand label (e.g. "Numbers & Algebra") — used to fetch
-  // strand-level curriculum design metadata (competencies, values, PCI, rubric)
-  // and inject it into the system prompt so the AI knows the CBC intent.
-  strandLabel: z.string().min(1).max(300).optional(),
 });
 
 export async function ask(req: Request, res: Response, next: NextFunction) {
@@ -47,26 +52,27 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
       return;
     }
 
-    const { query, grade, subject, history } = parsed.data;
-    const { strandLabel } = parsed.data;
+    const { query, grade, subjectId, topicId, history } = parsed.data;
+    const subject = parsed.data.subject ?? 'general';
 
     // sessionId is provided by the frontend after selectTopic creates/finds a session.
     // If missing (e.g. unauthenticated), conversation is not persisted.
     const sessionIdToUse: string | undefined = parsed.data.sessionId;
 
-    // 1. Rewrite query + classify intent AND fetch strand context in parallel
-    const [{ rewrittenQuery, intent, bucketWeights }, strandContext] = await Promise.all([
-      rewriteQuery(query, history, grade, subject),
-      strandLabel
-        ? fetchStrandContext(grade, subject, strandLabel).catch(() => [])
-        : Promise.resolve([]),
-    ]);
+    // 1. Rewrite query + classify intent
+    const { rewrittenQuery, intent, bucketWeights } = await rewriteQuery(
+      query,
+      history,
+      grade,
+      subject,
+    );
 
     // 2. Hybrid retrieval (always with reranking for production quality)
     const chunks = await retrieveContext({
       query: rewrittenQuery,
       grade,
-      subject,
+      subjectId,
+      topicId,
       bucketWeights,
       totalLimit: 8,
       enableRerank: true,
@@ -77,7 +83,6 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
       student: { grade, subject, anonymousId: 'learner' },
       intent,
       retrievedChunks: chunks,
-      strandContext,
     });
 
     // Expose RAG metadata as response headers (useful for frontend & debugging)

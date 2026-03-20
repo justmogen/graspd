@@ -95,7 +95,6 @@ try {
     END $$;
   `);
 
-  console.log('✓ Workspace tables created successfully');
   await client.end();
 } catch (err) {
   console.error('✗ Error creating workspace tables:', err);

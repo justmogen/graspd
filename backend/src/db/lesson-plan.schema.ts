@@ -1,5 +1,4 @@
 import { pgTable, uuid, text, integer, timestamp, index, jsonb } from 'drizzle-orm/pg-core';
-import { subjectEnum } from './schema.ts';
 
 export const lessonPlans = pgTable(
   'lesson_plans',
@@ -7,7 +6,7 @@ export const lessonPlans = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     userId: text('user_id').notNull(),
     title: text('title').notNull(),
-    subject: subjectEnum('subject').notNull(),
+    subject: text('subject').notNull(),
     grade: integer('grade').notNull(),
     durationMinutes: integer('duration_minutes').default(40),
     resourcesNeeded: jsonb('resources_needed').$type<string[]>(),

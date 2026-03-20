@@ -113,9 +113,6 @@ async function groqTts(
   if (!apiKey) throw new AppError(500, 'INTERNAL_ERROR', 'GROQ_API_KEY is not configured.');
 
   const chunks = chunkText(text, GROQ_CHUNK_LIMIT);
-  console.log(
-    `[tts] Groq Orpheus: voice=${voice}, ${chunks.length} chunk(s), text="${text.slice(0, 60)}…"`,
-  );
 
   // Fetch all chunks
   const wavBuffers = await Promise.all(chunks.map((c) => groqTtsChunk(apiKey, c, voice)));
@@ -124,10 +121,6 @@ async function groqTts(
   const pcmParts = wavBuffers.map((buf) => buf.subarray(WAV_HEADER_SIZE));
   const totalPcmSize = pcmParts.reduce((sum, p) => sum + p.length, 0);
   const header = wavHeader(totalPcmSize);
-
-  console.log(
-    `[tts] Groq TTS complete: ${totalPcmSize + WAV_HEADER_SIZE} bytes (${chunks.length} chunks)`,
-  );
   return {
     stream: Readable.from(Buffer.concat([header, ...pcmParts])),
     contentType: 'audio/wav',
@@ -143,8 +136,6 @@ async function elevenLabsTts(
 ): Promise<{ stream: Readable; contentType: string }> {
   const apiKey = getElevenLabsApiKey();
   if (!apiKey) throw new Error('ElevenLabs not configured');
-
-  console.log(`[tts] ElevenLabs: voice=${voiceId}, text="${text.slice(0, 60)}…"`);
 
   const res = await fetch(
     `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream`,
@@ -174,8 +165,6 @@ async function elevenLabsTts(
   }
 
   const audio = Buffer.from(await res.arrayBuffer());
-
-  console.log(`[tts] ElevenLabs stream complete: ${audio.length} bytes`);
   return {
     stream: Readable.from(audio),
     contentType: 'audio/mpeg',

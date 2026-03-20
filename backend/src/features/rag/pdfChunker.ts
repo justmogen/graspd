@@ -7,7 +7,7 @@ import { estimateTokens } from './utils.ts';
 
 export interface TextChunk {
   chunkIndex: number;
-  chunkType: 'text' | 'image' | 'table';
+  chunkType: 'text' | 'table';
   chunkText: string;
   tokenCount: number;
   sectionHeading: string | null;
@@ -15,23 +15,8 @@ export interface TextChunk {
   subStrand: string | null;
 }
 
-export interface ExtractedImage {
-  name: string;
-  filePath: string;
-  pageNumber: number | null;
-  imageIndex: number;
-  widthPx: number | null;
-  heightPx: number | null;
-  fileSizeBytes: number;
-  mimeType: string;
-  sectionHeading: string | null;
-  strand: string | null;
-  subStrand: string | null;
-}
-
 export interface ChunkResult {
   textChunks: TextChunk[];
-  images: ExtractedImage[];
   outputDir: string;
 }
 
@@ -45,6 +30,25 @@ const client = new LlamaCloud({ apiKey });
 // ─── Markdown → Chunks ──────────────────────────────────────────────────────
 
 const MAX_CHUNK_TOKENS = 1_500;
+
+function normalizeSubstrandHeading(heading: string): { label: string | null } {
+  const raw = heading.trim();
+
+  // Substrand 1.2 Title / Sub-strand 1.2 Title
+  const prefixed = raw.match(/^sub[-\s]?strand\s+(\d+\.\d+)\s*[:\-]?\s*(.*)$/i);
+  if (prefixed) {
+    const tail = (prefixed[2] ?? '').trim();
+    return { label: tail || raw };
+  }
+
+  // 1.2 Title
+  const numbered = raw.match(/^(\d+\.\d+)\s+(.+)$/);
+  if (numbered) {
+    return { label: (numbered[2] ?? '').trim() || raw };
+  }
+
+  return { label: raw || null };
+}
 
 /** Split markdown by heading hierarchy. Large sections are sub-split at paragraph breaks. */
 function toChunks(md: string): TextChunk[] {
@@ -84,7 +88,12 @@ function toChunks(md: string): TextChunk[] {
       strand = heading;
       subStrand = null;
     } else if (level === 2) {
-      subStrand = heading;
+      if (heading) {
+        const normalized = normalizeSubstrandHeading(heading);
+        subStrand = normalized.label;
+      } else {
+        subStrand = null;
+      }
     }
 
     const body = section.replace(/^#{1,4}\s+.+\n?/, '').trim();
@@ -159,5 +168,5 @@ export async function chunkPdf(absolutePath: string): Promise<ChunkResult> {
   const textChunks = toChunks(fullMarkdown);
   if (!textChunks.length) throw new Error('toChunks produced 0 chunks');
 
-  return { textChunks, images: [], outputDir: dirname(absolutePath) };
+  return { textChunks, outputDir: dirname(absolutePath) };
 }
