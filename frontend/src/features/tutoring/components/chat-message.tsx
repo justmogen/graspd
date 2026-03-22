@@ -40,7 +40,7 @@ export function ChatMessage({
           <textarea
             value={editText}
             onChange={(e) => setEditText(e.target.value)}
-            className="w-full resize-none overflow-y-auto rounded-[20px] bg-surface px-4 py-3 text-[14px] sm:text-[15px] font-normal leading-relaxed text-foreground shadow-sm ring-1 ring-border/50 focus:outline-none focus:ring-2 focus:ring-primary/40 custom-scrollbar min-h-[100px]"
+            className="w-full resize-none overflow-y-auto rounded-[20px] bg-surface px-4 py-3 text-[14px] sm:text-[15px] font-normal leading-relaxed text-foreground shadow-sm ring-1 ring-border/50 focus:outline-none focus:ring-2 focus:ring-primary/40 custom-scrollbar min-h-25"
           />
           <div className="flex justify-end gap-2 mt-2">
             <button
@@ -79,7 +79,7 @@ export function ChatMessage({
     >
       {/* ── Avatar Column (AI Only) ── */}
       {isAI && (
-        <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br from-indigo-500/20 to-violet-500/10 border border-primary/20 shadow-[0_0_15px_-3px_rgba(99,102,241,0.15)] ring-1 ring-primary/10">
+        <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-linear-to-br from-indigo-500/20 to-violet-500/10 border border-primary/20 shadow-[0_0_15px_-3px_rgba(99,102,241,0.15)] ring-1 ring-primary/10">
           <Sparkles className="h-4 w-4 text-primary" strokeWidth={2.5} />
         </div>
       )}
@@ -96,7 +96,7 @@ export function ChatMessage({
           className={cn(
             isAI
               ? 'py-1.5 text-[14px] sm:text-[15px] font-medium leading-[1.8] text-foreground w-full'
-              : 'rounded-[24px] sm:rounded-[26px] rounded-br-[4px] sm:rounded-br-[8px] bg-primary px-4 sm:px-5 py-2.5 sm:py-3 text-[14px] sm:text-[15px] font-normal leading-relaxed text-primary-foreground shadow-sm ring-1 ring-black/5',
+              : 'rounded-[24px] sm:rounded-[26px] rounded-br-[4px] sm:rounded-br-sm bg-primary px-4 sm:px-5 py-2.5 sm:py-3 text-[14px] sm:text-[15px] font-normal leading-relaxed text-primary-foreground shadow-sm ring-1 ring-black/5',
           )}
         >
           {isAI ? (

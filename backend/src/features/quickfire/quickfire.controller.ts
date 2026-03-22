@@ -6,6 +6,7 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import { getAuth } from '../../middleware/requireAuth.ts';
+import { sendValidationError } from '../../lib/validation-error.ts';
 import {
   CreateQuickFireSessionSchema,
   SubmitAnswerSchema,
@@ -24,10 +25,7 @@ export async function createSession(req: Request, res: Response, next: NextFunct
   try {
     const parsed = CreateQuickFireSessionSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({
-        error: 'Invalid input',
-        details: parsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, parsed.error, 'Invalid input');
       return;
     }
 
@@ -51,10 +49,7 @@ export async function getSession(
   try {
     const paramsParsed = SessionIdParamSchema.safeParse(req.params);
     if (!paramsParsed.success) {
-      res.status(400).json({
-        error: 'Invalid session ID',
-        details: paramsParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, paramsParsed.error, 'Invalid session ID');
       return;
     }
 
@@ -78,19 +73,13 @@ export async function submitAnswer(
   try {
     const paramsParsed = QuestionIdParamSchema.safeParse(req.params);
     if (!paramsParsed.success) {
-      res.status(400).json({
-        error: 'Invalid question ID',
-        details: paramsParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, paramsParsed.error, 'Invalid question ID');
       return;
     }
 
     const bodyParsed = SubmitAnswerSchema.safeParse(req.body);
     if (!bodyParsed.success) {
-      res.status(400).json({
-        error: 'Invalid answer data',
-        details: bodyParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, bodyParsed.error, 'Invalid answer data');
       return;
     }
 
@@ -118,19 +107,13 @@ export async function toggleFlag(
   try {
     const paramsParsed = QuestionIdParamSchema.safeParse(req.params);
     if (!paramsParsed.success) {
-      res.status(400).json({
-        error: 'Invalid question ID',
-        details: paramsParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, paramsParsed.error, 'Invalid question ID');
       return;
     }
 
     const bodyParsed = ToggleFlagSchema.safeParse(req.body);
     if (!bodyParsed.success) {
-      res.status(400).json({
-        error: 'Invalid flag data',
-        details: bodyParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, bodyParsed.error, 'Invalid flag data');
       return;
     }
 
@@ -154,19 +137,13 @@ export async function completeSession(
   try {
     const paramsParsed = SessionIdParamSchema.safeParse(req.params);
     if (!paramsParsed.success) {
-      res.status(400).json({
-        error: 'Invalid session ID',
-        details: paramsParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, paramsParsed.error, 'Invalid session ID');
       return;
     }
 
     const bodyParsed = CompleteSessionSchema.safeParse(req.body);
     if (!bodyParsed.success) {
-      res.status(400).json({
-        error: 'Invalid completion data',
-        details: bodyParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, bodyParsed.error, 'Invalid completion data');
       return;
     }
 
@@ -194,10 +171,7 @@ export async function getResults(
   try {
     const paramsParsed = SessionIdParamSchema.safeParse(req.params);
     if (!paramsParsed.success) {
-      res.status(400).json({
-        error: 'Invalid session ID',
-        details: paramsParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, paramsParsed.error, 'Invalid session ID');
       return;
     }
 
@@ -221,10 +195,7 @@ export async function generateHints(
   try {
     const paramsParsed = QuestionIdParamSchema.safeParse(req.params);
     if (!paramsParsed.success) {
-      res.status(400).json({
-        error: 'Invalid question ID',
-        details: paramsParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, paramsParsed.error, 'Invalid question ID');
       return;
     }
 
@@ -248,10 +219,7 @@ export async function getSolution(
   try {
     const paramsParsed = QuestionIdParamSchema.safeParse(req.params);
     if (!paramsParsed.success) {
-      res.status(400).json({
-        error: 'Invalid question ID',
-        details: paramsParsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, paramsParsed.error, 'Invalid question ID');
       return;
     }
 

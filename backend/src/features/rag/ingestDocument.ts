@@ -15,15 +15,22 @@
  */
 
 import fs from 'fs/promises';
-import { eq, type InferInsertModel } from 'drizzle-orm';
+import { and, eq, inArray, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.ts';
-import { curriculumDocuments, type curriculumChunks } from '../../db/schema.ts';
+import {
+  curriculumChunks,
+  curriculumDocuments,
+  syntheticQaPairs,
+  curriculumTopicSubtopics,
+  type curriculumChunks as CurriculumChunkTable,
+} from '../../db/schema.ts';
 import { chunkPdf } from './pdfChunker.ts';
 import { embedAndStoreChunks } from './embedder.ts';
-import { generateQaPairsForDocument } from './qaGenerator.ts';
+import { generateQaPairsForDocument, type QaGenerationStats } from './qaGenerator.ts';
+import { ttlCache } from '../../lib/ttl-cache.ts';
 
 type ChunkMeta = Pick<
-  InferInsertModel<typeof curriculumChunks>,
+  InferInsertModel<typeof CurriculumChunkTable>,
   'grade' | 'subjectId' | 'topicId' | 'contentType'
 >;
 type PipelineStep =
@@ -62,6 +69,41 @@ async function updateStep(
   }
 }
 
+async function rollbackIngestionArtifacts(documentId: string, errorMessage: string): Promise<void> {
+  try {
+    await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, documentId));
+  } catch (err) {
+    const cause = err instanceof Error && err.cause instanceof Error ? err.cause : err;
+    const pgErr = cause as Record<string, string | undefined>;
+    const code = pgErr['code'] ?? '';
+
+    if (code === '23503') {
+      const chunkIds = await db
+        .select({ id: curriculumChunks.id })
+        .from(curriculumChunks)
+        .where(eq(curriculumChunks.documentId, documentId));
+
+      if (chunkIds.length > 0) {
+        await db
+          .delete(syntheticQaPairs)
+          .where(inArray(syntheticQaPairs.chunkId, chunkIds.map((row) => row.id)));
+      }
+
+      await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, documentId));
+    } else {
+      const rootMsg = pgErr['message'] ?? 'Unknown DB error during chunk rollback';
+      const detail = pgErr['detail'] ? ` — ${pgErr['detail']}` : '';
+      const hint = pgErr['hint'] ? ` (hint: ${pgErr['hint']})` : '';
+      errorMessage = `${errorMessage} | rollback_cleanup_failed: ${rootMsg}${detail}${hint}`;
+    }
+  }
+
+  await updateStep(documentId, 'failed', {
+    chunkCount: null,
+    errorMessage,
+  });
+}
+
 export interface IngestDocumentOpts {
   /** UUID of the curriculum_documents row (must already exist). */
   documentId: string;
@@ -81,7 +123,72 @@ export interface IngestDocumentOpts {
 export interface IngestDocumentResult {
   success: boolean;
   textChunksWritten: number;
+  qaStats?: QaGenerationStats;
   error?: string;
+}
+
+function summarizeQa(stats: QaGenerationStats): string {
+  return [
+    `status=${stats.status}`,
+    `seen=${stats.chunksSeen}`,
+    `eligible=${stats.chunksEligible}`,
+    `generated=${stats.qaRowsInserted}`,
+    `failed=${stats.chunksFailed}`,
+    `skipExisting=${stats.chunksSkippedExisting}`,
+    `skipShort=${stats.chunksSkippedShort}`,
+  ].join(', ');
+}
+
+function normalizeSubtopicLabel(label: string): string {
+  return label.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+async function syncDerivedSubtopics(
+  topicId: string,
+  chunks: Array<{ subStrand?: string | null }>,
+): Promise<void> {
+  const parsed = chunks
+    .map((chunk) => chunk.subStrand?.trim())
+    .filter((value): value is string => Boolean(value));
+
+  if (parsed.length === 0) return;
+
+  const uniqueByNormalized = new Map<string, string>();
+  for (const label of parsed) {
+    const normalized = normalizeSubtopicLabel(label);
+    if (!normalized) continue;
+    if (!uniqueByNormalized.has(normalized)) {
+      uniqueByNormalized.set(normalized, label);
+    }
+  }
+
+  const normalizedLabels = [...uniqueByNormalized.keys()];
+  if (normalizedLabels.length === 0) return;
+
+  const existing = await db
+    .select({ normalizedLabel: curriculumTopicSubtopics.normalizedLabel })
+    .from(curriculumTopicSubtopics)
+    .where(
+      and(
+        eq(curriculumTopicSubtopics.topicId, topicId),
+        inArray(curriculumTopicSubtopics.normalizedLabel, normalizedLabels),
+      ),
+    );
+
+  const existingSet = new Set(existing.map((row) => row.normalizedLabel));
+
+  const rows = normalizedLabels
+    .filter((normalized) => !existingSet.has(normalized))
+    .map((normalized) => ({
+      topicId,
+      name: uniqueByNormalized.get(normalized)!,
+      normalizedLabel: normalized,
+    }));
+
+  if (rows.length > 0) {
+    await db.insert(curriculumTopicSubtopics).values(rows);
+    ttlCache.deleteByPrefix('taxonomy:');
+  }
 }
 
 export async function ingestSingleDocument(
@@ -99,6 +206,9 @@ export async function ingestSingleDocument(
     const parseResult = await chunkPdf(absolutePath);
     outputDir = parseResult.outputDir;
     const { textChunks } = parseResult;
+
+    // Keep topic catalogs in sync with parser discoveries from uploaded files.
+    await syncDerivedSubtopics(meta.topicId, textChunks);
 
     await updateStep(documentId, 'chunked', {
       chunkCount: textChunks.length,
@@ -123,11 +233,48 @@ export async function ingestSingleDocument(
     // ── 3. Generate synthetic QA pairs ────────────────────────────────────
     if (!skipQaGen) {
       try {
-        await generateQaPairsForDocument(documentId);
+        const qaStats = await generateQaPairsForDocument(documentId);
+
+        if (qaStats.status === 'failed') {
+          const errorMessage = `QA generation failed: ${summarizeQa(qaStats)}`;
+          await rollbackIngestionArtifacts(documentId, errorMessage);
+          if (outputDir) await cleanupDir(outputDir);
+          return {
+            success: false,
+            textChunksWritten: 0,
+            qaStats,
+            error: errorMessage,
+          };
+        }
+
+        const warningMessage =
+          qaStats.status === 'partial' || qaStats.status === 'no_eligible_chunks'
+            ? `QA diagnostics: ${summarizeQa(qaStats)}`
+            : null;
+
+        await updateStep(documentId, 'done', {
+          errorMessage: warningMessage,
+        });
+
+        if (outputDir) await cleanupDir(outputDir);
+
+        return {
+          success: true,
+          textChunksWritten: embedResult.textChunksWritten,
+          qaStats,
+        };
       } catch (err) {
-        // Non-fatal — embedding succeeded, QA gen can be re-run later
-        console.warn(`${label} QA GEN WARN:`, err);
+        const errorMessage = `QA generation exception: ${err instanceof Error ? err.message : String(err)}`;
+        console.warn(`${label} QA GEN FAILED:`, err);
+        await rollbackIngestionArtifacts(documentId, errorMessage);
+        if (outputDir) await cleanupDir(outputDir);
+        return {
+          success: false,
+          textChunksWritten: 0,
+          error: errorMessage,
+        };
       }
+    } else {
       await updateStep(documentId, 'done');
     }
 
@@ -144,10 +291,7 @@ export async function ingestSingleDocument(
 
     const storedMessage = message.slice(0, 2000);
 
-    // Only reset parseStatus to 'failed' if we never finished parsing.
-    await updateStep(documentId, 'failed', {
-      errorMessage: storedMessage,
-    });
+    await rollbackIngestionArtifacts(documentId, storedMessage);
 
     if (outputDir) await cleanupDir(outputDir);
 

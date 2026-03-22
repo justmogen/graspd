@@ -6,7 +6,7 @@ import { useRecentSessions } from './hooks/use-recent-sessions';
 import { getGreeting, subjectMeta, formatTimeAgo } from './utils';
 import type { Session } from '@/lib/session-api';
 
-import { NavBar } from '@/components/shared/nav-bar';
+import { AppNavRail } from '@/components/shared/app-nav-rail';
 import { QuickStartRow } from './components/quick-start-row';
 import { RecentSessionsList } from './components/recent-sessions-list';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -44,7 +44,7 @@ function ContinueCard({ session }: { session: Session }) {
       tabIndex={0}
       onClick={handleResume}
       onKeyDown={(e) => e.key === 'Enter' && handleResume()}
-      className="glass-card group relative flex min-h-[130px] cursor-pointer items-center gap-5 overflow-hidden rounded-3xl p-6 sm:p-8 transition-all duration-300 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 active:scale-[0.99]"
+      className="glass-card group relative flex min-h-32.5 cursor-pointer items-center gap-5 overflow-hidden rounded-3xl p-6 sm:p-8 transition-all duration-300 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 active:scale-[0.99]"
     >
       {/* Subtle subject-colour wash on the far right */}
       <div
@@ -104,8 +104,8 @@ export default function DashboardPage() {
   const lastSession = sessions[0] ?? null;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background">
-      <NavBar />
+    <div className="flex h-screen overflow-hidden bg-background">
+      <AppNavRail active="dashboard" className="hidden lg:flex" />
 
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto scrollbar-thin">

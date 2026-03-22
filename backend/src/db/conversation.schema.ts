@@ -1,6 +1,6 @@
 // src/db/conversation.schema.ts
 
-import { pgTable, uuid, text, timestamp, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { studentSessions } from './session.schema.ts';
 
 // ─── Conversation messages ────────────────────────────────────────────────────
@@ -16,11 +16,13 @@ export const conversationMessages = pgTable(
       .references(() => studentSessions.id, { onDelete: 'cascade' }),
     role: text('role', { enum: ['user', 'assistant'] }).notNull(),
     content: text('content').notNull(),
+    idempotencyKey: text('idempotency_key'),
     metadata: text('metadata'), // JSON string: { intent, chunks, latencyMs }
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('idx_messages_session').on(t.sessionId),
     index('idx_messages_session_created').on(t.sessionId, t.createdAt),
+    uniqueIndex('uq_messages_session_idempotency').on(t.sessionId, t.idempotencyKey),
   ],
 ).enableRLS();

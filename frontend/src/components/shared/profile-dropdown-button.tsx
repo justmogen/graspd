@@ -74,10 +74,10 @@ export function ProfileDropdownButton({
     <div
       ref={panelRef}
       className={cn(
-        'fixed z-[9999] w-64',
+        'fixed z-9999 w-64',
         'rounded-[24px] border border-border/60 bg-surface/85 backdrop-blur-2xl',
         'shadow-[0_8px_30px_rgb(0,0,0,0.08)] ring-1 ring-border/20',
-        'transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] origin-top-right',
+        'transition-all duration-200 ease-out origin-top-right',
         open
           ? 'pointer-events-auto scale-100 opacity-100 translate-y-0'
           : 'pointer-events-none scale-95 opacity-0 -translate-y-2',
@@ -113,7 +113,7 @@ export function ProfileDropdownButton({
           to="/profile"
           onClick={() => setOpen(false)}
           className={cn(
-            'flex items-center gap-2.5 rounded-[16px] px-3.5 py-3 text-[14px] font-medium tracking-tight',
+            'flex items-center gap-2.5 rounded-2xl px-3.5 py-3 text-[14px] font-medium tracking-tight',
             'text-foreground transition-all duration-200 hover:bg-raised active:scale-[0.98]',
           )}
         >
@@ -124,7 +124,7 @@ export function ProfileDropdownButton({
           to="/settings"
           onClick={() => setOpen(false)}
           className={cn(
-            'flex items-center gap-2.5 rounded-[16px] px-3.5 py-3 text-[14px] font-medium tracking-tight',
+            'flex items-center gap-2.5 rounded-2xl px-3.5 py-3 text-[14px] font-medium tracking-tight',
             'text-foreground transition-all duration-200 hover:bg-raised active:scale-[0.98]',
           )}
         >
@@ -138,7 +138,7 @@ export function ProfileDropdownButton({
           type="button"
           onClick={() => void signOut()}
           className={cn(
-            'flex items-center gap-2.5 rounded-[16px] px-3.5 py-3 text-[14px] font-semibold tracking-tight',
+            'flex items-center w-full gap-2.5 rounded-2xl px-3.5 py-3 text-[14px] font-semibold tracking-tight',
             'text-error transition-colors hover:bg-error/10 hover:text-error',
           )}
         >
@@ -181,10 +181,10 @@ export function ProfileDropdownButton({
           onClick={openMenu}
           className={cn(
             'flex items-center justify-center rounded-full font-bold backdrop-blur-sm',
-            'bg-gradient-to-br from-primary/10 to-primary/20 text-primary',
+            'bg-linear-to-br from-primary/10 to-primary/20 text-primary',
             'ring-1 ring-border/80 shadow-sm',
             'transition-all duration-300 ease-out',
-            'hover:shadow-md hover:ring-primary/50 hover:bg-gradient-to-br hover:from-primary/20 hover:to-primary/30 active:scale-95',
+            'hover:shadow-md hover:ring-primary/50 hover:bg-linear-to-br hover:from-primary/20 hover:to-primary/30 active:scale-95',
             btnSize,
             className,
           )}

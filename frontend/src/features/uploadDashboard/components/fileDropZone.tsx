@@ -1,12 +1,12 @@
-import { useState, type DragEvent } from 'react';
-import { ACCEPTED_EXTENSIONS, MAX_FILE_SIZE_MB } from '../api/upload.api';
+import { memo, useState, type DragEvent } from 'react';
+import { ACCEPTED_EXTENSIONS, MAX_FILE_SIZE_MB } from '../types/upload-contracts';
 
 interface FileDropzoneProps {
   onFileSelect: (file: File | null) => void;
   selectedFile: File | null;
 }
 
-export function FileDropzone({ onFileSelect, selectedFile }: FileDropzoneProps) {
+function FileDropzoneComponent({ onFileSelect, selectedFile }: FileDropzoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [sizeError, setSizeError] = useState<string | null>(null);
 
@@ -73,7 +73,7 @@ export function FileDropzone({ onFileSelect, selectedFile }: FileDropzoneProps) 
         <h3 className="text-base font-semibold text-foreground">
           {selectedFile ? 'Document ready' : 'Drop curriculum file here'}
         </h3>
-        <p className="text-sm text-muted mt-1">PDF, DOCX or JPG/PNG · Max {MAX_FILE_SIZE_MB} MB</p>
+        <p className="text-sm text-muted mt-1">PDF only · Max {MAX_FILE_SIZE_MB} MB</p>
 
         {selectedFile && (
           <div className="mt-5 inline-flex items-center gap-2 px-3 py-1.5 bg-surface border border-border rounded-full shadow-sm">
@@ -112,3 +112,5 @@ export function FileDropzone({ onFileSelect, selectedFile }: FileDropzoneProps) 
     </div>
   );
 }
+
+export const FileDropzone = memo(FileDropzoneComponent);

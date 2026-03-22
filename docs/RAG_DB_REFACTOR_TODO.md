@@ -26,6 +26,22 @@ Scope: Keep RAG + admin strong first, then expand to other domains.
     - 30 to 120 seconds
     - in-memory for single node, Redis for multi-node deployments
 
+- Implement Redis-backed cache for production multi-node consistency.
+  - Replace in-process cache for taxonomy reads with Redis keys:
+    - `taxonomy:subjects`
+    - `taxonomy:topics:{subjectId}:{grade}:{includeInactive}`
+    - `taxonomy:subtopics:{topicId}`
+    - `taxonomy:rag-topics:{grade}:{subjectId}:{includeInactive}`
+  - Invalidate keys on admin writes:
+    - `POST /admin/subjects`
+    - `PATCH /admin/subjects/:id`
+    - `POST /admin/topics`
+    - `PATCH /admin/topics/:id`
+  - Add cache observability:
+    - hit/miss counters
+    - Redis error fallback path to DB
+    - timeout guard so cache outages do not block requests
+
 - Introduce Drizzle relations gradually for other domains.
   - Then use `db.query` where nested relational reads reduce manual mapping.
   - Keep `db.select` for RAG retriever and advanced SQL-heavy queries.

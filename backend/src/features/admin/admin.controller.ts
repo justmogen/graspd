@@ -6,6 +6,7 @@
  */
 
 import type { Request, Response, NextFunction } from 'express';
+import { sendValidationError } from '../../lib/validation-error.ts';
 import {
   UploadBodySchema,
   ListDocumentsQuerySchema,
@@ -36,7 +37,7 @@ export async function createSubject(req: Request, res: Response, next: NextFunct
   try {
     const parsed = CreateSubjectBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid subject payload' });
+      sendValidationError(res, parsed.error, 'Invalid subject payload');
       return;
     }
 
@@ -61,7 +62,7 @@ export async function updateSubject(req: Request, res: Response, next: NextFunct
     const id = String(req.params.id);
     const parsed = UpdateSubjectBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid subject payload' });
+      sendValidationError(res, parsed.error, 'Invalid subject payload');
       return;
     }
 
@@ -76,7 +77,7 @@ export async function createTopic(req: Request, res: Response, next: NextFunctio
   try {
     const parsed = CreateTopicBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid topic payload' });
+      sendValidationError(res, parsed.error, 'Invalid topic payload');
       return;
     }
 
@@ -91,7 +92,7 @@ export async function listTopics(req: Request, res: Response, next: NextFunction
   try {
     const parsed = ListTopicsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid topic query' });
+      sendValidationError(res, parsed.error, 'Invalid topic query');
       return;
     }
 
@@ -107,7 +108,7 @@ export async function updateTopic(req: Request, res: Response, next: NextFunctio
     const id = String(req.params.id);
     const parsed = UpdateTopicBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid topic payload' });
+      sendValidationError(res, parsed.error, 'Invalid topic payload');
       return;
     }
 
@@ -139,7 +140,7 @@ export async function upload(req: Request, res: Response, next: NextFunction) {
 
     const parsed = UploadBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid metadata' });
+      sendValidationError(res, parsed.error, 'Invalid metadata');
       return;
     }
 
@@ -161,14 +162,15 @@ export async function list(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = ListDocumentsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid query params' });
+      sendValidationError(res, parsed.error, 'Invalid query params');
       return;
     }
 
     const result = await listDocuments(parsed.data);
     res.json({
       documents: result.documents,
-      count: result.documents.length,
+      count: result.totalCount,
+      totalBytes: result.totalBytes,
       nextCursor: result.nextCursor,
     });
   } catch (err) {

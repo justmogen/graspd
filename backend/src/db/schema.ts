@@ -112,6 +112,7 @@ export const curriculumDocuments = pgTable(
 
     // Storage — set when uploaded via admin UI (null for local-disk ingest)
     storagePath: text('storage_path'), // Supabase Storage path in 'curriculum-pdfs' bucket
+    fileSizeBytes: integer('file_size_bytes'),
 
     // Pipeline state
     pipelineStep: pipelineStepEnum('pipeline_step').notNull().default('queued'),

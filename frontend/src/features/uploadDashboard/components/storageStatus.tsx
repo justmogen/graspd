@@ -1,5 +1,7 @@
 import type React from 'react';
 
+import { memo } from 'react';
+
 interface StorageStatusProps {
   /** Total storage limit in GB */
   limit: number;
@@ -7,10 +9,10 @@ interface StorageStatusProps {
   used: number;
 }
 
-export function StorageStatus({ limit, used }: StorageStatusProps) {
-  const percentage = Math.min((used / limit) * 100, 100);
-  // Reflect warning/danger state through the bar color
-  const barColor = percentage >= 90 ? 'bg-error' : percentage >= 75 ? 'bg-amber-500' : 'bg-primary';
+function StorageStatusComponent({ limit, used }: StorageStatusProps) {
+  const percentage = limit > 0 ? Math.min((used / limit) * 100, 100) : 0;
+  // Reflect warning/danger state through semantic token colors.
+  const barColor = percentage >= 90 ? 'bg-error' : percentage >= 75 ? 'bg-info' : 'bg-primary';
 
   return (
     <div className="p-5 rounded-xl border border-border bg-sunken/50">
@@ -36,3 +38,5 @@ export function StorageStatus({ limit, used }: StorageStatusProps) {
     </div>
   );
 }
+
+export const StorageStatus = memo(StorageStatusComponent);

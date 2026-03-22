@@ -29,10 +29,42 @@ export interface Strand {
   subStrands: SubStrand[];
 }
 
+export interface RagSubject {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface RagSubjectsResponse {
+  subjects: RagSubject[];
+}
+
+export interface RagTopic {
+  id: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  subtopics: Array<{
+    id: string;
+    name: string;
+    normalizedLabel: string;
+  }>;
+}
+
 export interface TopicsResponse {
   grade: number;
-  subject: string;
-  strands: Strand[];
+  subjectId: string;
+  topics: RagTopic[];
+}
+
+export interface RagTaxonomySubject extends RagSubject {
+  topics: RagTopic[];
+}
+
+export interface RagTaxonomyResponse {
+  grade: number;
+  subjects: RagTaxonomySubject[];
 }
 
 export interface ChatMessage {

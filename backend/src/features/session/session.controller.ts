@@ -1,14 +1,24 @@
 import type { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { getAuth } from '../../middleware/requireAuth.ts';
+import { sendValidationError } from '../../lib/validation-error.ts';
 import { CreateSessionSchema, ListSessionsQuerySchema } from './session.schema.ts';
 import * as service from './session.service.ts';
+
+const TruncateParamsSchema = z.object({
+  id: z.string().uuid('Invalid session id'),
+});
+
+const TruncateQuerySchema = z.object({
+  from: z.string().uuid('Invalid message id'),
+});
 
 // POST /api/sessions — create a new session
 export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = CreateSessionSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten().fieldErrors });
+      sendValidationError(res, parsed.error, 'Invalid input');
       return;
     }
 
@@ -25,7 +35,7 @@ export async function list(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = ListSessionsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid query', details: parsed.error.flatten().fieldErrors });
+      sendValidationError(res, parsed.error, 'Invalid query');
       return;
     }
 
@@ -55,15 +65,20 @@ export async function truncateMessages(
   next: NextFunction,
 ) {
   try {
-    const { userId } = getAuth(req);
-    const fromMsgId = req.query.from as string;
-
-    if (!fromMsgId) {
-      res.status(400).json({ error: 'Missing ?from query parameter' });
+    const parsedParams = TruncateParamsSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      sendValidationError(res, parsedParams.error, 'Invalid session id');
       return;
     }
 
-    await service.truncateSessionMessages(userId, req.params.id, fromMsgId);
+    const parsedQuery = TruncateQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      sendValidationError(res, parsedQuery.error, 'Invalid truncate query');
+      return;
+    }
+
+    const { userId } = getAuth(req);
+    await service.truncateSessionMessages(userId, parsedParams.data.id, parsedQuery.data.from);
     res.json({ success: true });
   } catch (err) {
     next(err);

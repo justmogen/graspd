@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { getAuth } from '../../middleware/requireAuth.ts';
+import { sendValidationError } from '../../lib/validation-error.ts';
 import {
   CreateLessonPlanSchema,
   UpdateLessonPlanSchema,
@@ -12,7 +13,7 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = CreateLessonPlanSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten().fieldErrors });
+      sendValidationError(res, parsed.error, 'Invalid input');
       return;
     }
 
@@ -29,7 +30,7 @@ export async function list(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = ListLessonPlansQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid query', details: parsed.error.flatten().fieldErrors });
+      sendValidationError(res, parsed.error, 'Invalid query');
       return;
     }
 
@@ -57,7 +58,7 @@ export async function update(req: Request<{ id: string }>, res: Response, next: 
   try {
     const parsed = UpdateLessonPlanSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten().fieldErrors });
+      sendValidationError(res, parsed.error, 'Invalid input');
       return;
     }
 

@@ -2,20 +2,27 @@ import { useState, useEffect, useCallback } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { useDeleteSession } from '../hooks/use-sessions';
 import { useTutoringStore } from '../store/tutoring-store';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { type Session } from '@/lib/session-api';
 import { cn } from '@/lib/cn';
 
 interface DeleteSessionModalProps {
   session: Session | null;
+  currentSessionId?: string | null;
+  routeTo?: '/tutoring';
   onClose: () => void;
 }
 
-export function DeleteSessionModal({ session, onClose }: DeleteSessionModalProps) {
+export function DeleteSessionModal({
+  session,
+  currentSessionId,
+  routeTo = '/tutoring',
+  onClose,
+}: DeleteSessionModalProps) {
   const { mutate: deleteSession, isPending } = useDeleteSession();
-  const { sessionId: currentSessionId } = useSearch({ from: '/tutoring/' });
   const navigate = useNavigate();
   const selectSubject = useTutoringStore((s) => s.selectSubject);
+  const setSessionId = useTutoringStore((s) => s.setSessionId);
   const [isVisible, setIsVisible] = useState(false);
 
   // Animate in
@@ -37,13 +44,24 @@ export function DeleteSessionModal({ session, onClose }: DeleteSessionModalProps
     deleteSession(session.id, {
       onSuccess: () => {
         if (currentSessionId === session.id) {
-          selectSubject(session.subject);
-          void navigate({ to: '/tutoring', search: { subject: session.subject } });
+          // Reset currently open deleted session to a clean subject-level state.
+          setSessionId(null);
+          selectSubject(session.subjectId);
+          void navigate({ to: routeTo, search: { subject: session.subjectId } });
         }
         handleClose();
       },
     });
-  }, [session, deleteSession, currentSessionId, selectSubject, navigate, handleClose]);
+  }, [
+    session,
+    deleteSession,
+    currentSessionId,
+    setSessionId,
+    selectSubject,
+    navigate,
+    routeTo,
+    handleClose,
+  ]);
 
   // Close on Escape
   useEffect(() => {
@@ -79,7 +97,7 @@ export function DeleteSessionModal({ session, onClose }: DeleteSessionModalProps
     >
       <div
         className={cn(
-          'relative w-full max-w-[380px] rounded-3xl border border-border/60',
+          'relative w-full max-w-95 rounded-3xl border border-border/60',
           'bg-surface/85 backdrop-blur-2xl shadow-2xl',
           'transition-all duration-300 ease-out',
           isVisible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-6 scale-95',
@@ -104,7 +122,7 @@ export function DeleteSessionModal({ session, onClose }: DeleteSessionModalProps
 
           <div>
             <h3 className="text-[15px] font-bold text-foreground">Delete session?</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted max-w-[280px]">
+            <p className="mt-2 text-[13px] leading-relaxed text-muted max-w-70">
               <span className="font-semibold text-foreground">&ldquo;{title}&rdquo;</span> will be
               permanently removed from your history.
             </p>

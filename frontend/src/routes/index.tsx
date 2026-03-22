@@ -25,7 +25,7 @@ export const Route = createFileRoute('/')({
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw redirect({ to: '/onBoardingForm', params: {} });
+        throw redirect({ to: '/onBoardingForm' });
       }
       throw err;
     }

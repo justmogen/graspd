@@ -66,6 +66,7 @@ export async function createQuickFireSession(
       subject,
       data.difficulty,
       data.questionCount,
+      session.id,
     );
     const questionRecords = await createQuestionRecords(session.id, generatedQuestions);
 

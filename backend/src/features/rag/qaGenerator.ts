@@ -12,7 +12,7 @@
  * Run this AFTER embedding is complete for a document batch.
  */
 
-import { generateText, Output, embedMany } from 'ai';
+import { generateText, embedMany } from 'ai';
 import { textModel, embeddingModel } from './models.ts';
 import { z } from 'zod';
 import { eq, inArray, type InferInsertModel } from 'drizzle-orm';
@@ -64,6 +64,28 @@ function bloomsGuidance(grade: number): string {
   return levels.map((l) => descriptions[l]).join(', ');
 }
 
+function extractJsonText(raw: string): string {
+  const trimmed = raw.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fencedMatch?.[1]) {
+    return fencedMatch[1].trim();
+  }
+
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+
+  return trimmed;
+}
+
+function parseQaBatch(raw: string): z.infer<typeof QaBatchSchema> {
+  const candidate = extractJsonText(raw);
+  const parsed = JSON.parse(candidate) as unknown;
+  return QaBatchSchema.parse(parsed);
+}
+
 // ─── Main export ─────────────────────────────────────────────────────────────
 
 export interface QaGenerationOptions {
@@ -73,6 +95,16 @@ export interface QaGenerationOptions {
   grade?: number;
 }
 
+export interface QaGenerationStats {
+  chunksSeen: number;
+  chunksEligible: number;
+  chunksSkippedExisting: number;
+  chunksSkippedShort: number;
+  chunksFailed: number;
+  qaRowsInserted: number;
+  status: 'complete' | 'partial' | 'failed' | 'no_eligible_chunks';
+}
+
 /**
  * Generate synthetic QA pairs for all eligible curriculum chunks
  * and persist them to `synthetic_qa_pairs`.
@@ -80,7 +112,7 @@ export interface QaGenerationOptions {
 export async function generateQaPairsForDocument(
   documentId: string,
   opts: QaGenerationOptions = {},
-): Promise<number> {
+): Promise<QaGenerationStats> {
   const { skipExisting = true } = opts;
 
   // Fetch all chunks for this document
@@ -89,7 +121,17 @@ export async function generateQaPairsForDocument(
     .from(curriculumChunks)
     .where(eq(curriculumChunks.documentId, documentId));
 
-  if (chunks.length === 0) return 0;
+  if (chunks.length === 0) {
+    return {
+      chunksSeen: 0,
+      chunksEligible: 0,
+      chunksSkippedExisting: 0,
+      chunksSkippedShort: 0,
+      chunksFailed: 0,
+      qaRowsInserted: 0,
+      status: 'no_eligible_chunks',
+    };
+  }
 
   // Prefetch existing QA chunk IDs once to avoid per-chunk N+1 checks.
   const existingChunkIds = new Set<string>();
@@ -104,22 +146,33 @@ export async function generateQaPairsForDocument(
   }
 
   let totalGenerated = 0;
+  let chunksEligible = 0;
+  let chunksSkippedExisting = 0;
+  let chunksSkippedShort = 0;
+  let chunksFailed = 0;
 
   for (const chunk of chunks) {
     // Skip if QA pairs already exist for this chunk (idempotency)
-    if (skipExisting && existingChunkIds.has(chunk.id)) continue;
+    if (skipExisting && existingChunkIds.has(chunk.id)) {
+      chunksSkippedExisting++;
+      continue;
+    }
 
     // Skip chunks that are too short to be meaningful
-    if ((chunk.tokenCount ?? 0) < 30) continue;
+    if ((chunk.tokenCount ?? 0) < 30) {
+      chunksSkippedShort++;
+      continue;
+    }
+
+    chunksEligible++;
 
     const blooms = bloomsGuidance(chunk.grade);
 
-    // Generate QA pairs via structured output
+    // Generate QA pairs using plain text JSON output for provider compatibility.
     let result: z.infer<typeof QaBatchSchema>;
     try {
-      const { output } = await generateText({
+      const { text } = await generateText({
         model: textModel,
-        output: Output.object({ schema: QaBatchSchema }),
         prompt: `
 You are a CBC curriculum specialist creating original revision questions for Grade ${chunk.grade} learners.
 
@@ -139,11 +192,35 @@ RULES:
 4. Target Bloom's levels for this grade: ${blooms}.
 5. Each question must target a DIFFERENT Bloom's level.
 6. Answers should be concise (2-4 sentences) and grade-appropriate.
+
+Return ONLY valid JSON, no prose, no markdown, no code fences.
+Required shape:
+{
+  "pairs": [
+    {
+      "question": "...",
+      "idealAnswer": "...",
+      "bloomsLevel": 1
+    }
+  ]
+}
         `.trim(),
       });
-      result = output!;
+
+      result = parseQaBatch(text);
+      if (result.pairs.length < QA_PER_CHUNK) {
+        throw new Error(
+          `Model returned too few QA pairs for chunk ${chunk.id}: expected ${QA_PER_CHUNK}, got ${result.pairs.length}`,
+        );
+      }
+      if (result.pairs.length > QA_PER_CHUNK) {
+        result = {
+          pairs: result.pairs.slice(0, QA_PER_CHUNK),
+        };
+      }
     } catch (err) {
       console.error(`[qaGenerator] Failed for chunk ${chunk.id}:`, err);
+      chunksFailed++;
       continue;
     }
 
@@ -154,8 +231,22 @@ RULES:
       const { embeddings } = await embedMany({
         model: embeddingModel,
         values: questions,
+        providerOptions: {
+          cohere: {
+            inputType: 'search_document',
+            outputDimension: 1024,
+          },
+        },
       });
-      questionEmbeddings = embeddings;
+      questionEmbeddings = embeddings.map((embedding) => {
+        if (embedding.length !== 1024) {
+          console.warn(
+            `[qaGenerator] Unexpected embedding length ${embedding.length}; expected 1024. Storing QA without question embedding.`,
+          );
+          return [];
+        }
+        return embedding;
+      });
     } catch {
       // Non-fatal: store without embeddings, deduplication won't work but QA is still usable
       questionEmbeddings = questions.map(() => []);
@@ -180,5 +271,22 @@ RULES:
     }
   }
 
-  return totalGenerated;
+  const status: QaGenerationStats['status'] =
+    chunksEligible === 0
+      ? 'no_eligible_chunks'
+      : totalGenerated === 0
+        ? 'failed'
+        : chunksFailed > 0
+          ? 'partial'
+          : 'complete';
+
+  return {
+    chunksSeen: chunks.length,
+    chunksEligible,
+    chunksSkippedExisting,
+    chunksSkippedShort,
+    chunksFailed,
+    qaRowsInserted: totalGenerated,
+    status,
+  };
 }

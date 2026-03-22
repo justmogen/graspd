@@ -37,17 +37,37 @@ function normalizeSubstrandHeading(heading: string): { label: string | null } {
   // Substrand 1.2 Title / Sub-strand 1.2 Title
   const prefixed = raw.match(/^sub[-\s]?strand\s+(\d+\.\d+)\s*[:\-]?\s*(.*)$/i);
   if (prefixed) {
+    const number = prefixed[1]?.trim();
     const tail = (prefixed[2] ?? '').trim();
-    return { label: tail || raw };
+    return { label: tail ? `${number} ${tail}` : number || raw };
   }
 
   // 1.2 Title
   const numbered = raw.match(/^(\d+\.\d+)\s+(.+)$/);
   if (numbered) {
-    return { label: (numbered[2] ?? '').trim() || raw };
+    const number = numbered[1]?.trim();
+    const title = (numbered[2] ?? '').trim();
+    return { label: title ? `${number} ${title}` : number || raw };
   }
 
   return { label: raw || null };
+}
+
+function inferSubstrandFromBody(body: string): string | null {
+  const firstMeaningfulLine = body
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line.length > 0 && !line.startsWith('#'));
+
+  if (!firstMeaningfulLine) return null;
+
+  const numbered = firstMeaningfulLine.match(/^(\d+\.\d+)\s+(.{2,160})$/);
+  if (!numbered) return null;
+
+  const number = numbered[1]?.trim();
+  const title = numbered[2]?.trim();
+  if (!number || !title) return null;
+  return `${number} ${title}`;
 }
 
 /** Split markdown by heading hierarchy. Large sections are sub-split at paragraph breaks. */
@@ -99,8 +119,15 @@ function toChunks(md: string): TextChunk[] {
     const body = section.replace(/^#{1,4}\s+.+\n?/, '').trim();
     if (!body) continue;
 
+    const inferredSubStrand = subStrand ?? inferSubstrandFromBody(body);
+    const subStrandBeforeSection = subStrand;
+    if (inferredSubStrand) {
+      subStrand = inferredSubStrand;
+    }
+
     if (estimateTokens(body) <= MAX_CHUNK_TOKENS) {
       push(body, heading);
+      subStrand = subStrandBeforeSection;
       continue;
     }
 
@@ -116,12 +143,11 @@ function toChunks(md: string): TextChunk[] {
       }
     }
     if (buffer.trim()) push(buffer.trim(), heading);
+    subStrand = subStrandBeforeSection;
   }
 
   return chunks;
 }
-
-// ─── Main entry ──────────────────────────────────────────────────────────────
 
 export async function chunkPdf(absolutePath: string): Promise<ChunkResult> {
   const filename = basename(absolutePath);

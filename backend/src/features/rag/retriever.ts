@@ -40,7 +40,7 @@ export interface RetrievalInput {
   query: string;
   grade: number;
   subjectId: string;
-  topicId: string;
+  topicId?: string;
   contentTypes?: string[];
   bucketWeights?: Record<string, number>;
   totalLimit?: number;
@@ -53,6 +53,13 @@ export interface RetrievedChunk {
   chunkType: 'text' | 'table';
   contentType: string;
   score: number;
+}
+
+export type RetrievalWideningLevel = 'exact_topic' | 'subject_grade' | 'none';
+
+export interface RetrievalResult {
+  chunks: RetrievedChunk[];
+  wideningLevel: RetrievalWideningLevel;
 }
 
 // ─── Shared row shape from both SQL queries ───────────────────────────────────
@@ -105,12 +112,14 @@ function buildTypeList(types: string[]): string {
 
 // ─── Main export ──────────────────────────────────────────────────────────────
 
-export async function retrieveContext(input: RetrievalInput): Promise<RetrievedChunk[]> {
+async function retrieveContextAtScope(
+  input: RetrievalInput,
+  scope: { topicId?: string },
+): Promise<RetrievedChunk[]> {
   const {
     query,
     grade,
     subjectId,
-    topicId,
     contentTypes = Object.keys(DEFAULT_BUCKET_TOP_K),
     bucketWeights = DEFAULT_BUCKET_TOP_K,
     totalLimit = 8,
@@ -133,6 +142,10 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
   const typeList = buildTypeList(contentTypes);
   const poolSize = enableRerank ? RERANK_POOL_SIZE : totalLimit;
 
+  const topicPredicate = scope.topicId
+    ? sql`AND c.topic_id = ${scope.topicId}`
+    : sql.empty();
+
   // 2. Run vector search + FTS in parallel
   const [vectorResult, ftsResult] = await Promise.all([
     // ── A. pgvector cosine similarity
@@ -148,7 +161,7 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
         FROM ${curriculumChunks} c
         WHERE c.grade = ${grade}
           AND c.subject_id = ${subjectId}
-          AND c.topic_id = ${topicId}
+          ${topicPredicate}
           AND c.content_type IN (${sql.raw(typeList)})
       )
       SELECT id, chunk_text, chunk_type, content_type,
@@ -160,13 +173,13 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
     // ── B. tsvector full-text search ───────────────────────────────────
     db.execute<RawRow>(sql`
       SELECT c.id, c.chunk_text, c.chunk_type, c.content_type,
-             ts_rank(c.chunk_tsv, plainto_tsquery('english', ${query})) AS rank_score
+             ts_rank(to_tsvector('english', c.chunk_text), plainto_tsquery('english', ${query})) AS rank_score
       FROM ${curriculumChunks} c
       WHERE c.grade = ${grade}
         AND c.subject_id = ${subjectId}
-        AND c.topic_id = ${topicId}
+        ${topicPredicate}
         AND c.content_type IN (${sql.raw(typeList)})
-        AND c.chunk_tsv @@ plainto_tsquery('english', ${query})
+        AND to_tsvector('english', c.chunk_text) @@ plainto_tsquery('english', ${query})
       ORDER BY rank_score DESC LIMIT ${poolSize}
     `),
   ]);
@@ -214,4 +227,20 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievedC
   }
 
   return results;
+}
+
+export async function retrieveContext(input: RetrievalInput): Promise<RetrievalResult> {
+  if (input.topicId) {
+    const exact = await retrieveContextAtScope(input, { topicId: input.topicId });
+    if (exact.length > 0) {
+      return { chunks: exact, wideningLevel: 'exact_topic' };
+    }
+  }
+
+  const widened = await retrieveContextAtScope(input, {});
+  if (widened.length > 0) {
+    return { chunks: widened, wideningLevel: 'subject_grade' };
+  }
+
+  return { chunks: [], wideningLevel: 'none' };
 }

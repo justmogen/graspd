@@ -20,22 +20,50 @@ export async function saveExchange(
   sessionId: string,
   userContent: string,
   assistantContent: string,
-  meta?: { intent: string; chunks: number; latencyMs: number },
+  meta?: {
+    intent: string;
+    chunks: number;
+    latencyMs: number;
+    wideningLevel?: 'exact_topic' | 'subject_grade' | 'none';
+  },
+  options?: {
+    idempotencyKey?: string;
+  },
 ) {
-  // Save the conversation messages
-  await db.insert(conversationMessages).values([
-    {
-      sessionId,
-      role: 'user',
-      content: userContent,
-    },
-    {
-      sessionId,
-      role: 'assistant',
-      content: assistantContent,
-      metadata: meta ? JSON.stringify(meta) : null,
-    },
-  ]);
+  const baseIdempotencyKey = options?.idempotencyKey?.trim();
+
+  const inserted = await db.transaction(async (tx) => {
+    const rows = [
+      {
+        sessionId,
+        role: 'user' as const,
+        content: userContent,
+        idempotencyKey: baseIdempotencyKey ? `${baseIdempotencyKey}:user` : null,
+      },
+      {
+        sessionId,
+        role: 'assistant' as const,
+        content: assistantContent,
+        metadata: meta ? JSON.stringify(meta) : null,
+        idempotencyKey: baseIdempotencyKey ? `${baseIdempotencyKey}:assistant` : null,
+      },
+    ];
+
+    if (baseIdempotencyKey) {
+      return tx
+        .insert(conversationMessages)
+        .values(rows)
+        .onConflictDoNothing()
+        .returning({ id: conversationMessages.id });
+    }
+
+    return tx.insert(conversationMessages).values(rows).returning({ id: conversationMessages.id });
+  });
+
+  // Duplicate retry detected by idempotency key. Nothing else to do.
+  if (baseIdempotencyKey && inserted.length === 0) {
+    return;
+  }
 
   // After the first exchange, generate an AI-powered session name
   // Check if this is the first message (count = 2 after insert: 1 user + 1 assistant)

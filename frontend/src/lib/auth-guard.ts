@@ -50,7 +50,7 @@ export async function requireProfile() {
       }
       if (err.status === 404) {
         // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw redirect({ to: '/onBoardingForm', params: {} });
+        throw redirect({ to: '/onBoardingForm' });
       }
     }
     // Unknown error — bounce to auth

@@ -5,16 +5,17 @@
  */
 
 import { apiStream } from '@/lib/api-client';
+import { ApiError } from '@/lib/api-client';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface RagAskPayload {
   query: string;
   grade: number;
-  subject: string;
+  subjectId: string;
+  topicId?: string;
   history: { role: 'user' | 'assistant'; content: string }[];
   sessionId?: string;
-  strandLabel?: string;
 }
 
 export interface RagStreamCallbacks {
@@ -26,8 +27,7 @@ export interface RagStreamCallbacks {
   onDone: () => void;
 }
 
-// ─── Core function ────────────────────────────────────────────────────────────
-
+// ─── Core function 
 /**
  * Opens a streaming connection to POST /api/rag/ask and relays each token
  * via `onToken`, then calls `onDone` when the stream closes.
@@ -48,6 +48,10 @@ export async function streamRagAsk(
     // Don't show error for user-initiated aborts
     if (err instanceof DOMException && err.name === 'AbortError') {
       // Intentional cancellation — no error message
+    } else if (err instanceof ApiError) {
+      onError(err.message || 'Sorry, something went wrong. Please try again.');
+    } else if (err instanceof Error && err.message.trim()) {
+      onError(err.message);
     } else {
       onError('Sorry, something went wrong. Please try again.');
     }

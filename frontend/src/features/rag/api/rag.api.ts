@@ -5,17 +5,35 @@
  * Consumed by TanStack Query hooks — never called directly from components.
  *
  * Usage in hooks:
- *   queryFn: () => ragApi.getTopics(grade, subject)
- *   queryFn: () => ragApi.getDocuments()
+ *   queryFn: () => ragApi.getSubjects()
+ *   queryFn: () => ragApi.getTopics(grade, subjectId)
  */
 
 import api from '@/lib/api-client';
-import type { TopicsResponse } from '@/features/tutoring/types';
+import type {
+  RagSubjectsResponse,
+  RagTaxonomyResponse,
+  TopicsResponse,
+} from '@/features/tutoring/types';
 
-// GET /rag/topics?grade=X&subject=Y
-export async function getTopics(grade: number, subject: string): Promise<TopicsResponse> {
+// GET /rag/subjects
+export async function getSubjects(): Promise<RagSubjectsResponse> {
+  const response = await api.get('/rag/subjects');
+  return response.data as RagSubjectsResponse;
+}
+
+// GET /rag/topics?grade=X&subjectId=Y
+export async function getTopics(grade: number, subjectId: string): Promise<TopicsResponse> {
   const { data } = await api.get<TopicsResponse>('/rag/topics', {
-    params: { grade, subject },
+    params: { grade, subjectId },
   });
   return data;
+}
+
+// GET /rag/taxonomy?grade=X
+export async function getTaxonomy(grade: number): Promise<RagTaxonomyResponse> {
+  const response = await api.get('/rag/taxonomy', {
+    params: { grade },
+  });
+  return response.data as RagTaxonomyResponse;
 }

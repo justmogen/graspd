@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { getAuth } from '../../middleware/requireAuth.ts';
+import { sendValidationError } from '../../lib/validation-error.ts';
 import { GetMessagesParamsSchema } from './conversation.schema.ts';
 import * as service from './conversation.service.ts';
 
@@ -8,9 +9,7 @@ export async function getMessages(req: Request<{ id: string }>, res: Response, n
   try {
     const parsed = GetMessagesParamsSchema.safeParse(req.params);
     if (!parsed.success) {
-      res
-        .status(400)
-        .json({ error: 'Invalid session id.', details: parsed.error.flatten().fieldErrors });
+      sendValidationError(res, parsed.error, 'Invalid session id.');
       return;
     }
 

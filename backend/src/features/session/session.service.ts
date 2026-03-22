@@ -7,7 +7,6 @@
  * Sessions now use UUID-based taxonomy:
  *   - subjectId: References curriculum_subjects
  *   - topicId: References curriculum_topics
- *   - subtopicId (optional): References curriculum_topic_subtopics (parser-derived)
  */
 
 import { eq, and, lt, desc, gte } from 'drizzle-orm';
@@ -16,7 +15,7 @@ import db from '../../db/client.ts';
 import { studentSessions } from '../../db/session.schema.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
 import { conversationMessages } from '../../db/conversation.schema.ts';
-import { curriculumTopics, curriculumTopicSubtopics } from '../../db/schema.ts';
+import { curriculumTopics } from '../../db/schema.ts';
 import { AppError } from '../../lib/AppError.ts';
 import { textModel } from '../rag/models.ts';
 import type { CreateSessionInput, ListSessionsQuery } from './session.schema.ts';
@@ -35,35 +34,19 @@ async function getStudentGrade(userId: string): Promise<number> {
   return profile.grade;
 }
 
-// Fetch topic + subtopic names for initial session title
-async function getTaxonomyContext(
-  topicId: string,
-  subtopicId?: string | null,
-): Promise<{ topicName: string; subtopicName?: string }> {
+// Fetch topic name for initial session title
+async function getTopicContext(subjectId: string, topicId: string): Promise<{ topicName: string }> {
   const [topic] = await db
     .select({ name: curriculumTopics.name })
     .from(curriculumTopics)
-    .where(eq(curriculumTopics.id, topicId))
+    .where(and(eq(curriculumTopics.id, topicId), eq(curriculumTopics.subjectId, subjectId)))
     .limit(1);
 
   if (!topic) {
-    throw AppError.notFound('Topic not found.');
+    throw AppError.badRequest('Topic does not belong to the selected subject.');
   }
 
-  let subtopicName: string | undefined;
-  if (subtopicId) {
-    const [subtopic] = await db
-      .select({ name: curriculumTopicSubtopics.name })
-      .from(curriculumTopicSubtopics)
-      .where(eq(curriculumTopicSubtopics.id, subtopicId))
-      .limit(1);
-
-    if (subtopic) {
-      subtopicName = subtopic.name;
-    }
-  }
-
-  return subtopicName ? { topicName: topic.name, subtopicName } : { topicName: topic.name };
+  return { topicName: topic.name };
 }
 
 // Create session
@@ -71,10 +54,10 @@ export async function createSession(userId: string, data: CreateSessionInput) {
   const grade = await getStudentGrade(userId);
 
   // Fetch taxonomy names for initial title
-  const { topicName, subtopicName } = await getTaxonomyContext(data.topicId, data.subtopicId);
+  const { topicName } = await getTopicContext(data.subjectId, data.topicId);
 
   // Initial title - AI will rename after first message exchange
-  const initialTitle = data.title ?? (subtopicName ? `${topicName} - ${subtopicName}` : topicName);
+  const initialTitle = data.title ?? topicName;
 
   const [session] = await db
     .insert(studentSessions)
@@ -84,12 +67,11 @@ export async function createSession(userId: string, data: CreateSessionInput) {
       mode: data.mode,
       subjectId: data.subjectId,
       topicId: data.topicId,
-      subtopicId: data.subtopicId ?? null,
       title: initialTitle,
     })
     .returning();
 
-  if (!session) throw new Error('Session insert returned no rows.');
+  if (!session) throw AppError.pipeline('Session insert returned no rows.');
   return session;
 }
 
@@ -110,7 +92,6 @@ export async function autoGenerateSessionTitle(
     const [session] = await db
       .select({
         topicId: studentSessions.topicId,
-        subtopicId: studentSessions.subtopicId,
       })
       .from(studentSessions)
       .where(eq(studentSessions.id, sessionId))
@@ -120,11 +101,19 @@ export async function autoGenerateSessionTitle(
       throw AppError.notFound('Session not found for title generation.');
     }
 
-    const { topicName, subtopicName } = await getTaxonomyContext(
-      session.topicId,
-      session.subtopicId,
-    );
-    const contextStr = subtopicName ? `${topicName} - ${subtopicName}` : topicName;
+    const [topic] = await db
+      .select({
+        topicName: curriculumTopics.name,
+      })
+      .from(curriculumTopics)
+      .where(eq(curriculumTopics.id, session.topicId))
+      .limit(1);
+
+    if (!topic) {
+      throw AppError.notFound('Topic not found for title generation.');
+    }
+
+    const contextStr = topic.topicName;
 
     // Generate AI title
     const { text } = await generateText({
@@ -206,10 +195,7 @@ export async function deleteSession(userId: string, sessionId: string) {
     throw AppError.notFound('Session not found.');
   }
 
-  // Delete associated chat messages first (assuming no cascade set up or to ensure clean)
-  await db.delete(conversationMessages).where(eq(conversationMessages.sessionId, sessionId));
-
-  // Delete the session
+  // conversation_messages rows are deleted by FK cascade on session delete.
   await db.delete(studentSessions).where(eq(studentSessions.id, sessionId));
 
   return { success: true };

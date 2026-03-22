@@ -6,12 +6,12 @@ export function NavBar({ title }: { title?: string }) {
   return (
     <>
       {/* Spacer to prevent content overlap */}
-      <div className="h-[76px] w-full shrink-0" />
+      <div className="h-19 w-full shrink-0" />
 
       {/* 2026 Glassmorphic Header */}
       <header
         className={cn(
-          'fixed inset-x-0 top-0 z-50 flex h-[76px] items-center justify-between',
+          'fixed inset-x-0 top-0 z-50 flex h-19 items-center justify-between',
           'bg-transparent px-6 backdrop-blur-2xl backdrop-saturate-[1.2]',
           'border-b border-border/40 shadow-[0_1px_2px_rgba(0,0,0,0.02)]',
           'transition-all duration-500 ease-out',
@@ -25,8 +25,8 @@ export function NavBar({ title }: { title?: string }) {
         >
           <div
             className={cn(
-              'flex h-11 w-11 items-center justify-center rounded-[16px]',
-              'bg-gradient-to-br from-primary/80 to-primary',
+              'flex h-11 w-11 items-center justify-center rounded-2xl',
+              'bg-linear-to-br from-primary/80 to-primary',
               'shadow-md shadow-primary/30',
               'ring-1 ring-white/20', // Subtle inner border for a glossy edge
               'transition-all duration-300 ease-out',
@@ -44,7 +44,7 @@ export function NavBar({ title }: { title?: string }) {
         {title && (
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             <div className="flex items-center justify-center rounded-full border border-border/80 bg-raised/50 px-4 py-1.5 shadow-sm backdrop-blur-md">
-              <span className="max-w-[130px] truncate text-[14px] font-semibold tracking-tight text-foreground sm:max-w-[300px] sm:text-[15px]">
+              <span className="max-w-32.5 truncate text-[14px] font-semibold tracking-tight text-foreground sm:max-w-75 sm:text-[15px]">
                 {title}
               </span>
             </div>

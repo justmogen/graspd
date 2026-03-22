@@ -1,6 +1,4 @@
 /**
- * question-generator.ts
- *
  * Generates CBC-aligned multiple-choice questions for QuickFire sessions
  *
  * Strategy:
@@ -10,18 +8,13 @@
  */
 
 import { generateObject } from 'ai';
+import crypto from 'crypto';
 import { textModel } from '../rag/models.ts';
 import { z } from 'zod';
-import { eq, and, gte, lte, sql, type SQL } from 'drizzle-orm';
+import { eq, and, gte, lte, desc, type SQL } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { syntheticQaPairs, curriculumChunks, curriculumSubjects } from '../../db/schema.ts';
 import type { GeneratedQuestion } from './types.ts';
-
-// ─── Types ───────────────────────────────────────────────────────────────────
-
-// Using shared interface from types.ts
-
-// ─── Difficulty Mapping ──────────────────────────────────────────────────────
 
 const DIFFICULTY_BLOOM_MAP: Record<string, { min: number; max: number }> = {
   easy: { min: 1, max: 2 }, // Remember, Understand
@@ -59,6 +52,7 @@ export async function generateQuestions(
   subject: string,
   difficulty: 'easy' | 'medium' | 'hard',
   count: number,
+  seed = 'default',
 ): Promise<GeneratedQuestion[]> {
   const bloomRange = DIFFICULTY_BLOOM_MAP[difficulty];
 
@@ -67,7 +61,7 @@ export async function generateQuestions(
   }
 
   // Try to get questions from synthetic_qa_pairs first
-  const existing = await getQuestionsFromSyntheticPairs(grade, subject, bloomRange, count);
+  const existing = await getQuestionsFromSyntheticPairs(grade, subject, bloomRange, count, seed);
 
   if (existing.length >= count) {
     // Convert to MCQ format using AI
@@ -75,7 +69,19 @@ export async function generateQuestions(
   }
 
   // Fallback: Generate new questions from curriculum chunks
-  return await generateQuestionsFromCurriculum(grade, subject, difficulty, count);
+  return await generateQuestionsFromCurriculum(grade, subject, difficulty, count, seed);
+}
+
+function deterministicRank(id: string, seed: string): string {
+  return crypto.createHash('sha256').update(`${seed}:${id}`).digest('hex');
+}
+
+function deterministicSample<T extends { id: string }>(rows: T[], count: number, seed: string): T[] {
+  if (rows.length <= count) return rows;
+
+  return [...rows]
+    .sort((a, b) => deterministicRank(a.id, seed).localeCompare(deterministicRank(b.id, seed)))
+    .slice(0, count);
 }
 
 // ─── Strategy 1: Synthetic QA Pairs ──────────────────────────────────────────
@@ -88,6 +94,7 @@ async function getQuestionsFromSyntheticPairs(
   subject: string,
   bloomRange: { min: number; max: number },
   count: number,
+  seed: string,
 ): Promise<
   Array<{
     id: string;
@@ -112,7 +119,9 @@ async function getQuestionsFromSyntheticPairs(
   ];
   if (subjectRow) conditions.push(eq(syntheticQaPairs.subjectId, subjectRow.id));
 
-  const results = await db
+  const candidateLimit = Math.max(count * 12, 120);
+
+  const candidateRows = await db
     .select({
       id: syntheticQaPairs.id,
       question: syntheticQaPairs.question,
@@ -122,8 +131,10 @@ async function getQuestionsFromSyntheticPairs(
     })
     .from(syntheticQaPairs)
     .where(and(...conditions))
-    .orderBy(sql`RANDOM()`)
-    .limit(count);
+    .orderBy(desc(syntheticQaPairs.createdAt), desc(syntheticQaPairs.id))
+    .limit(candidateLimit);
+
+  const results = deterministicSample(candidateRows, count, `${seed}:qa-pairs`);
 
   return results.map((r) => ({
     id: r.id,
@@ -218,6 +229,7 @@ async function generateQuestionsFromCurriculum(
   subject: string,
   difficulty: 'easy' | 'medium' | 'hard',
   count: number,
+  seed: string,
 ): Promise<GeneratedQuestion[]> {
   const bloomRange = DIFFICULTY_BLOOM_MAP[difficulty];
 
@@ -237,16 +249,18 @@ async function generateQuestionsFromCurriculum(
   ];
   if (subjectRow) chunkConditions.push(eq(curriculumChunks.subjectId, subjectRow.id));
 
-  // Fetch diverse curriculum chunks
-  const chunks = await db
+  // Fetch candidate curriculum chunks then deterministically sample per session seed.
+  const candidateChunks = await db
     .select({
       id: curriculumChunks.id,
       chunkText: curriculumChunks.chunkText,
     })
     .from(curriculumChunks)
     .where(and(...chunkConditions))
-    .orderBy(sql`RANDOM()`)
-    .limit(20); // Get diverse chunks for variety
+    .orderBy(desc(curriculumChunks.createdAt), desc(curriculumChunks.id))
+    .limit(240);
+
+  const chunks = deterministicSample(candidateChunks, 20, `${seed}:chunks`);
 
   if (chunks.length === 0) {
     throw new Error(
@@ -301,7 +315,7 @@ Return a valid JSON object with an array of questions.`;
       marks: q.marks,
       bloomLevel: q.bloomLevel,
       subStrand: q.subStrand,
-      sourceChunkId: chunks[0]?.id, // Link to first chunk as reference
+      sourceChunkId: chunks[0]?.id,
     }));
   } catch (error) {
     console.error('[QuickFire] Failed to generate questions from curriculum:', error);

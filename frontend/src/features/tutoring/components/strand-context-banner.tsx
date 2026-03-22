@@ -1,76 +1,58 @@
-/**
- * A thin informational strip pinned to the top of the chat message area.
- * Visible only when a sub-strand is actively selected.
- *
- * Purpose (from the research blueprint):
- *   Shows the student — and reminds the AI — exactly what learning objective
- *   the session is scoped to. Transforms the chat from "generic conversation"
- *   into a focused learning session with a visible purpose.
- *
- * Content:
- *   Numbers → Fractions  ·  Bloom's: Applying
- *   "How can fractions help us share things fairly?"  ← key inquiry question
- */
-
 import { cn } from '@/lib/cn';
+import { useUserStore } from '@/stores/user-store';
+import { Target } from 'lucide-react';
 
 interface StrandContextBannerProps {
-  /** Parent strand label, e.g. "Numbers & Algebra" */
-  strandLabel: string;
-  /** Active sub-strand label, e.g. "Fractions" */
-  subStrandLabel: string;
-  /**
-   * Optional key inquiry question from the CBC curriculum.
-   * Shown in italic beneath the breadcrumb when present.
-   */
-  keyQuestion?: string | null;
+  subjectLabel: string;
+  strandLabel?: string | null;
+  subStrandLabel?: string | null;
   className?: string;
 }
 
 export function StrandContextBanner({
+  subjectLabel,
   strandLabel,
   subStrandLabel,
-  keyQuestion,
   className,
 }: StrandContextBannerProps) {
+  const grade = useUserStore((s) => s.grade ?? 7);
+  const topicLabel = strandLabel?.trim() || 'General';
+  const contextLabel = subStrandLabel?.trim() || (topicLabel === 'General' ? 'General Chat' : 'Topic');
+
   return (
     <div
       className={cn(
-        // Sits at the very top of the chat thread, before the first message
-        'flex flex-col gap-1.5 rounded-t-xl border-b border-border',
-        'bg-raised/70 px-5 py-3',
+        'sticky top-5 z-30 flex items-center justify-center pointer-events-none mb-4 px-4',
         className,
       )}
     >
-      {/* ── Breadcrumb row ──────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Strand → Sub-strand breadcrumb */}
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-          <span className="material-symbols-outlined text-sm text-primary">category</span>
-          <span className="text-foreground">{strandLabel}</span>
-          <span className="text-faint">→</span>
-          <span className="text-foreground">{subStrandLabel}</span>
+      <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pointer-events-auto bg-surface/80 backdrop-blur-xl border border-border/50 shadow-sm rounded-full py-1.5 px-2.5 transition-all duration-300 hover:shadow-md hover:border-border/80">
+        <div className="flex items-center gap-1.5 pl-2 shrink-0">
+          <Target className="w-3.5 h-3.5 text-primary/70" />
+          <span className="text-[10px] font-bold uppercase tracking-widest text-muted">
+            Focus
+          </span>
         </div>
-
-        {/* Separator dot */}
-        <span className="text-faint" aria-hidden="true">
-          ·
-        </span>
-
-        {/* Bloom's level — static for now; AI calibration in a future sprint */}
-        <div className="flex items-center gap-1 rounded-full bg-primary-muted px-2 py-0.5 text-[11px] font-semibold text-primary">
-          <span className="material-symbols-outlined text-xs">school</span>
-          Bloom&apos;s: Applying
+        
+        <div className="flex gap-1.5 shrink-0 border-l border-border/60 pl-3">
+          <span className="px-2.5 py-1 bg-primary text-background text-[11px] font-bold rounded-full flex items-center shrink-0 shadow-sm shadow-primary/20">
+            Grade {grade}
+          </span>
+          <span className="px-2.5 py-1 bg-raised text-foreground text-[11px] font-semibold rounded-full flex items-center border border-border/60 shrink-0">
+            {subjectLabel} 
+          </span>
+          {topicLabel !== 'General' && (
+            <span className="px-2.5 py-1 bg-raised text-foreground text-[11px] font-semibold rounded-full flex items-center border border-border/60 shrink-0">
+              {topicLabel} 
+            </span>
+          )}
+          {contextLabel !== 'Topic' && contextLabel !== 'General Chat' && (
+            <span className="px-2.5 py-1 bg-raised text-foreground text-[11px] font-semibold rounded-full flex items-center border border-border/60 shrink-0">
+              {contextLabel} 
+            </span>
+          )}
         </div>
       </div>
-
-      {/* ── Key inquiry question ─────────────────────────────────── */}
-      {keyQuestion && (
-        <p className="text-[11px] leading-relaxed text-muted italic">
-          <span className="not-italic font-semibold text-faint">Key question:</span> &quot;
-          {keyQuestion}&quot;
-        </p>
-      )}
     </div>
   );
 }

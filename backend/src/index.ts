@@ -30,7 +30,7 @@ app.use(
   cors({
     origin: process.env.FRONTEND_URL ?? '*',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
     exposedHeaders: [
       'X-Graspd-Session-Id',
       'X-Graspd-Intent',

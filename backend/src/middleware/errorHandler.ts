@@ -12,6 +12,38 @@
 import type { Request, Response, NextFunction } from 'express';
 import { AppError } from '../lib/AppError.ts';
 
+const DB_CONNECTIVITY_CODES = new Set([
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EHOSTUNREACH',
+  'ECONNRESET',
+]);
+
+function getErrorCode(err: unknown): string | null {
+  if (!err || typeof err !== 'object') return null;
+  const code = (err as { code?: unknown }).code;
+  return typeof code === 'string' ? code : null;
+}
+
+function hasConnectivityCause(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+
+  const code = getErrorCode(err);
+  if (code && DB_CONNECTIVITY_CODES.has(code)) return true;
+
+  const cause = (err as { cause?: unknown }).cause;
+  if (cause instanceof AggregateError) {
+    for (const nested of cause.errors) {
+      const nestedCode = getErrorCode(nested);
+      if (nestedCode && DB_CONNECTIVITY_CODES.has(nestedCode)) return true;
+    }
+  }
+
+  if (cause && hasConnectivityCause(cause)) return true;
+  return false;
+}
+
 export function errorHandler(err: Error, req: Request, res: Response, _next: NextFunction) {
   if (res.headersSent) return _next(err);
 
@@ -51,7 +83,12 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
 
   // ── Database connection errors ─────────────────────────────────────────────
 
-  if (err.message.includes('ECONNREFUSED') || err.message.includes('connection timeout')) {
+  if (
+    err.message.includes('ECONNREFUSED') ||
+    err.message.includes('connection timeout') ||
+    err.message.includes('ETIMEDOUT') ||
+    hasConnectivityCause(err)
+  ) {
     console.error(`[server] 503 ${method} ${path} — DB connection error:`, err.message);
     res.status(503).json({
       error: 'Service temporarily unavailable. Please try again.',

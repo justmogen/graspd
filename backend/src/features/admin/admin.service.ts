@@ -2,17 +2,19 @@ import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs/promises';
 import os from 'os';
-import { eq, desc, and, lt, or, type SQL } from 'drizzle-orm';
+import { eq, desc, and, lt, or, sql, inArray, type SQL } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import {
   curriculumDocuments,
   curriculumChunks,
+  syntheticQaPairs,
   curriculumSubjects,
   curriculumTopics,
   curriculumTopicSubtopics,
 } from '../../db/schema.ts';
 import { uploadPdf, downloadPdf, supabase, PDF_BUCKET } from '../../lib/supabase.ts';
 import { AppError } from '../../lib/AppError.ts';
+import { ttlCache } from '../../lib/ttl-cache.ts';
 import { ingestSingleDocument } from '../rag/ingestDocument.ts';
 
 interface UploadBody {
@@ -49,6 +51,13 @@ interface ListDocumentsQuery {
   cursor?: string | undefined;
 }
 
+interface ListDocumentsResult {
+  documents: typeof curriculumDocuments.$inferSelect[];
+  totalCount: number;
+  totalBytes: number;
+  nextCursor: string | null;
+}
+
 interface RetryBody {
   skipQa?: boolean | 'true' | 'false' | undefined;
 }
@@ -83,6 +92,13 @@ interface ListTopicsQuery {
   subjectId?: string | undefined;
   grade?: number | undefined;
   includeInactive?: boolean | 'true' | 'false' | undefined;
+}
+
+const TAXONOMY_TTL_MS = 30_000;
+const TAXONOMY_CACHE_PREFIX = 'taxonomy:';
+
+function invalidateTaxonomyCache(): void {
+  ttlCache.deleteByPrefix(TAXONOMY_CACHE_PREFIX);
 }
 
 // ─── Upload + Ingest
@@ -155,11 +171,12 @@ export async function uploadDocument(
       contentType: body.contentType,
       title,
       storagePath,
+      fileSizeBytes: fileBuffer.byteLength,
       pipelineStep: 'queued',
     })
     .returning({ id: curriculumDocuments.id });
 
-  if (!doc) throw new Error('Failed to create document record');
+  if (!doc) throw AppError.pipeline('Failed to create document record');
 
   // 4. Write to temp then fire-and-forget ingestion
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'graspd-'));
@@ -184,7 +201,7 @@ export async function uploadDocument(
 
 // ─── List documents ──────────────────────────────────────────────────────────
 
-export async function listDocuments(q: ListDocumentsQuery) {
+export async function listDocuments(q: ListDocumentsQuery): Promise<ListDocumentsResult> {
   const conditions: SQL[] = [];
 
   if (q.grade !== undefined) conditions.push(eq(curriculumDocuments.grade, q.grade));
@@ -228,11 +245,21 @@ export async function listDocuments(q: ListDocumentsQuery) {
     .orderBy(desc(curriculumDocuments.updatedAt), desc(curriculumDocuments.id))
     .limit(limit);
 
+  const [totalsRow] = await db
+    .select({
+      totalCount: sql<number>`count(*)`,
+      totalBytes: sql<number>`coalesce(sum(${curriculumDocuments.fileSizeBytes}), 0)`,
+    })
+    .from(curriculumDocuments)
+    .where(where);
+
   const nextCursor =
     documents.length === limit ? (documents[documents.length - 1]?.id ?? null) : null;
 
   return {
     documents,
+    totalCount: Number(totalsRow?.totalCount ?? 0),
+    totalBytes: Number(totalsRow?.totalBytes ?? 0),
     nextCursor,
   };
 }
@@ -249,12 +276,18 @@ export async function createSubject(body: CreateSubjectBody) {
     })
     .returning();
 
+  invalidateTaxonomyCache();
+
   return row;
 }
 
 export async function listSubjects() {
-  return db.query.curriculumSubjects.findMany({
-    orderBy: (subjects, { asc: qAsc }) => [qAsc(subjects.sortOrder), qAsc(subjects.name)],
+  const cacheKey = `${TAXONOMY_CACHE_PREFIX}subjects`;
+
+  return ttlCache.getOrSet(cacheKey, TAXONOMY_TTL_MS, async () => {
+    return db.query.curriculumSubjects.findMany({
+      orderBy: (subjects, { asc: qAsc }) => [qAsc(subjects.sortOrder), qAsc(subjects.name)],
+    });
   });
 }
 
@@ -272,6 +305,7 @@ export async function updateSubject(id: string, body: UpdateSubjectBody) {
     .returning();
 
   if (!row) throw AppError.notFound('Subject not found.');
+  invalidateTaxonomyCache();
   return row;
 }
 
@@ -292,6 +326,8 @@ export async function createTopic(body: CreateTopicBody) {
     })
     .returning();
 
+  invalidateTaxonomyCache();
+
   return row;
 }
 
@@ -304,9 +340,13 @@ export async function listTopics(q: ListTopicsQuery) {
 
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-  return db.query.curriculumTopics.findMany({
-    where,
-    orderBy: (topics, { asc: qAsc }) => [qAsc(topics.sortOrder), qAsc(topics.name)],
+  const cacheKey = `${TAXONOMY_CACHE_PREFIX}topics:${q.subjectId ?? 'any'}:${q.grade ?? 'any'}:${includeInactive ? 'all' : 'active'}`;
+
+  return ttlCache.getOrSet(cacheKey, TAXONOMY_TTL_MS, async () => {
+    return db.query.curriculumTopics.findMany({
+      where,
+      orderBy: (topics, { asc: qAsc }) => [qAsc(topics.sortOrder), qAsc(topics.name)],
+    });
   });
 }
 
@@ -324,13 +364,18 @@ export async function updateTopic(id: string, body: UpdateTopicBody) {
     .returning();
 
   if (!row) throw AppError.notFound('Topic not found.');
+  invalidateTaxonomyCache();
   return row;
 }
 
 export async function listDerivedSubtopics(topicId: string) {
-  return db.query.curriculumTopicSubtopics.findMany({
-    where: eq(curriculumTopicSubtopics.topicId, topicId),
-    orderBy: (subtopics, { asc: qAsc }) => [qAsc(subtopics.normalizedLabel)],
+  const cacheKey = `${TAXONOMY_CACHE_PREFIX}subtopics:${topicId}`;
+
+  return ttlCache.getOrSet(cacheKey, TAXONOMY_TTL_MS, async () => {
+    return db.query.curriculumTopicSubtopics.findMany({
+      where: eq(curriculumTopicSubtopics.topicId, topicId),
+      orderBy: (subtopics, { asc: qAsc }) => [qAsc(subtopics.normalizedLabel)],
+    });
   });
 }
 
@@ -363,8 +408,32 @@ export async function retryDocument(id: string, opts: RetryBody) {
     })
     .where(eq(curriculumDocuments.id, id));
 
-  // Delete old chunks (cascade will handle QA pairs)
-  await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, id));
+  // Delete old chunks before retry. Use FK-fallback for legacy schema states.
+  try {
+    await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, id));
+  } catch (err) {
+    const cause = err instanceof Error && err.cause instanceof Error ? err.cause : err;
+    const pgErr = cause as Record<string, string | undefined>;
+    if (pgErr['code'] === '23503') {
+      const chunkRows = await db
+        .select({ id: curriculumChunks.id })
+        .from(curriculumChunks)
+        .where(eq(curriculumChunks.documentId, id));
+
+      if (chunkRows.length > 0) {
+        await db
+          .delete(syntheticQaPairs)
+          .where(inArray(syntheticQaPairs.chunkId, chunkRows.map((row) => row.id)));
+      }
+
+      await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, id));
+    } else {
+      const rootMsg = pgErr['message'] ?? 'Unknown DB error while clearing chunks';
+      const detail = pgErr['detail'] ? ` — ${pgErr['detail']}` : '';
+      const hint = pgErr['hint'] ? ` (hint: ${pgErr['hint']})` : '';
+      throw AppError.pipeline(`Retry cleanup failed: ${rootMsg}${detail}${hint}`);
+    }
+  }
 
   // Resolve file path (download from storage or use local)
   let absolutePath: string;

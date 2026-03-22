@@ -13,13 +13,30 @@ export interface Session {
   userId: string;
   mode: 'deep_dive' | 'quickfire';
   grade: number;
-  subject: string;
+  subjectId: string;
+  topicId: string;
+  subtopicId: string | null;
   title: string | null;
-  activeSubStrandId: string | null;
-  activeSubStrandLabel: string | null;
   endedAt: string | null;
   createdAt: string;
   updatedAt: string;
+
+  // Legacy aliases kept for backwards compatibility across features.
+  subject: string;
+  activeSubStrandId: string | null;
+  activeSubStrandLabel: string | null;
+}
+
+type RawSession = Omit<Session, 'subject' | 'activeSubStrandId' | 'activeSubStrandLabel'>;
+
+function normalizeSession(session: RawSession): Session {
+  const legacy = session as Partial<Pick<Session, 'subject' | 'activeSubStrandId' | 'activeSubStrandLabel'>>;
+  return {
+    ...session,
+    subject: legacy.subject ?? session.subjectId,
+    activeSubStrandId: legacy.activeSubStrandId ?? session.subtopicId,
+    activeSubStrandLabel: legacy.activeSubStrandLabel ?? null,
+  };
 }
 
 // ─── API calls ────────────────────────────────────────────────────────────────
@@ -27,12 +44,11 @@ export interface Session {
 /** Create a new session. */
 export async function createSession(payload: {
   mode: 'deep_dive' | 'quickfire';
-  subject: string;
-  subStrandId?: string;
-  subStrandLabel?: string;
+  subjectId: string;
+  topicId: string;
 }): Promise<Session> {
-  const { data } = await api.post<Session>('/sessions', payload);
-  return data;
+  const { data } = await api.post<RawSession>('/sessions', payload);
+  return normalizeSession(data);
 }
 
 /** GET /api/sessions — list the authenticated user's sessions, newest first. */
@@ -40,8 +56,8 @@ export async function listSessions(params?: {
   limit?: number;
   cursor?: string;
 }): Promise<Session[]> {
-  const { data } = await api.get<Session[]>('/sessions', { params });
-  return data ?? [];
+  const { data } = await api.get<RawSession[]>('/sessions', { params });
+  return (data ?? []).map(normalizeSession);
 }
 
 /** GET /api/sessions/:id/messages — fetch conversation messages for a session. */

@@ -12,6 +12,7 @@ const CHAR_SOFT_LIMIT = 500;
 interface ChatInputProps {
   onSend: (message: string) => void;
   isLoading?: boolean;
+  isDisabled?: boolean;
   /** When true, the input is muted and non-interactive (session ended) */
   isEnded?: boolean;
   /** Whether voice mode overlay is currently active */
@@ -20,16 +21,20 @@ interface ChatInputProps {
   onVoiceModeToggle?: () => void;
   /** Called when the stop button is pressed during streaming */
   onStop?: () => void;
+  /** Whether specific context is currently enabled */
+  contextEnabled?: boolean;
   className?: string;
 }
 
 export function ChatInput({
   onSend,
   isLoading = false,
+  isDisabled = false,
   isEnded = false,
   voiceMode = false,
   onVoiceModeToggle,
   onStop,
+  contextEnabled = true,
   className,
 }: ChatInputProps) {
   const [value, setValue] = useState('');
@@ -78,7 +83,7 @@ export function ChatInput({
     }
   };
 
-  const disabled = isLoading || isEnded;
+  const disabled = isLoading || isEnded || isDisabled;
   const canSend = value.trim().length > 0 && !disabled;
   const charCount = value.length;
   const isOverSoftLimit = charCount > CHAR_SOFT_LIMIT;
@@ -86,10 +91,11 @@ export function ChatInput({
   return (
     <div
       className={cn(
-        'absolute bottom-3 sm:bottom-6 left-1/2 w-[96%] sm:w-[94%] max-w-[800px] -translate-x-1/2',
+        'absolute bottom-0 left-0 right-0 z-40 px-5 sm:px-8 pb-5 sm:pb-8 pt-2 bg-linear-to-t from-background via-background to-transparent',
         className,
       )}
     >
+      <div className="max-w-4xl mx-auto w-full">
       <div
         className={cn(
           'relative flex flex-col rounded-[24px] sm:rounded-[32px] overflow-hidden',
@@ -119,7 +125,7 @@ export function ChatInput({
               onKeyDown={handleKeyDown}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
-              placeholder="Message your AI tutor..."
+              placeholder={contextEnabled ? "Ask about this topic..." : "Ask your AI tutor anything..."}
               disabled={disabled}
               rows={1}
               className={cn(
@@ -168,7 +174,7 @@ export function ChatInput({
                 )}
                 aria-label="Send message"
               >
-                <Send className="w-4 h-4 sm:w-[18px] sm:h-[18px] ml-0.5" strokeWidth={2.5} />
+                <Send className="w-4 h-4 sm:w-4.5 sm:h-4.5 ml-0.5" strokeWidth={2.5} />
               </button>
             ) : isLoading && onStop ? (
               /* Stop streaming button */
@@ -184,7 +190,7 @@ export function ChatInput({
                 aria-label="Stop streaming"
                 title="Stop generating"
               >
-                <StopCircle className="w-5 h-5 sm:w-[22px] sm:h-[22px]" strokeWidth={2} />
+                <StopCircle className="w-5 h-5 sm:w-5.5 sm:h-5.5" strokeWidth={2} />
               </button>
             ) : (
               <button
@@ -203,9 +209,9 @@ export function ChatInput({
                 title={voiceMode ? 'Exit voice mode' : 'Switch to voice mode'}
               >
                 {voiceMode ? (
-                  <MicOff className="w-4 h-4 sm:w-[18px] sm:h-[18px]" strokeWidth={2.5} />
+                  <MicOff className="w-4 h-4 sm:w-4.5 sm:h-4.5" strokeWidth={2.5} />
                 ) : (
-                  <Mic className="w-4 h-4 sm:w-[18px] sm:h-[18px]" strokeWidth={2.5} />
+                  <Mic className="w-4 h-4 sm:w-4.5 sm:h-4.5" strokeWidth={2.5} />
                 )}
               </button>
             )}
@@ -213,5 +219,7 @@ export function ChatInput({
         </div>
       </div>
     </div>
+    </div>
+    
   );
 }

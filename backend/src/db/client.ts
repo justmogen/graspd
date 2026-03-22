@@ -9,6 +9,7 @@
  */
 
 import 'dotenv/config';
+import dns from 'node:dns';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as contentSchema from './schema.ts';
@@ -31,6 +32,10 @@ const schema = {
 if (!process.env.DATABASE_URL) {
   throw new Error('[db/] DATABASE_URL environment variable is not set.');
 }
+
+// Keep resolver behavior stable even when the process is not started with
+// --dns-result-order=ipv4first.
+dns.setDefaultResultOrder('ipv4first');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,

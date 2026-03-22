@@ -7,9 +7,9 @@
 
 import { embedMany } from 'ai';
 import { embeddingModel } from './models.ts';
-import { eq, type InferInsertModel } from 'drizzle-orm';
+import { eq, inArray, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.ts';
-import { curriculumChunks, curriculumDocuments } from '../../db/schema.ts';
+import { curriculumChunks, curriculumDocuments, syntheticQaPairs } from '../../db/schema.ts';
 import type { TextChunk } from './pdfChunker.ts';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -93,6 +93,43 @@ async function insertBatches(rows: ChunkInsert[]): Promise<void> {
   }
 }
 
+async function purgeDocumentChunks(documentId: string): Promise<void> {
+  try {
+    await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, documentId));
+    return;
+  } catch (err) {
+    const cause = err instanceof Error && err.cause instanceof Error ? err.cause : err;
+    const pgErr = cause as Record<string, string | undefined>;
+    const code = pgErr['code'] ?? '';
+
+    // Fallback for legacy FK setups where QA rows may still block chunk deletion.
+    if (code === '23503') {
+      const chunkIds = await db
+        .select({ id: curriculumChunks.id })
+        .from(curriculumChunks)
+        .where(eq(curriculumChunks.documentId, documentId));
+
+      if (chunkIds.length > 0) {
+        await db
+          .delete(syntheticQaPairs)
+          .where(inArray(syntheticQaPairs.chunkId, chunkIds.map((row) => row.id)));
+      }
+
+      await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, documentId));
+      return;
+    }
+
+    const rootMsg = pgErr['message'] ?? 'Unknown DB error';
+    const detail = pgErr['detail'] ? ` — ${pgErr['detail']}` : '';
+    const hint = pgErr['hint'] ? ` (hint: ${pgErr['hint']})` : '';
+    const enriched = new Error(
+      `[embedder] Failed to clear existing chunks for doc ${documentId}: ${rootMsg}${detail}${hint}`,
+    );
+    enriched.cause = cause;
+    throw enriched;
+  }
+}
+
 export interface EmbedResult {
   documentId: string;
   textChunksWritten: number;
@@ -106,7 +143,7 @@ export async function embedAndStoreChunks(
   meta: DocMeta,
   textChunks: TextChunk[],
 ): Promise<EmbedResult> {
-  await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, documentId));
+  await purgeDocumentChunks(documentId);
 
   let textWritten = 0;
 

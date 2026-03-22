@@ -49,7 +49,7 @@ export default function AuthPage() {
       void navigate({ to: '/dashboard' });
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
-        void navigate({ to: '/onBoardingForm', params: {} });
+        void navigate({ to: '/onBoardingForm' });
       } else {
         // Unknown error — reset flag so user can retry
         navigatedRef.current = false;

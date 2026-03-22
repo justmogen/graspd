@@ -32,8 +32,11 @@ const messageCache = new Map<string, ChatMessage[]>();
 let activeAbortController: AbortController | null = null;
 
 interface TutoringState {
-  subject: string;
+  subjectId: string;
   mode: 'deep_dive' | 'quickfire';
+  contextEnabled: boolean;
+  activeTopicId: string | null;
+  activeTopicLabel: string | null;
   activeStrandLabel: string | null;
   activeSubStrandId: string | null;
   activeSubStrandLabel: string | null;
@@ -46,11 +49,18 @@ interface TutoringState {
   voiceMode: boolean;
 
   setMode: (mode: 'deep_dive' | 'quickfire') => void;
+  setContextEnabled: (enabled: boolean) => void;
   setSessionId: (id: string | null) => void;
   toggleVoiceMode: () => void;
   restoreSession: (id: string) => Promise<void>;
   selectSubject: (subjectId: string) => void;
-  selectTopic: (subStrandId: string, subStrandLabel: string, strandLabel: string) => void;
+  selectTopic: (
+    subStrandId: string,
+    subStrandLabel: string,
+    topicId: string,
+    topicLabel: string,
+    forceReset?: boolean,
+  ) => void;
   sendMessage: (text: string) => Promise<void>;
   editAndResendMessage: (messageId: string, newText: string) => Promise<void>;
   stopStreaming: () => void;
@@ -61,18 +71,15 @@ function nextId(): string {
   return `msg-${Date.now()}-${++msgCounter}`;
 }
 
-function cleanLabel(label: string): string {
-  return label
-    .replace(/\s*\(\d+\s+lessons?\)/i, '')
-    .replace(/^\d+\.\d+\s+/, '')
-    .trim();
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function getInitialSubject(): string {
+function getInitialSubjectId(): string {
   try {
-    return new URLSearchParams(window.location.search).get('subject') ?? 'mathematics';
+    return new URLSearchParams(window.location.search).get('subject') ?? '';
   } catch {
-    return 'mathematics';
+    return '';
   }
 }
 
@@ -102,8 +109,11 @@ function getSessionFromCache(sessionId: string): Session | null {
 }
 
 export const useTutoringStore = create<TutoringState>((set, get) => ({
-  subject: getInitialSubject(),
+  subjectId: getInitialSubjectId(),
   mode: getInitialMode(),
+  contextEnabled: true,
+  activeTopicId: null,
+  activeTopicLabel: null,
   activeStrandLabel: null,
   activeSubStrandId: null,
   activeSubStrandLabel: null,
@@ -116,6 +126,7 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   voiceMode: false,
 
   setMode: (mode) => set({ mode }),
+  setContextEnabled: (enabled) => set({ contextEnabled: enabled }),
   setSessionId: (id) => set({ sessionId: id }),
   toggleVoiceMode: () => set((state) => ({ voiceMode: !state.voiceMode })),
 
@@ -138,9 +149,12 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     const meta = getSessionFromCache(id);
     const metaPatch: Partial<TutoringState> = {};
     if (meta) {
-      metaPatch.subject = meta.subject;
-      metaPatch.activeSubStrandId = meta.activeSubStrandId;
-      metaPatch.activeSubStrandLabel = meta.activeSubStrandLabel;
+      metaPatch.subjectId = meta.subjectId;
+      metaPatch.activeTopicId = meta.topicId;
+      metaPatch.activeSubStrandId = meta.subtopicId ?? meta.topicId;
+      metaPatch.activeTopicLabel = null;
+      metaPatch.activeStrandLabel = null;
+      metaPatch.activeSubStrandLabel = null;
     }
 
     const cached = messageCache.get(id);
@@ -164,7 +178,9 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
 
   selectSubject: (subjectId: string) => {
     set({
-      subject: subjectId,
+      subjectId,
+      activeTopicId: null,
+      activeTopicLabel: null,
       activeStrandLabel: null,
       activeSubStrandId: null,
       activeSubStrandLabel: null,
@@ -175,40 +191,20 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     });
   },
 
-  /* ─── Sub-strand topic selection ──────────────────────────────────────── */
+  /* ─── Topic selection for new-session entrance setup ─────────────────── */
 
-  selectTopic: (subStrandId, subStrandLabel, strandLabel) => {
+  selectTopic: (subStrandId, subStrandLabel, topicId, topicLabel, forceReset = false) => {
     const { activeSubStrandId } = get();
-    if (subStrandId === activeSubStrandId) return;
-
-    const title = cleanLabel(subStrandLabel);
-    const firstName = useUserStore.getState().firstName;
-    const nameGreet = firstName ? `${firstName}, l` : 'L';
-
-    const welcomeMsg: ChatMessage = {
-      id: nextId(),
-      role: 'assistant',
-      content: [
-        `**${title}**`,
-        '',
-        `${nameGreet}et\u2019s work through this together. I\u2019ll guide you step by step \u2014 but the best learning happens when *you* ask questions.`,
-        '',
-        'Try:',
-        '- **\u201cExplain this to me\u201d** \u2014 I\u2019ll break it down simply',
-        '- **\u201cGive me practice questions\u201d** \u2014 hands-on learning',
-        '- **\u201cQuiz me\u201d** \u2014 test your understanding',
-        '',
-        'What would you like to start with?',
-      ].join('\n'),
-      createdAt: Date.now(),
-    };
+    if (subStrandId === activeSubStrandId && !forceReset) return;
 
     set({
-      activeStrandLabel: strandLabel,
+      activeTopicId: topicId,
+      activeTopicLabel: topicLabel,
+      activeStrandLabel: topicLabel,
       activeSubStrandId: subStrandId,
       activeSubStrandLabel: subStrandLabel,
       sessionId: null,
-      messages: [welcomeMsg],
+      messages: [],
       isStreaming: false,
       sessionStartedAt: new Date(),
     });
@@ -217,8 +213,12 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   /* ─── Send message (JIT session creation + AbortController) ──────────── */
 
   sendMessage: async (text) => {
-    const { subject, messages, activeStrandLabel, sessionId } = get();
+    const { subjectId, activeTopicId, contextEnabled, messages, sessionId } = get();
     const grade = useUserStore.getState().grade ?? 7;
+
+    if (!subjectId || !activeTopicId) {
+      return;
+    }
 
     const userMsg: ChatMessage = {
       id: nextId(),
@@ -239,12 +239,11 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     let activeSessionId = sessionId;
     if (!activeSessionId) {
       try {
-        const { activeSubStrandId, activeSubStrandLabel, mode } = get();
+        const { mode } = get();
         const newSession = await createSession({
           mode,
-          subject,
-          subStrandId: activeSubStrandId ?? undefined,
-          subStrandLabel: activeSubStrandLabel ?? undefined,
+          subjectId,
+          topicId: activeTopicId,
         });
         activeSessionId = newSession.id;
         set({ sessionId: activeSessionId });
@@ -269,10 +268,10 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       {
         query: text,
         grade,
-        subject,
+        subjectId,
+        topicId: contextEnabled ? activeTopicId : undefined,
         history: history.slice(0, -1),
         sessionId: activeSessionId ?? undefined,
-        strandLabel: activeStrandLabel ?? undefined,
       },
       {
         onToken: (chunk) =>
@@ -315,12 +314,14 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     const idx = messages.findIndex((m) => m.id === messageId);
     if (idx === -1) return;
 
-    // 2. Clear subsequent DB messages
-    try {
-      await truncateMessages(sessionId, messageId);
-    } catch (err) {
-      console.error('Failed to truncate session messages', err);
-      // We can optionally return here if it strictly fails, but we want to allow optimistic updates.
+    // 2. Clear subsequent DB messages only when the message id is a persisted UUID.
+    if (isUuid(messageId)) {
+      try {
+        await truncateMessages(sessionId, messageId);
+      } catch (err) {
+        console.error('Failed to truncate session messages', err);
+        // Continue with optimistic local branch even if backend truncation fails.
+      }
     }
 
     // 3. Truncate local state

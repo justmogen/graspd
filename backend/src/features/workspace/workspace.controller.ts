@@ -6,6 +6,7 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import { getAuth } from '../../middleware/requireAuth.ts';
+import { sendValidationError } from '../../lib/validation-error.ts';
 import { CreateWorkspaceSchema, UpdateWorkspaceSchema } from './workspace.schema.ts';
 import * as service from './workspace.service.ts';
 import { AppError } from '../../lib/AppError.ts';
@@ -52,10 +53,7 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = CreateWorkspaceSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({
-        error: 'Invalid workspace data',
-        details: parsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, parsed.error, 'Invalid workspace data');
       return;
     }
 
@@ -113,10 +111,7 @@ export async function update(req: Request<{ id: string }>, res: Response, next: 
   try {
     const parsed = UpdateWorkspaceSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({
-        error: 'Invalid workspace data',
-        details: parsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, parsed.error, 'Invalid workspace data');
       return;
     }
 
