@@ -10,7 +10,6 @@ import {
   syntheticQaPairs,
   curriculumSubjects,
   curriculumTopics,
-  curriculumTopicSubtopics,
 } from '../../db/schema.ts';
 import { uploadPdf, downloadPdf, supabase, PDF_BUCKET } from '../../lib/supabase.ts';
 import { AppError } from '../../lib/AppError.ts';
@@ -52,7 +51,7 @@ interface ListDocumentsQuery {
 }
 
 interface ListDocumentsResult {
-  documents: typeof curriculumDocuments.$inferSelect[];
+  documents: (typeof curriculumDocuments.$inferSelect)[];
   totalCount: number;
   totalBytes: number;
   nextCursor: string | null;
@@ -368,17 +367,6 @@ export async function updateTopic(id: string, body: UpdateTopicBody) {
   return row;
 }
 
-export async function listDerivedSubtopics(topicId: string) {
-  const cacheKey = `${TAXONOMY_CACHE_PREFIX}subtopics:${topicId}`;
-
-  return ttlCache.getOrSet(cacheKey, TAXONOMY_TTL_MS, async () => {
-    return db.query.curriculumTopicSubtopics.findMany({
-      where: eq(curriculumTopicSubtopics.topicId, topicId),
-      orderBy: (subtopics, { asc: qAsc }) => [qAsc(subtopics.normalizedLabel)],
-    });
-  });
-}
-
 // ─── Get single document
 export async function getDocumentById(id: string) {
   const doc = await db.query.curriculumDocuments.findFirst({
@@ -421,9 +409,12 @@ export async function retryDocument(id: string, opts: RetryBody) {
         .where(eq(curriculumChunks.documentId, id));
 
       if (chunkRows.length > 0) {
-        await db
-          .delete(syntheticQaPairs)
-          .where(inArray(syntheticQaPairs.chunkId, chunkRows.map((row) => row.id)));
+        await db.delete(syntheticQaPairs).where(
+          inArray(
+            syntheticQaPairs.chunkId,
+            chunkRows.map((row) => row.id),
+          ),
+        );
       }
 
       await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, id));

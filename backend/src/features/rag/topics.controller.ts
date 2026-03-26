@@ -1,5 +1,5 @@
 /**
- * topics.controller.ts — Returns taxonomy topics + derived subtopics for
+ * topics.controller.ts — Returns taxonomy subjects/topics for
  * a given grade + subjectId.
  *
  * GET /api/rag/topics?grade=7&subjectId=<uuid>
@@ -8,7 +8,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import db from '../../db/client.ts';
-import { curriculumSubjects, curriculumTopics, curriculumTopicSubtopics } from '../../db/schema.ts';
+import { curriculumSubjects, curriculumTopics } from '../../db/schema.ts';
 import { eq, and, asc } from 'drizzle-orm';
 import { ttlCache } from '../../lib/ttl-cache.ts';
 import { sendValidationError } from '../../lib/validation-error.ts';
@@ -54,15 +54,8 @@ export async function getTaxonomy(req: Request, res: Response, next: NextFunctio
           topicName: curriculumTopics.name,
           topicSortOrder: curriculumTopics.sortOrder,
           topicIsActive: curriculumTopics.isActive,
-          subtopicId: curriculumTopicSubtopics.id,
-          subtopicName: curriculumTopicSubtopics.name,
-          subtopicNormalizedLabel: curriculumTopicSubtopics.normalizedLabel,
         })
         .from(curriculumTopics)
-        .leftJoin(
-          curriculumTopicSubtopics,
-          eq(curriculumTopicSubtopics.topicId, curriculumTopics.id),
-        )
         .where(
           and(
             eq(curriculumTopics.grade, grade),
@@ -73,7 +66,6 @@ export async function getTaxonomy(req: Request, res: Response, next: NextFunctio
           asc(curriculumTopics.subjectId),
           asc(curriculumTopics.sortOrder),
           asc(curriculumTopics.name),
-          asc(curriculumTopicSubtopics.normalizedLabel),
         );
 
       const topicsBySubject = new Map<
@@ -85,7 +77,6 @@ export async function getTaxonomy(req: Request, res: Response, next: NextFunctio
             name: string;
             sortOrder: number;
             isActive: boolean;
-            subtopics: Array<{ id: string; name: string; normalizedLabel: string }>;
           }
         >
       >();
@@ -102,15 +93,6 @@ export async function getTaxonomy(req: Request, res: Response, next: NextFunctio
             name: row.topicName,
             sortOrder: row.topicSortOrder,
             isActive: row.topicIsActive,
-            subtopics: [],
-          });
-        }
-
-        if (row.subtopicId && row.subtopicName && row.subtopicNormalizedLabel) {
-          topicMap.get(row.topicId)!.subtopics.push({
-            id: row.subtopicId,
-            name: row.subtopicName,
-            normalizedLabel: row.subtopicNormalizedLabel,
           });
         }
       }
@@ -177,15 +159,8 @@ export async function getTopics(req: Request, res: Response, next: NextFunction)
           topicName: curriculumTopics.name,
           topicSortOrder: curriculumTopics.sortOrder,
           topicIsActive: curriculumTopics.isActive,
-          subtopicId: curriculumTopicSubtopics.id,
-          subtopicName: curriculumTopicSubtopics.name,
-          subtopicNormalizedLabel: curriculumTopicSubtopics.normalizedLabel,
         })
         .from(curriculumTopics)
-        .leftJoin(
-          curriculumTopicSubtopics,
-          eq(curriculumTopicSubtopics.topicId, curriculumTopics.id),
-        )
         .where(
           and(
             eq(curriculumTopics.grade, grade),
@@ -193,11 +168,7 @@ export async function getTopics(req: Request, res: Response, next: NextFunction)
             ...(includeInactive ? [] : [eq(curriculumTopics.isActive, true)]),
           ),
         )
-        .orderBy(
-          asc(curriculumTopics.sortOrder),
-          asc(curriculumTopics.name),
-          asc(curriculumTopicSubtopics.normalizedLabel),
-        );
+        .orderBy(asc(curriculumTopics.sortOrder), asc(curriculumTopics.name));
 
       const topicMap = new Map<
         string,
@@ -206,7 +177,6 @@ export async function getTopics(req: Request, res: Response, next: NextFunction)
           name: string;
           sortOrder: number;
           isActive: boolean;
-          subtopics: Array<{ id: string; name: string; normalizedLabel: string }>;
         }
       >();
 
@@ -217,15 +187,6 @@ export async function getTopics(req: Request, res: Response, next: NextFunction)
             name: row.topicName,
             sortOrder: row.topicSortOrder,
             isActive: row.topicIsActive,
-            subtopics: [],
-          });
-        }
-
-        if (row.subtopicId && row.subtopicName && row.subtopicNormalizedLabel) {
-          topicMap.get(row.topicId)!.subtopics.push({
-            id: row.subtopicId,
-            name: row.subtopicName,
-            normalizedLabel: row.subtopicNormalizedLabel,
           });
         }
       }

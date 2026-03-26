@@ -75,22 +75,6 @@ export const curriculumTopics = pgTable(
   ],
 ).enableRLS();
 
-// Parser-derived subtopic catalog discovered from uploaded topic files.
-export const curriculumTopicSubtopics = pgTable(
-  'curriculum_topic_subtopics',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    topicId: uuid('topic_id')
-      .notNull()
-      .references(() => curriculumTopics.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(),
-    normalizedLabel: text('normalized_label').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('idx_curriculum_topic_subtopics_topic').on(t.topicId)],
-).enableRLS();
-
 // Metadata is provided at upload time (grade, subject, contentType, etc.).
 export const curriculumDocuments = pgTable(
   'curriculum_documents',

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import {
-  useAdminDerivedSubtopics,
   useAdminSubjects,
   useAdminTopics,
   useCreateSubject,
@@ -71,9 +70,6 @@ export function useUploadDashboardController() {
   });
   const topics = useMemo(() => topicsData ?? [], [topicsData]);
 
-  const { data: derivedSubtopicsData } = useAdminDerivedSubtopics(uploadForm.topicId);
-  const derivedSubtopics = useMemo(() => derivedSubtopicsData ?? [], [derivedSubtopicsData]);
-
   useEffect(() => {
     if (subjects.length > 0) {
       applySubjectDefault(subjects);
@@ -93,17 +89,18 @@ export function useUploadDashboardController() {
   const [taxonomyMessage, setTaxonomyMessage] = useState<string | null>(null);
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
 
-  const { data: docsData, isPending: isDocsPending, isError: isDocsError } = useDocumentsWithCursor(
-    pagination.currentCursor,
-    {
-      grade: documentFilters.grade,
-      subjectId: documentFilters.subjectId,
-      topicId: documentFilters.topicId,
-      contentType: documentFilters.contentType,
-      pipelineStep: documentFilters.pipelineStep,
-      limit: documentFilters.limit,
-    },
-  );
+  const {
+    data: docsData,
+    isPending: isDocsPending,
+    isError: isDocsError,
+  } = useDocumentsWithCursor(pagination.currentCursor, {
+    grade: documentFilters.grade,
+    subjectId: documentFilters.subjectId,
+    topicId: documentFilters.topicId,
+    contentType: documentFilters.contentType,
+    pipelineStep: documentFilters.pipelineStep,
+    limit: documentFilters.limit,
+  });
 
   const selectedDocument = useDocument(selectedDocumentId);
 
@@ -111,7 +108,8 @@ export function useUploadDashboardController() {
   const { activeQueue, totalChunks, completedInView } = useMemo(() => {
     const docs = docsData?.documents ?? [];
     return {
-      activeQueue: docs.filter((d) => d.pipelineStep !== 'done' && d.pipelineStep !== 'failed').length,
+      activeQueue: docs.filter((d) => d.pipelineStep !== 'done' && d.pipelineStep !== 'failed')
+        .length,
       totalChunks: docs.reduce((sum, d) => sum + (d.chunkCount ?? 0), 0),
       completedInView: docs.filter((d) => d.pipelineStep === 'done').length,
     };
@@ -153,7 +151,10 @@ export function useUploadDashboardController() {
     if (!selectedFile) return;
     const metadata = toUploadMetadata();
     if (!metadata) return;
-    ingestMutation.mutate({ file: selectedFile, metadata }, { onSuccess: () => setSelectedFile(null) });
+    ingestMutation.mutate(
+      { file: selectedFile, metadata },
+      { onSuccess: () => setSelectedFile(null) },
+    );
   }, [ingestMutation, selectedFile, toUploadMetadata]);
 
   const handlePipelineRetry = useCallback(() => {
@@ -289,7 +290,10 @@ export function useUploadDashboardController() {
     }
   }, [createTopicMutation, newTopicName, setUploadTopicId, uploadForm.grade, uploadForm.subjectId]);
 
-  const subjectOptions = useMemo(() => subjects.map((s) => ({ label: s.name, value: s.id })), [subjects]);
+  const subjectOptions = useMemo(
+    () => subjects.map((s) => ({ label: s.name, value: s.id })),
+    [subjects],
+  );
   const topicOptions = useMemo(() => topics.map((t) => ({ label: t.name, value: t.id })), [topics]);
   const pipelineFilterOptions = useMemo<ReadonlyArray<PipelineFilterOption>>(
     () => PIPELINE_FILTER_OPTIONS,
@@ -310,7 +314,6 @@ export function useUploadDashboardController() {
   return {
     uploadForm,
     selectedFile,
-    derivedSubtopics,
     isUploading,
     isRetrying,
     isDeleting,

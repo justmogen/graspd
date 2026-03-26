@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { cn } from '@/lib/cn';
-import { ProfileDropdownButton } from './profile-dropdown-button';
+import { cn } from '../../lib/cn';
+import { useProfile } from '../../features/profile/hooks/useProfile';
+import { ProfileSlideOver } from '../../features/profile/components/profile-slide-over';
 
 export function NavBar({ title }: { title?: string }) {
   return (
@@ -11,7 +13,7 @@ export function NavBar({ title }: { title?: string }) {
       {/* 2026 Glassmorphic Header */}
       <header
         className={cn(
-          'fixed inset-x-0 top-0 z-50 flex h-19 items-center justify-between',
+          'fixed top-0 left-0 right-0 z-50 flex h-19 items-center justify-between lg:left-16',
           'bg-transparent px-6 backdrop-blur-2xl backdrop-saturate-[1.2]',
           'border-b border-border/40 shadow-[0_1px_2px_rgba(0,0,0,0.02)]',
           'transition-all duration-500 ease-out',
@@ -19,9 +21,9 @@ export function NavBar({ title }: { title?: string }) {
       >
         {/* Left: Brand Identity */}
         <Link
-          to="/dashboard"
+          to="/tutoring"
           className="group flex items-center gap-3 rounded-xl outline-none transition-all focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4"
-          aria-label="Back to dashboard"
+          aria-label="Back to tutoring"
         >
           <div
             className={cn(
@@ -65,6 +67,43 @@ export function NavBar({ title }: { title?: string }) {
           />
         </div>
       </header>
+    </>
+  );
+}
+
+function ProfileDropdownButton({
+  size = 'md',
+  className,
+}: {
+  size?: 'sm' | 'md';
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const { data: profile } = useProfile();
+
+  const initials = profile
+    ? `${profile.firstName?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase() || '?'
+    : '...';
+
+  const sizeClass = size === 'sm' ? 'h-8 w-8 text-xs' : 'h-10 w-10 text-sm';
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Open profile panel"
+        onClick={() => setOpen(true)}
+        className={cn(
+          'flex items-center justify-center rounded-full bg-primary/15 font-bold text-primary',
+          'ring-1 ring-border/80 transition-all hover:bg-primary/25',
+          sizeClass,
+          className,
+        )}
+      >
+        {initials}
+      </button>
+
+      <ProfileSlideOver open={open} onClose={() => setOpen(false)} />
     </>
   );
 }

@@ -340,7 +340,7 @@ export default function DesignSystemShowcase() {
           <SectionHeader
             icon="text_fields"
             title="Typography Scale"
-            description="Plus Jakarta Sans across all weights. Use font-display for headings, font-sans for body."
+            description="Space Grotesk for headings and Inter for body copy, tuned for dense chat readability."
           />
 
           <div className="flex flex-col gap-0">

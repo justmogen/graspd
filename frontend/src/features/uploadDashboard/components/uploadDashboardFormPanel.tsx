@@ -26,7 +26,6 @@ interface UploadDashboardFormPanelProps {
     title: string;
     skipQa: boolean;
   };
-  derivedSubtopics: Array<{ id: string; name: string }>;
   selectedFile: File | null;
   isUploading: boolean;
   isRetrying: boolean;
@@ -70,7 +69,6 @@ export function UploadDashboardFormPanel({
   isCreatingSubject,
   isCreatingTopic,
   uploadForm,
-  derivedSubtopics,
   selectedFile,
   isUploading,
   isRetrying,
@@ -103,7 +101,12 @@ export function UploadDashboardFormPanel({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <Select label="Grade Level" options={gradeOptions} value={uploadForm.grade} onChange={onGradeChange} />
+          <Select
+            label="Grade Level"
+            options={gradeOptions}
+            value={uploadForm.grade}
+            onChange={onGradeChange}
+          />
           <Select
             label="Subject Area"
             options={subjectOptions}
@@ -122,7 +125,9 @@ export function UploadDashboardFormPanel({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
           <div className="rounded-lg border border-border bg-sunken p-4 space-y-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-faint">Create Subject</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-faint">
+              Create Subject
+            </p>
             <input
               type="text"
               value={newSubjectName}
@@ -143,12 +148,16 @@ export function UploadDashboardFormPanel({
           </div>
 
           <div className="rounded-lg border border-border bg-sunken p-4 space-y-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-faint">Create Topic</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-faint">
+              Create Topic
+            </p>
             <input
               type="text"
               value={newTopicName}
               onChange={onNewTopicNameChange}
-              placeholder={uploadForm.subjectId ? 'e.g. Algebraic Expressions' : 'Select a subject first'}
+              placeholder={
+                uploadForm.subjectId ? 'e.g. Algebraic Expressions' : 'Select a subject first'
+              }
               disabled={!uploadForm.subjectId}
               className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
             />
@@ -158,9 +167,7 @@ export function UploadDashboardFormPanel({
                 void onCreateTopic();
               }}
               disabled={
-                !uploadForm.subjectId ||
-                isCreatingTopic ||
-                newTopicName.trim().length === 0
+                !uploadForm.subjectId || isCreatingTopic || newTopicName.trim().length === 0
               }
               className="w-full px-3 py-2 rounded-md border border-primary/40 text-primary hover:bg-primary-muted transition-all text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -216,24 +223,6 @@ export function UploadDashboardFormPanel({
             Skip QA generation for this upload
           </label>
         </div>
-
-        {derivedSubtopics.length > 0 && (
-          <div className="mb-8 rounded-lg border border-border bg-sunken p-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-faint mb-2">
-              Derived Subtopics
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {derivedSubtopics.slice(0, 8).map((subtopic) => (
-                <span
-                  key={subtopic.id}
-                  className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-muted"
-                >
-                  {subtopic.name}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
 
         <FileDropzone onFileSelect={onFileSelect} selectedFile={selectedFile} />
 
@@ -337,7 +326,9 @@ export function UploadDashboardFormPanel({
 
       <div className="bg-surface rounded-xl p-6 border border-border">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xs font-bold text-foreground uppercase tracking-widest">Live Pipeline Logs</h3>
+          <h3 className="text-xs font-bold text-foreground uppercase tracking-widest">
+            Live Pipeline Logs
+          </h3>
           <div className="flex gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-border" />
             <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
@@ -349,7 +340,8 @@ export function UploadDashboardFormPanel({
             curriculum_parser_v3.2
           </p>
           <p>
-            <span className="text-primary/60">[14:02:15]</span> PDF stream opened: {selectedFile?.name ?? 'idle'}
+            <span className="text-primary/60">[14:02:15]</span> PDF stream opened:{' '}
+            {selectedFile?.name ?? 'idle'}
           </p>
         </div>
       </div>

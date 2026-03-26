@@ -2,7 +2,6 @@ import { relations } from 'drizzle-orm';
 import {
   curriculumSubjects,
   curriculumTopics,
-  curriculumTopicSubtopics,
   curriculumDocuments,
   curriculumChunks,
   syntheticQaPairs,
@@ -20,17 +19,9 @@ export const curriculumTopicsRelations = relations(curriculumTopics, ({ one, man
     fields: [curriculumTopics.subjectId],
     references: [curriculumSubjects.id],
   }),
-  subtopics: many(curriculumTopicSubtopics),
   documents: many(curriculumDocuments),
   chunks: many(curriculumChunks),
   qaPairs: many(syntheticQaPairs),
-}));
-
-export const curriculumTopicSubtopicsRelations = relations(curriculumTopicSubtopics, ({ one }) => ({
-  topic: one(curriculumTopics, {
-    fields: [curriculumTopicSubtopics.topicId],
-    references: [curriculumTopics.id],
-  }),
 }));
 
 export const curriculumDocumentsRelations = relations(curriculumDocuments, ({ one, many }) => ({

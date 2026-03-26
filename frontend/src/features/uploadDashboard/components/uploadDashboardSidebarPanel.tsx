@@ -37,6 +37,19 @@ function renderDetailValue(value: string | number | null | undefined): string {
   return String(value);
 }
 
+function classifyDocumentMessage(
+  pipelineStep: Document['pipelineStep'] | undefined,
+  errorMessage: string | null | undefined,
+): { tone: 'error' | 'info'; text: string } | null {
+  if (!errorMessage) return null;
+
+  if (pipelineStep === 'done' && errorMessage.startsWith('QA diagnostics:')) {
+    return { tone: 'info', text: errorMessage };
+  }
+
+  return { tone: 'error', text: errorMessage };
+}
+
 export function UploadDashboardSidebarPanel({
   filterOptions,
   filterValue,
@@ -60,6 +73,11 @@ export function UploadDashboardSidebarPanel({
   retryingDocumentId,
   deletingDocumentId,
 }: UploadDashboardSidebarPanelProps) {
+  const messageState = classifyDocumentMessage(
+    selectedDocument?.pipelineStep,
+    selectedDocument?.errorMessage,
+  );
+
   return (
     <aside className="lg:col-span-5 space-y-6 min-w-0">
       <div className="bg-surface border border-border rounded-xl p-4 shadow-soft space-y-3">
@@ -98,7 +116,9 @@ export function UploadDashboardSidebarPanel({
         ) : selectedDocumentId && selectedDocument ? (
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
             <dt className="text-faint uppercase tracking-wide">Title</dt>
-            <dd className="text-foreground truncate">{renderDetailValue(selectedDocument.title)}</dd>
+            <dd className="text-foreground truncate">
+              {renderDetailValue(selectedDocument.title)}
+            </dd>
 
             <dt className="text-faint uppercase tracking-wide">Status</dt>
             <dd className="text-foreground">{selectedDocument.pipelineStep}</dd>
@@ -127,15 +147,23 @@ export function UploadDashboardSidebarPanel({
             </dd>
 
             <dt className="text-faint uppercase tracking-wide">Updated</dt>
-            <dd className="text-foreground">{new Date(selectedDocument.updatedAt).toLocaleString()}</dd>
+            <dd className="text-foreground">
+              {new Date(selectedDocument.updatedAt).toLocaleString()}
+            </dd>
           </dl>
         ) : (
           <p className="text-sm text-muted">Select a document from queue to inspect.</p>
         )}
 
-        {selectedDocument?.errorMessage && (
-          <div className="mt-3 rounded-md border border-error/30 bg-error-muted p-2 text-xs text-error">
-            {selectedDocument.errorMessage}
+        {messageState && (
+          <div
+            className={`mt-3 rounded-md border p-2 text-xs ${
+              messageState.tone === 'info'
+                ? 'border-info/30 bg-info/10 text-info'
+                : 'border-error/30 bg-error-muted text-error'
+            }`}
+          >
+            {messageState.text}
           </div>
         )}
       </div>

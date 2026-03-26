@@ -1,28 +1,28 @@
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect, useRef, type CSSProperties } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Loader2, Search, Plus, X, MoreHorizontal, Pencil, Pin, Trash2 } from 'lucide-react';
+import { Loader2, Search, Plus, X, MoreHorizontal, Trash2 } from 'lucide-react';
 
-import { useSessions } from '../hooks/use-sessions';
+import { useConversations } from '../hooks/use-conversations';
 import { useTutoringStore } from '../store/tutoring-store';
-import { type Session } from '@/lib/session-api';
+import { type Conversation } from '@/lib/conversation-api';
 import { type RagTaxonomySubject } from '../types';
 import { cn } from '@/lib/cn';
-import { DeleteSessionModal } from './delete-session-modal';
+import { DeleteConversationModal } from './delete-session-modal';
 
-function SessionHistoryItem({
+function ConversationHistoryItem({
   isActive,
   label,
+  reveal,
+  revealDelayMs,
   onClick,
   onDelete,
-  onRename,
-  onPin,
 }: {
   isActive: boolean;
   label: string;
+  reveal?: boolean;
+  revealDelayMs?: number;
   onClick: () => void;
   onDelete: () => void;
-  onRename: () => void;
-  onPin: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -41,9 +41,17 @@ function SessionHistoryItem({
   return (
     <div
       className={cn(
-        'group relative flex items-center justify-between px-3 py-2.5 rounded-xl transition-all',
+        'group relative flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-300 ease-out',
+        reveal ? 'animate-history-item' : 'opacity-100 translate-x-0',
         isActive ? 'bg-primary/5' : 'hover:bg-sunken',
       )}
+      style={
+        reveal
+          ? ({
+              '--stagger-index': Math.max(0, Math.round((revealDelayMs ?? 0) / 28)),
+            } as CSSProperties)
+          : undefined
+      }
     >
       <button
         type="button"
@@ -88,31 +96,6 @@ function SessionHistoryItem({
               onClick={(e) => {
                 e.stopPropagation();
                 setMenuOpen(false);
-                onRename();
-              }}
-              className="w-full flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-foreground hover:bg-raised rounded-lg transition-colors"
-            >
-              <Pencil className="w-3.5 h-3.5 text-muted" />
-              Rename
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuOpen(false);
-                onPin();
-              }}
-              className="w-full flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-foreground hover:bg-raised rounded-lg transition-colors"
-            >
-              <Pin className="w-3.5 h-3.5 text-muted" />
-              Pin
-            </button>
-            <div className="h-px w-full bg-border/40 my-1" />
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuOpen(false);
                 onDelete();
               }}
               className="w-full flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-error hover:bg-error/10 rounded-lg transition-colors"
@@ -140,73 +123,71 @@ function getTimelineBucket(dateStr: string): 'Today' | 'This Week' | 'Older' {
   return 'Older';
 }
 
-interface SessionHistoryPanelProps {
+interface ConversationHistoryPanelProps {
   subjects: RagTaxonomySubject[];
   subjectId: string;
   activeTopicId?: string | null;
   activeSubStrandId?: string | null;
   activeSubStrandLabel?: string | null;
-  currentSessionId?: string | null;
+  currentConversationId?: string | null;
   routeTo?: '/tutoring';
   className?: string;
-  onSessionSelect?: () => void;
+  onConversationSelect?: () => void;
+  staggerReveal?: boolean;
 }
 
-export function SessionHistoryPanel({
+export function ConversationHistoryPanel({
   subjects,
   subjectId,
   activeTopicId,
   activeSubStrandId,
   activeSubStrandLabel,
-  currentSessionId,
+  currentConversationId,
   routeTo = '/tutoring',
   className,
-  onSessionSelect,
-}: SessionHistoryPanelProps) {
+  onConversationSelect,
+  staggerReveal = false,
+}: ConversationHistoryPanelProps) {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [deleteTarget, setDeleteTarget] = useState<Session | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
 
-  const { data: allSessions, isLoading } = useSessions();
+  const { data: allConversations, isLoading } = useConversations();
   const selectSubject = useTutoringStore((s) => s.selectSubject);
   const selectTopic = useTutoringStore((s) => s.selectTopic);
-  const restoreSession = useTutoringStore((s) => s.restoreSession);
+  const restoreConversation = useTutoringStore((s) => s.restoreConversation);
 
   // Maps setup for fast lookup
-  const { topicNameById, subtopicNameById } = useMemo(() => {
+  const topicNameById = useMemo(() => {
     const tMap = new Map<string, string>();
-    const sMap = new Map<string, string>();
     for (const sub of subjects) {
       for (const t of sub.topics || []) {
         tMap.set(t.id, t.name);
-        for (const st of t.subtopics || []) {
-          sMap.set(st.id, st.name);
-        }
       }
     }
-    return { topicNameById: tMap, subtopicNameById: sMap };
+    return tMap;
   }, [subjects]);
 
-  const filteredSessions = useMemo(() => {
-    if (!allSessions) return [];
-    if (!searchQuery.trim()) return allSessions;
+  const filteredConversations = useMemo(() => {
+    if (!allConversations) return [];
+    if (!searchQuery.trim()) return allConversations;
     const q = searchQuery.toLowerCase();
-    return allSessions.filter((s) => {
-      const title = s.title || 'New Session';
-      return title.toLowerCase().includes(q) || s.id.toLowerCase().includes(q);
+    return allConversations.filter((c) => {
+      const title = c.title || 'New Conversation';
+      return title.toLowerCase().includes(q) || c.id.toLowerCase().includes(q);
     });
-  }, [allSessions, searchQuery]);
+  }, [allConversations, searchQuery]);
 
   // Group by timeline
-  const groupedSessions = useMemo(() => {
-    const groups: Record<'Today' | 'This Week' | 'Older', Session[]> = {
+  const groupedConversations = useMemo(() => {
+    const groups: Record<'Today' | 'This Week' | 'Older', Conversation[]> = {
       Today: [],
       'This Week': [],
       Older: [],
     };
-    for (const session of filteredSessions) {
-      if (!session.createdAt) continue;
-      groups[getTimelineBucket(session.createdAt)].push(session);
+    for (const conversation of filteredConversations) {
+      if (!conversation.createdAt) continue;
+      groups[getTimelineBucket(conversation.createdAt)].push(conversation);
     }
     for (const key of Object.keys(groups)) {
       groups[key as keyof typeof groups].sort(
@@ -214,24 +195,23 @@ export function SessionHistoryPanel({
       );
     }
     return groups;
-  }, [filteredSessions]);
+  }, [filteredConversations]);
 
-  const handleNavigate = async (session: Session) => {
-    await restoreSession(session.id);
+  const handleNavigate = (conversation: Conversation) => {
     void navigate({
       to: routeTo,
-      search: { subject: session.subjectId, sessionId: session.id },
+      search: { subject: conversation.subjectId, conversationId: conversation.id },
     });
-    if (onSessionSelect) onSessionSelect();
+    void restoreConversation(conversation.id);
+    if (onConversationSelect) onConversationSelect();
   };
 
   const handleNewChat = () => {
     if (activeTopicId) {
       const topicLabel = topicNameById.get(activeTopicId) ?? 'Topic';
-      const selectedSubtopicId = activeSubStrandId ?? activeTopicId;
-      const subtopicLabel =
-        activeSubStrandLabel ?? subtopicNameById.get(selectedSubtopicId) ?? topicLabel;
-      void selectTopic(selectedSubtopicId, subtopicLabel, activeTopicId, topicLabel, true);
+      const selectedContextId = activeSubStrandId ?? activeTopicId;
+      const contextLabel = activeSubStrandLabel ?? topicLabel;
+      void selectTopic(selectedContextId, contextLabel, activeTopicId, topicLabel, true);
     } else {
       selectSubject(subjectId);
     }
@@ -239,20 +219,20 @@ export function SessionHistoryPanel({
       to: routeTo,
       search: { subject: subjectId },
     });
-    if (onSessionSelect) onSessionSelect();
+    if (onConversationSelect) onConversationSelect();
   };
 
   return (
     <aside
-      className={cn('w-full lg:w-80 flex-col bg-raised/50 z-40 h-full flex shrink-0', className)}
+      className={cn('w-full lg:w-80 flex-col bg-surface/40 z-40 h-full flex shrink-0', className)}
     >
       <div className="p-6 pb-2">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-display text-lg font-bold text-foreground">Session History</h2>
+          <h2 className="font-display text-lg font-bold text-foreground">Conversation History</h2>
           <button
             onClick={handleNewChat}
             className="w-8 h-8 rounded-2xl bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
-            title="New Session"
+            title="New Conversation"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -262,7 +242,7 @@ export function SessionHistoryPanel({
           <input
             type="text"
             className="w-full pl-10 pr-9 py-2 bg-surface/50 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder:text-faint transition-all"
-            placeholder="Search sessions..."
+            placeholder="Search conversations..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -282,18 +262,18 @@ export function SessionHistoryPanel({
           <div className="flex justify-center py-8">
             <Loader2 className="w-5 h-5 animate-spin text-primary/60" />
           </div>
-        ) : filteredSessions.length === 0 ? (
+        ) : filteredConversations.length === 0 ? (
           <div className="text-center py-12 flex flex-col items-center">
             <div className="w-12 h-12 rounded-full bg-surface/50 flex items-center justify-center mb-3">
               <Search className="w-5 h-5 text-faint" />
             </div>
-            <p className="text-xs text-muted font-medium">No sessions found</p>
+            <p className="text-xs text-muted font-medium">No conversations found</p>
           </div>
         ) : (
           <>
             {(['Today', 'This Week', 'Older'] as const).map((bucket) => {
-              const sessions = groupedSessions[bucket];
-              if (sessions.length === 0) return null;
+              const conversations = groupedConversations[bucket];
+              if (conversations.length === 0) return null;
 
               return (
                 <section key={bucket}>
@@ -302,23 +282,19 @@ export function SessionHistoryPanel({
                   </h3>
 
                   <div className="space-y-1 mt-3!">
-                    {sessions.map((session) => {
-                      const label = session.title || 'New Session';
-                      const isActive = session.id === currentSessionId;
+                    {conversations.map((conversation, idx) => {
+                      const label = conversation.title || 'New Conversation';
+                      const isActive = conversation.id === currentConversationId;
 
                       return (
-                        <SessionHistoryItem
-                          key={session.id}
+                        <ConversationHistoryItem
+                          key={conversation.id}
                           isActive={isActive}
                           label={label}
-                          onClick={() => void handleNavigate(session)}
-                          onDelete={() => setDeleteTarget(session)}
-                          onRename={() => {
-                            // TODO: Implement rename
-                          }}
-                          onPin={() => {
-                            // TODO: Implement pin
-                          }}
+                          reveal={staggerReveal}
+                          revealDelayMs={Math.min((idx + 1) * 35, 280)}
+                          onClick={() => void handleNavigate(conversation)}
+                          onDelete={() => setDeleteTarget(conversation)}
                         />
                       );
                     })}
@@ -330,11 +306,13 @@ export function SessionHistoryPanel({
         )}
       </div>
 
-      <DeleteSessionModal
-        session={deleteTarget}
-        currentSessionId={currentSessionId}
+      <DeleteConversationModal
+        conversation={deleteTarget}
+        currentConversationId={currentConversationId}
         onClose={() => setDeleteTarget(null)}
       />
     </aside>
   );
 }
+
+export { ConversationHistoryPanel as SessionHistoryPanel };

@@ -1,24 +1,24 @@
 import { Link, useMatchRoute } from '@tanstack/react-router';
-import { Home, SlidersHorizontal, FolderKanban, GraduationCap, Zap } from 'lucide-react';
+import { GraduationCap, User, Settings } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { ProfileDropdownButton } from './profile-dropdown-button';
 
-type RailKey = 'dashboard' | 'sessionConfig' | 'workspace' | 'tutoring' | 'quickfire';
+type RailKey = 'tutoring' | 'profile' | 'settings';
 
 type RailItem = {
   key: RailKey;
   label: string;
-  to: '/dashboard' | '/sessionConfig' | '/workspace' | '/tutoring' | '/quickfire';
+  to: '/tutoring' | '/profile' | '/settings';
   icon: React.ElementType;
 };
 
 const RAIL_ITEMS: RailItem[] = [
-  { key: 'dashboard', label: 'Dashboard', to: '/dashboard', icon: Home },
-  { key: 'sessionConfig', label: 'Session Config', to: '/sessionConfig', icon: SlidersHorizontal },
-  { key: 'workspace', label: 'Workspace', to: '/workspace', icon: FolderKanban },
   { key: 'tutoring', label: 'Ask and Solve', to: '/tutoring', icon: GraduationCap },
-  { key: 'quickfire', label: 'Quickfire', to: '/quickfire', icon: Zap },
+];
+
+const ACCOUNT_ITEMS: RailItem[] = [
+  { key: 'profile', label: 'Profile', to: '/profile', icon: User },
+  { key: 'settings', label: 'Settings', to: '/settings', icon: Settings },
 ];
 
 const railButtonClass = (isActive: boolean) =>
@@ -40,12 +40,12 @@ export function AppNavRail({ active, className }: AppNavRailProps) {
   return (
     <aside
       className={cn(
-        'flex w-16 shrink-0 flex-col items-center py-6 bg-raised/80 backdrop-blur-xl',
+        'sticky top-0 self-start flex h-screen w-16 shrink-0 flex-col items-center py-6 bg-surface/80 backdrop-blur-xl z-30',
         className,
       )}
       aria-label="Primary navigation"
     >
-      <Link to="/dashboard" aria-label="Go to dashboard" title="Graspd">
+      <Link to="/tutoring" aria-label="Go to tutoring" title="Graspd">
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-white shadow-(--shadow-glow)">
           <span className="text-lg font-bold tracking-tight">G</span>
         </div>
@@ -64,10 +64,16 @@ export function AppNavRail({ active, className }: AppNavRailProps) {
       </nav>
 
       <div className="mt-auto flex flex-col items-center gap-2">
-        <ProfileDropdownButton
-          size="md"
-          className="h-11 w-11 rounded-xl bg-background text-primary ring-1 ring-border/80"
-        />
+        <div className="mb-1 h-px w-9 rounded-full bg-border/70" />
+        {ACCOUNT_ITEMS.map(({ key, label, to, icon: Icon }) => {
+          const isActive = Boolean(matchRoute({ to })) || active === key;
+
+          return (
+            <Link key={to} to={to} title={label} className={railButtonClass(isActive)}>
+              <Icon className="h-5 w-5" strokeWidth={2.3} />
+            </Link>
+          );
+        })}
       </div>
     </aside>
   );

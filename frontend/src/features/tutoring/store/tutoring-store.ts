@@ -1,14 +1,14 @@
 /**
  * Manages:
  *   - Selected subject and sub-strand
- *   - Chat message history (per-session, DB-backed)
+ *   - Chat message history (per-conversation, DB-backed)
  *   - Loading/streaming state + abort support
  *
- * Session lifecycle:
+ * Conversation lifecycle:
  *   1. Student clicks a subject → selectSubject() resets to subject-level welcome.
  *   2. Student clicks a sub-strand → selectTopic() shows a local welcome message.
- *   3. Student sends first message → sendMessage() JIT-creates a DB session.
- *   4. Student clicks history item → restoreSession() loads messages from DB/cache.
+ *   3. Student sends first message → sendMessage() JIT-creates a DB conversation.
+ *   4. Student clicks history item → restoreConversation() loads messages from DB/cache.
  */
 
 import { create } from 'zustand';
@@ -16,49 +16,75 @@ import { create } from 'zustand';
 import type { ChatMessage } from '@/features/tutoring/types';
 import { streamRagAsk } from '@/features/rag/api/rag-stream';
 import {
-  createSession,
-  getSessionMessages,
-  truncateMessages,
-  type Session,
-} from '@/lib/session-api';
+  createConversation,
+  getConversationMessages,
+  truncateConversationMessages,
+  type Conversation,
+  type ConversationMessage,
+} from '@/lib/conversation-api';
 import { useUserStore } from '@/stores/user-store';
 import { queryClient } from '@/lib/query-provider';
-import { sessionKeys } from '../hooks/use-sessions';
+import { conversationKeys } from '../hooks/use-conversations';
 
-// ─── In-memory session message cache ─────────────────────────────────────────
+// ─── In-memory conversation message cache ───────────────────────────────────
 const messageCache = new Map<string, ChatMessage[]>();
 
 // ─── Active AbortController for streaming ────────────────────────────────────
 let activeAbortController: AbortController | null = null;
+let restoreRequestVersion = 0;
+let pendingConversationCreation: Promise<string | null> | null = null;
+
+type RetrievalContextMode = 'general' | 'subject' | 'topic';
+type RetrievalWideningLevel = 'exact_topic' | 'subject_grade' | 'grade_all_subjects' | 'none';
+
+function getScopeBaseLabel(mode: RetrievalContextMode): string {
+  if (mode === 'general') return 'General · Grade-wide';
+  if (mode === 'subject') return 'Subject scoped';
+  return 'Topic scoped';
+}
+
+function getScopeLabel(mode: RetrievalContextMode, widening?: RetrievalWideningLevel): string {
+  if (!widening || widening === 'exact_topic') {
+    return getScopeBaseLabel(mode);
+  }
+  if (widening === 'subject_grade') {
+    return `${getScopeBaseLabel(mode)} · Subject-wide retrieval`;
+  }
+  if (widening === 'grade_all_subjects') {
+    return `${getScopeBaseLabel(mode)} · Grade-wide retrieval`;
+  }
+  return `${getScopeBaseLabel(mode)} · Model fallback`;
+}
 
 interface TutoringState {
   subjectId: string;
   mode: 'deep_dive' | 'quickfire';
   contextEnabled: boolean;
+  retrievalScopeLabel: string;
   activeTopicId: string | null;
   activeTopicLabel: string | null;
   activeStrandLabel: string | null;
   activeSubStrandId: string | null;
   activeSubStrandLabel: string | null;
-  sessionId: string | null;
+  conversationId: string | null;
 
   messages: ChatMessage[];
   isStreaming: boolean;
-  isLoadingSession: boolean;
-  sessionStartedAt: Date;
+  isLoadingConversation: boolean;
+  conversationStartedAt: Date;
   voiceMode: boolean;
 
   setMode: (mode: 'deep_dive' | 'quickfire') => void;
   setContextEnabled: (enabled: boolean) => void;
-  setSessionId: (id: string | null) => void;
+  setConversationId: (id: string | null) => void;
   toggleVoiceMode: () => void;
-  restoreSession: (id: string) => Promise<void>;
+  restoreConversation: (id: string) => Promise<void>;
   selectSubject: (subjectId: string) => void;
   selectTopic: (
     subStrandId: string,
     subStrandLabel: string,
-    topicId: string,
-    topicLabel: string,
+    topicId: string | null,
+    topicLabel: string | null,
     forceReset?: boolean,
   ) => void;
   sendMessage: (text: string) => Promise<void>;
@@ -92,42 +118,97 @@ function getInitialMode(): 'deep_dive' | 'quickfire' {
   }
 }
 
-function toChat(
-  dbMessages: { id: string; role: string; content: string; createdAt: string }[],
-): ChatMessage[] {
+function toChat(dbMessages: ConversationMessage[]): ChatMessage[] {
   return dbMessages.map((m) => ({
     id: m.id,
-    role: m.role as 'user' | 'assistant',
+    role: m.role,
     content: m.content,
     createdAt: new Date(m.createdAt).getTime(),
+    parsedContent: m.parsedContent,
   }));
 }
 
-function getSessionFromCache(sessionId: string): Session | null {
-  const sessions = queryClient.getQueryData<Session[]>(sessionKeys.all);
-  return sessions?.find((s) => s.id === sessionId) ?? null;
+function extractContextMetaFromMessages(dbMessages: ConversationMessage[]): {
+  contextMode?: RetrievalContextMode;
+  wideningLevel?: RetrievalWideningLevel;
+} | null {
+  for (let i = dbMessages.length - 1; i >= 0; i--) {
+    const msg = dbMessages[i];
+    if (!msg || msg.role !== 'assistant' || !msg.metadata) continue;
+
+    try {
+      const parsed = JSON.parse(msg.metadata) as {
+        contextMode?: unknown;
+        wideningLevel?: unknown;
+      };
+
+      const contextMode: RetrievalContextMode | undefined =
+        parsed.contextMode === 'general' ||
+        parsed.contextMode === 'subject' ||
+        parsed.contextMode === 'topic'
+          ? parsed.contextMode
+          : undefined;
+
+      const wideningLevel: RetrievalWideningLevel | undefined =
+        parsed.wideningLevel === 'exact_topic' ||
+        parsed.wideningLevel === 'subject_grade' ||
+        parsed.wideningLevel === 'grade_all_subjects' ||
+        parsed.wideningLevel === 'none'
+          ? parsed.wideningLevel
+          : undefined;
+
+      return { contextMode, wideningLevel };
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
+}
+
+function getConversationFromCache(conversationId: string): Conversation | null {
+  const conversations = queryClient.getQueryData<Conversation[]>(conversationKeys.all);
+  return conversations?.find((c) => c.id === conversationId) ?? null;
+}
+
+function scheduleConversationTitleRefresh(): void {
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: conversationKeys.all });
+  };
+
+  // First call catches immediate conversation creation, delayed retries catch async AI auto-title writes.
+  refresh();
+  window.setTimeout(refresh, 1500);
+  window.setTimeout(refresh, 4000);
 }
 
 export const useTutoringStore = create<TutoringState>((set, get) => ({
   subjectId: getInitialSubjectId(),
   mode: getInitialMode(),
-  contextEnabled: true,
+  contextEnabled: false,
+  retrievalScopeLabel: 'General · Grade-wide',
   activeTopicId: null,
   activeTopicLabel: null,
   activeStrandLabel: null,
   activeSubStrandId: null,
   activeSubStrandLabel: null,
-  sessionId: null,
+  conversationId: null,
 
   messages: [],
   isStreaming: false,
-  isLoadingSession: false,
-  sessionStartedAt: new Date(),
+  isLoadingConversation: false,
+  conversationStartedAt: new Date(),
   voiceMode: false,
 
   setMode: (mode) => set({ mode }),
-  setContextEnabled: (enabled) => set({ contextEnabled: enabled }),
-  setSessionId: (id) => set({ sessionId: id }),
+  setContextEnabled: (enabled) =>
+    set((state) => ({
+      contextEnabled: enabled,
+      retrievalScopeLabel: getScopeLabel(
+        enabled ? (state.activeTopicId ? 'topic' : 'subject') : 'general',
+      ),
+    })),
+  setConversationId: (id) => set({ conversationId: id }),
   toggleVoiceMode: () => set((state) => ({ voiceMode: !state.voiceMode })),
 
   /* ─── Stop streaming ──────────────────────────────────────────────────── */
@@ -140,85 +221,120 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     set({ isStreaming: false });
   },
 
-  /* ─── Restore a session by ID (history click or page refresh) ─────────── */
+  /* ─── Restore a conversation by ID (history click or page refresh) ────── */
 
-  restoreSession: async (id: string) => {
-    const { sessionId: currentId } = get();
+  restoreConversation: async (id: string) => {
+    const requestVersion = ++restoreRequestVersion;
+    const { conversationId: currentId } = get();
     if (id === currentId) return;
 
-    const meta = getSessionFromCache(id);
+    const meta = getConversationFromCache(id);
     const metaPatch: Partial<TutoringState> = {};
     if (meta) {
       metaPatch.subjectId = meta.subjectId;
       metaPatch.activeTopicId = meta.topicId;
-      metaPatch.activeSubStrandId = meta.subtopicId ?? meta.topicId;
+      metaPatch.activeSubStrandId = meta.topicId;
       metaPatch.activeTopicLabel = null;
       metaPatch.activeStrandLabel = null;
       metaPatch.activeSubStrandLabel = null;
+      const inferredMode: RetrievalContextMode = meta.topicId ? 'topic' : 'subject';
+      metaPatch.contextEnabled = true;
+      metaPatch.retrievalScopeLabel = getScopeLabel(inferredMode);
     }
 
     const cached = messageCache.get(id);
     if (cached && cached.length > 0) {
-      set({ ...metaPatch, sessionId: id, messages: cached, isLoadingSession: false });
+      if (requestVersion !== restoreRequestVersion) return;
+      set({ ...metaPatch, conversationId: id, messages: cached, isLoadingConversation: false });
       return;
     }
 
-    set({ ...metaPatch, sessionId: id, messages: [], isLoadingSession: true });
+    set({ ...metaPatch, conversationId: id, messages: [], isLoadingConversation: true });
     try {
-      const dbMessages = await getSessionMessages(id);
+      const dbMessages = await getConversationMessages(id);
+      if (requestVersion !== restoreRequestVersion) return;
+
       const msgs = dbMessages.length > 0 ? toChat(dbMessages) : [];
+      const contextMeta = extractContextMetaFromMessages(dbMessages);
+      const restoredMode: RetrievalContextMode =
+        contextMeta?.contextMode ?? (metaPatch.activeTopicId ? 'topic' : 'subject');
+      const restoredContextEnabled = restoredMode !== 'general';
+
       if (msgs.length > 0) messageCache.set(id, msgs);
-      set({ messages: msgs, isLoadingSession: false });
+      set({
+        ...metaPatch,
+        conversationId: id,
+        messages: msgs,
+        isLoadingConversation: false,
+        contextEnabled: restoredContextEnabled,
+        retrievalScopeLabel: getScopeLabel(restoredMode, contextMeta?.wideningLevel),
+      });
     } catch {
-      set({ isLoadingSession: false });
+      if (requestVersion !== restoreRequestVersion) return;
+      set({ isLoadingConversation: false });
     }
   },
 
   /* ─── Subject-level reset ─────────────────────────────────────────────── */
 
   selectSubject: (subjectId: string) => {
-    set({
+    set((state) => ({
       subjectId,
+      contextEnabled: state.contextEnabled,
+      retrievalScopeLabel: getScopeLabel(state.contextEnabled ? 'subject' : 'general'),
       activeTopicId: null,
       activeTopicLabel: null,
       activeStrandLabel: null,
       activeSubStrandId: null,
       activeSubStrandLabel: null,
-      sessionId: null,
+      conversationId: null,
       messages: [],
-      isLoadingSession: false,
-      sessionStartedAt: new Date(),
-    });
+      isLoadingConversation: false,
+      conversationStartedAt: new Date(),
+    }));
   },
 
-  /* ─── Topic selection for new-session entrance setup ─────────────────── */
+  /* ─── Topic selection for new-conversation entrance setup ────────────── */
 
   selectTopic: (subStrandId, subStrandLabel, topicId, topicLabel, forceReset = false) => {
-    const { activeSubStrandId } = get();
-    if (subStrandId === activeSubStrandId && !forceReset) return;
+    const { activeSubStrandId, activeTopicId, contextEnabled } = get();
+    if (subStrandId === activeSubStrandId && topicId === activeTopicId && !forceReset) return;
 
     set({
       activeTopicId: topicId,
       activeTopicLabel: topicLabel,
       activeStrandLabel: topicLabel,
-      activeSubStrandId: subStrandId,
-      activeSubStrandLabel: subStrandLabel,
-      sessionId: null,
+      activeSubStrandId: subStrandId || null,
+      activeSubStrandLabel: subStrandLabel || null,
+      retrievalScopeLabel: getScopeLabel(
+        contextEnabled ? (topicId ? 'topic' : 'subject') : 'general',
+      ),
+      conversationId: null,
       messages: [],
       isStreaming: false,
-      sessionStartedAt: new Date(),
+      conversationStartedAt: new Date(),
     });
   },
 
-  /* ─── Send message (JIT session creation + AbortController) ──────────── */
+  /* ─── Send message (JIT conversation creation + AbortController) ─────── */
 
   sendMessage: async (text) => {
-    const { subjectId, activeTopicId, contextEnabled, messages, sessionId } = get();
+    if (get().isStreaming) return;
+
+    const { subjectId, activeTopicId, contextEnabled, messages, conversationId } = get();
     const grade = useUserStore.getState().grade ?? 7;
 
-    if (!subjectId || !activeTopicId) {
+    if (!subjectId) {
       return;
     }
+
+    const contextMode: 'general' | 'subject' | 'topic' = !contextEnabled
+      ? 'general'
+      : activeTopicId
+        ? 'topic'
+        : 'subject';
+
+    set({ retrievalScopeLabel: getScopeLabel(contextMode) });
 
     const userMsg: ChatMessage = {
       id: nextId(),
@@ -235,21 +351,40 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       createdAt: Date.now(),
     };
 
-    // JIT Session Creation
-    let activeSessionId = sessionId;
-    if (!activeSessionId) {
+    // JIT conversation creation (de-duplicated for rapid multi-submit)
+    let activeConversationId = conversationId;
+    if (!activeConversationId) {
       try {
-        const { mode } = get();
-        const newSession = await createSession({
-          mode,
-          subjectId,
-          topicId: activeTopicId,
-        });
-        activeSessionId = newSession.id;
-        set({ sessionId: activeSessionId });
-        void queryClient.invalidateQueries({ queryKey: sessionKeys.all });
-      } catch (err) {
-        console.error('Failed to create session on first message', err);
+        if (!pendingConversationCreation) {
+          const { mode } = get();
+          const conversationSeedTitle =
+            contextMode === 'general'
+              ? 'General Tutoring'
+              : contextMode === 'subject'
+                ? 'Subject Tutoring'
+                : undefined;
+
+          pendingConversationCreation = createConversation({
+            mode,
+            subjectId,
+            ...(contextMode === 'topic' && activeTopicId ? { topicId: activeTopicId } : {}),
+            ...(conversationSeedTitle ? { title: conversationSeedTitle } : {}),
+          })
+            .then((conversation) => conversation.id)
+            .catch((err) => {
+              console.error('Failed to create conversation on first message', err);
+              return null;
+            })
+            .finally(() => {
+              pendingConversationCreation = null;
+            });
+        }
+
+        activeConversationId = await pendingConversationCreation;
+        set({ conversationId: activeConversationId });
+        void queryClient.invalidateQueries({ queryKey: conversationKeys.all });
+      } catch {
+        activeConversationId = null;
       }
     }
 
@@ -257,7 +392,7 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     const controller = new AbortController();
     activeAbortController = controller;
 
-    set({ messages: [...messages, userMsg, aiMsg], isStreaming: true });
+    set((state) => ({ messages: [...state.messages, userMsg, aiMsg], isStreaming: true }));
 
     const history = [...messages, userMsg]
       .slice(-10)
@@ -268,12 +403,18 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       {
         query: text,
         grade,
-        subjectId,
-        topicId: contextEnabled ? activeTopicId : undefined,
+        contextMode,
+        ...(contextMode === 'general' ? {} : { subjectId }),
+        ...(contextMode === 'topic' && activeTopicId ? { topicId: activeTopicId } : {}),
         history: history.slice(0, -1),
-        sessionId: activeSessionId ?? undefined,
+        conversationId: activeConversationId ?? undefined,
       },
       {
+        onMeta: (meta) => {
+          store.setState({
+            retrievalScopeLabel: getScopeLabel(meta.contextMode, meta.wideningLevel),
+          });
+        },
         onToken: (chunk) =>
           store.setState((s) => ({
             messages: s.messages.map((m) =>
@@ -287,13 +428,13 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
         onDone: () => {
           activeAbortController = null;
           store.setState({ isStreaming: false });
-          const { messages: finalMsgs, sessionId: sid } = store.getState();
-          if (sid) {
-            messageCache.set(sid, finalMsgs);
-            // Refetch sessions after first exchange to get AI-generated title
+          const { messages: finalMsgs, conversationId: cid } = store.getState();
+          if (cid) {
+            messageCache.set(cid, finalMsgs);
+            // Refetch conversations after first exchange to get AI-generated title
             // Only need to invalidate once (after first 2 messages: user + assistant)
             if (finalMsgs.length === 2) {
-              void queryClient.invalidateQueries({ queryKey: sessionKeys.all });
+              scheduleConversationTitleRefresh();
             }
           }
         },
@@ -306,9 +447,9 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
 
   editAndResendMessage: async (messageId: string, newText: string) => {
     const state = get();
-    const { sessionId, messages, sendMessage, isStreaming } = state;
+    const { conversationId, messages, sendMessage, isStreaming } = state;
 
-    if (isStreaming || !sessionId) return;
+    if (isStreaming || !conversationId) return;
 
     // 1. Find the target message index
     const idx = messages.findIndex((m) => m.id === messageId);
@@ -317,9 +458,9 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     // 2. Clear subsequent DB messages only when the message id is a persisted UUID.
     if (isUuid(messageId)) {
       try {
-        await truncateMessages(sessionId, messageId);
+        await truncateConversationMessages(conversationId, messageId);
       } catch (err) {
-        console.error('Failed to truncate session messages', err);
+        console.error('Failed to truncate conversation messages', err);
         // Continue with optimistic local branch even if backend truncation fails.
       }
     }

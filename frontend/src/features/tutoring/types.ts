@@ -1,3 +1,5 @@
+import type { ParsedAssistantContent } from '@/lib/conversation-api';
+
 export interface Subject {
   id: string;
   label: string;
@@ -45,11 +47,6 @@ export interface RagTopic {
   name: string;
   sortOrder: number;
   isActive: boolean;
-  subtopics: Array<{
-    id: string;
-    name: string;
-    normalizedLabel: string;
-  }>;
 }
 
 export interface TopicsResponse {
@@ -72,6 +69,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   createdAt: number;
+  parsedContent?: ParsedAssistantContent | null;
 }
 
 /* ─── Strand context (from /api/rag/strand-context) ─────────── */

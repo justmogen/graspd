@@ -24,7 +24,6 @@ router.patch('/subjects/:id', ctrl.updateSubject);
 router.post('/topics', ctrl.createTopic);
 router.get('/topics', ctrl.listTopics);
 router.patch('/topics/:id', ctrl.updateTopic);
-router.get('/topics/:topicId/subtopics', ctrl.listDerivedSubtopics);
 
 router.post('/upload', pdfUpload.single('file'), ctrl.upload);
 router.get('/documents', ctrl.list);

@@ -24,7 +24,6 @@ import {
   createTopic as createTopicService,
   listTopics as listTopicsService,
   updateTopic as updateTopicService,
-  listDerivedSubtopics as listDerivedSubtopicsService,
   uploadDocument,
   listDocuments,
   getDocumentById,
@@ -114,16 +113,6 @@ export async function updateTopic(req: Request, res: Response, next: NextFunctio
 
     const row = await updateTopicService(id, parsed.data);
     res.json(row);
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function listDerivedSubtopics(req: Request, res: Response, next: NextFunction) {
-  try {
-    const topicId = String(req.params.topicId);
-    const rows = await listDerivedSubtopicsService(topicId);
-    res.json({ subtopics: rows });
   } catch (err) {
     next(err);
   }

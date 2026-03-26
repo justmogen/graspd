@@ -5,7 +5,6 @@
  * the overall page shell, header, bento grid layout, and footer.
  *
  * Component map
- *   ProfileCard         → profile-card.tsx
  *   SubscriptionCard    → subscription-card.tsx
  *   LearningPrefsCard   → learning-prefs-card.tsx
  *   AccessibilityCard   → accessibility-card.tsx
@@ -16,9 +15,9 @@
  *   SectionCard, Toggle, SettingRow  → section-card.tsx / settings-toggle.tsx
  */
 
-import { NavBar } from '@/components/shared/nav-bar';
+import { AppNavRail } from '@/components/shared/app-nav-rail';
+import { MobileNavOrb } from '@/components/shared/mobile-nav-orb';
 
-import { ProfileCard } from './profile-card';
 import { SubscriptionCard } from './subscription-card';
 import { LearningPrefsCard } from './learning-prefs-card';
 import { AccessibilityCard } from './accessibility-card';
@@ -27,37 +26,39 @@ import { SettingsFooter } from './settings-footer';
 
 export function SettingsPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <NavBar title="Settings" />
+    <div className="flex min-h-screen bg-background">
+      <AppNavRail active="settings" className="hidden lg:flex" />
+      <MobileNavOrb active="settings" />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 lg:max-w-7xl lg:px-16 lg:py-12">
-        {/* ── Page Header ── */}
-        <div className="mb-8">
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            Account Settings
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Manage your learning experience and preferences.
-          </p>
-        </div>
-
-        {/* ── Bento Grid ── */}
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-12 lg:gap-7">
-          {/* Row 1: Profile (8) + Subscription (4) */}
-          <ProfileCard />
-          <SubscriptionCard />
-
-          {/* Row 2: Learning Prefs (5) + Accessibility + Security stacked (7) */}
-          <LearningPrefsCard />
-
-          <div className="flex flex-col gap-5 md:col-span-7">
-            <AccessibilityCard />
-            <SecurityCard />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 pb-24 sm:px-6 lg:max-w-7xl lg:px-16 lg:py-12 lg:pb-12">
+          {/* ── Page Header ── */}
+          <div className="mb-8">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+              Account Settings
+            </h1>
+            <p className="mt-1 text-sm text-muted">
+              Manage your learning experience and preferences.
+            </p>
           </div>
-        </div>
-      </main>
 
-      <SettingsFooter />
+          {/* ── Bento Grid ── */}
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-12 lg:gap-7">
+            {/* Row 1: Subscription full width on small, 4 columns on medium+ */}
+            <SubscriptionCard />
+
+            {/* Row 2: Learning Prefs (5) + Accessibility + Security stacked (7) */}
+            <LearningPrefsCard />
+
+            <div className="flex flex-col gap-5 md:col-span-7">
+              <AccessibilityCard />
+              <SecurityCard />
+            </div>
+          </div>
+        </main>
+
+        <SettingsFooter />
+      </div>
     </div>
   );
 }

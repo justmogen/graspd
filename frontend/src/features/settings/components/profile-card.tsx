@@ -30,7 +30,7 @@ function curriculumLabel(type: string | null): string | null {
 function ProfileSkeleton() {
   return (
     <div className="flex items-center gap-5">
-      <Skeleton className="h-20 w-20 rounded-2xl" />
+      <Skeleton className="h-20 w-20 rounded-[32px]" />
       <div className="flex-1 space-y-2">
         <Skeleton className="h-5 w-36 rounded-lg" />
         <Skeleton className="h-4 w-48 rounded-lg" />
@@ -63,17 +63,23 @@ export function ProfileCard() {
   const fullName = profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') : null;
 
   return (
-    <div className="glass-card p-5 sm:p-6 lg:p-8 md:col-span-8">
+    <div className="glass-card rounded-[24px] p-5 sm:p-6 lg:p-8 md:col-span-8">
       <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
         {/* Avatar */}
         <div
           aria-label={`Avatar for ${fullName ?? 'user'}`}
           className={cn(
-            'flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl',
-            'bg-primary/10 text-2xl font-extrabold text-primary ring-4 ring-primary/10',
+            'relative flex h-20 w-20 shrink-0 items-center justify-center rounded-[32px]',
+            'bg-linear-to-br from-primary via-info to-success p-0.75 shadow-(--shadow-glow)',
           )}
         >
-          {initials}
+          <div className="flex h-full w-full items-center justify-center rounded-[29px] bg-surface text-2xl font-extrabold text-foreground">
+            {initials}
+          </div>
+          <span className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary" />
+          <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-info" />
+          <span className="absolute -left-1 -bottom-1 h-2.5 w-2.5 rounded-full bg-error" />
+          <span className="absolute -right-1 -bottom-1 h-2.5 w-2.5 rounded-full bg-success" />
         </div>
 
         {/* Info + CTA */}

@@ -1,38 +1,38 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
-import { useDeleteSession } from '../hooks/use-sessions';
+import { useDeleteConversation } from '../hooks/use-conversations';
 import { useTutoringStore } from '../store/tutoring-store';
 import { useNavigate } from '@tanstack/react-router';
-import { type Session } from '@/lib/session-api';
+import { type Conversation } from '@/lib/conversation-api';
 import { cn } from '@/lib/cn';
 
-interface DeleteSessionModalProps {
-  session: Session | null;
-  currentSessionId?: string | null;
+interface DeleteConversationModalProps {
+  conversation: Conversation | null;
+  currentConversationId?: string | null;
   routeTo?: '/tutoring';
   onClose: () => void;
 }
 
-export function DeleteSessionModal({
-  session,
-  currentSessionId,
+export function DeleteConversationModal({
+  conversation,
+  currentConversationId,
   routeTo = '/tutoring',
   onClose,
-}: DeleteSessionModalProps) {
-  const { mutate: deleteSession, isPending } = useDeleteSession();
+}: DeleteConversationModalProps) {
+  const { mutate: deleteConversation, isPending } = useDeleteConversation();
   const navigate = useNavigate();
   const selectSubject = useTutoringStore((s) => s.selectSubject);
-  const setSessionId = useTutoringStore((s) => s.setSessionId);
+  const setConversationId = useTutoringStore((s) => s.setConversationId);
   const [isVisible, setIsVisible] = useState(false);
 
   // Animate in
   useEffect(() => {
-    if (session) {
+    if (conversation) {
       requestAnimationFrame(() => setIsVisible(true));
     } else {
       requestAnimationFrame(() => setIsVisible(false));
     }
-  }, [session]);
+  }, [conversation]);
 
   const handleClose = useCallback(() => {
     setIsVisible(false);
@@ -40,23 +40,23 @@ export function DeleteSessionModal({
   }, [onClose]);
 
   const handleDelete = useCallback(() => {
-    if (!session) return;
-    deleteSession(session.id, {
+    if (!conversation) return;
+    deleteConversation(conversation.id, {
       onSuccess: () => {
-        if (currentSessionId === session.id) {
-          // Reset currently open deleted session to a clean subject-level state.
-          setSessionId(null);
-          selectSubject(session.subjectId);
-          void navigate({ to: routeTo, search: { subject: session.subjectId } });
+        if (currentConversationId === conversation.id) {
+          // Reset currently open deleted conversation to a clean subject-level state.
+          setConversationId(null);
+          selectSubject(conversation.subjectId);
+          void navigate({ to: routeTo, search: { subject: conversation.subjectId } });
         }
         handleClose();
       },
     });
   }, [
-    session,
-    deleteSession,
-    currentSessionId,
-    setSessionId,
+    conversation,
+    deleteConversation,
+    currentConversationId,
+    setConversationId,
     selectSubject,
     navigate,
     routeTo,
@@ -65,17 +65,17 @@ export function DeleteSessionModal({
 
   // Close on Escape
   useEffect(() => {
-    if (!session) return;
+    if (!conversation) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [session, handleClose]);
+  }, [conversation, handleClose]);
 
-  if (!session) return null;
+  if (!conversation) return null;
 
-  const title = session.title || session.activeSubStrandLabel || 'General Discussion';
+  const title = conversation.title || 'General Discussion';
 
   return (
     <div
@@ -121,7 +121,7 @@ export function DeleteSessionModal({
           </div>
 
           <div>
-            <h3 className="text-[15px] font-bold text-foreground">Delete session?</h3>
+            <h3 className="text-[15px] font-bold text-foreground">Delete conversation?</h3>
             <p className="mt-2 text-[13px] leading-relaxed text-muted max-w-70">
               <span className="font-semibold text-foreground">&ldquo;{title}&rdquo;</span> will be
               permanently removed from your history.
@@ -161,3 +161,5 @@ export function DeleteSessionModal({
     </div>
   );
 }
+
+export { DeleteConversationModal as DeleteSessionModal };

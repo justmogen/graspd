@@ -9,9 +9,7 @@ export default defineConfig({
     './src/db/student-profile.schema.ts', // user profiles
     './src/db/session.schema.ts', // student_sessions
     './src/db/conversation.schema.ts', // conversation_messages
-    './src/db/lesson-plan.schema.ts', // lesson plans
-    './src/db/workspace.schema.ts', // student_workspaces, workspace_sources, workspace_chat_messages
-    './src/db/quickfire.schema.ts', // quickfire sessions, questions, hints
+    './src/db/analytics.schema.ts', // learning_analytics_events
   ],
   out: './drizzle', // Where the migration history lives
   dialect: 'postgresql',

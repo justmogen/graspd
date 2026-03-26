@@ -1,22 +1,17 @@
-/**
- * queryRewriter.ts — Query rewriting + intent classification in one LLM call.
- * Rewrites the student's message into a standalone search query and classifies
- * intent so downstream retrieval can adjust per-bucket top-K weights.
- */
-
 import { generateText } from 'ai';
 import { chatModel } from './models.ts';
+import { QUERY_REWRITER_V2_SYSTEM_PROMPT } from '../../prompts/rag/query-rewriter.ts';
 
 export type InteractionIntent = 'tutoring' | 'exam_practice' | 'explanation' | 'check_work';
 export interface ConversationMessage {
   role: 'user' | 'assistant';
   content: string;
 }
+
 export interface QueryRewriteResult {
-  //  The standalone rewritten query for retrieval.
   rewrittenQuery: string;
   intent: InteractionIntent;
-  // Dynamic per-bucket top-K limits based on intent.
+  intentConfidence: number;
   bucketWeights: Record<string, number>;
 }
 
@@ -62,38 +57,44 @@ const VALID_INTENTS = new Set<InteractionIntent>([
   'check_work',
 ]);
 
-const SYSTEM_PROMPT = `You are a query-rewriting engine for a Kenyan CBC tutoring platform.
-You receive the student's latest message along with recent conversation history,
-their grade level, and their subject.
+function clampConfidence(value: unknown): number {
+  if (typeof value !== 'number' || Number.isNaN(value)) {
+    return 0.5;
+  }
+  if (value < 0) return 0;
+  if (value > 1) return 1;
+  return Math.round(value * 100) / 100;
+}
 
-Your job — output ONLY a raw JSON object with these two fields:
+function sanitizeRewrittenQuery(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
 
-1. "rewrittenQuery" — Rewrite the student's latest message into a single
-   standalone search query that resolves all pronouns and includes the full
-   topic context from the conversation. Keep it concise (under 40 words).
+  const normalized = value.replace(/\s+/g, ' ').trim();
+  if (!normalized) {
+    return fallback;
+  }
 
-2. "intent" — Classify the student's intent as one of:
-   "tutoring", "exam_practice", "explanation", "check_work"
+  const words = normalized.split(' ');
+  return words.length > 35 ? words.slice(0, 35).join(' ') : normalized;
+}
 
-Output ONLY the JSON object. No markdown, no code fences, no explanation.`;
-
-/** Rewrites a student query into a standalone retrieval query, classifies intent, and returns bucket weights. */
 export async function rewriteQuery(
   currentMessage: string,
   conversationHistory: ConversationMessage[],
   studentGrade: number,
   studentSubject: string,
 ): Promise<QueryRewriteResult> {
-  // Fast path — no history means no rewriting is needed.
   if (conversationHistory.length === 0) {
     return {
       rewrittenQuery: currentMessage,
       intent: 'tutoring',
+      intentConfidence: 0.5,
       bucketWeights: BUCKET_WEIGHTS.tutoring,
     };
   }
 
-  // Keep only the last 5 messages to control prompt size.
   const recentHistory = conversationHistory.slice(-5);
 
   const historyBlock = recentHistory
@@ -111,29 +112,37 @@ ${currentMessage}`;
 
   const { text } = await generateText({
     model: chatModel,
-    system: SYSTEM_PROMPT,
+    system: QUERY_REWRITER_V2_SYSTEM_PROMPT,
     prompt: userPrompt,
   });
 
-  // Parse JSON from the plain text response
   try {
     const cleaned = text
       .replace(/```json?\n?/g, '')
       .replace(/```/g, '')
       .trim();
-    const parsed = JSON.parse(cleaned) as { rewrittenQuery?: string; intent?: string };
+    const parsed = JSON.parse(cleaned) as {
+      rewrittenQuery?: unknown;
+      intent?: unknown;
+      intentConfidence?: unknown;
+    };
     const intent = VALID_INTENTS.has(parsed.intent as InteractionIntent)
       ? (parsed.intent as InteractionIntent)
       : 'tutoring';
+    const intentConfidence = clampConfidence(parsed.intentConfidence);
+    const rewrittenQuery = sanitizeRewrittenQuery(parsed.rewrittenQuery, currentMessage);
+
     return {
-      rewrittenQuery: parsed.rewrittenQuery || currentMessage,
+      rewrittenQuery,
       intent,
+      intentConfidence,
       bucketWeights: BUCKET_WEIGHTS[intent],
     };
   } catch {
     return {
       rewrittenQuery: currentMessage,
       intent: 'tutoring' as const,
+      intentConfidence: 0.5,
       bucketWeights: BUCKET_WEIGHTS.tutoring,
     };
   }

@@ -1,10 +1,4 @@
-/**
- * conversation.routes.ts — Mounted as a nested router under /api/sessions.
- *
- *   GET /api/sessions/:id/messages
- *
- * Mounted in index.ts alongside sessionRoutes.
- */
+/** conversation.routes.ts — Mounted under /api/conversations. */
 
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/requireAuth.ts';
@@ -14,6 +8,11 @@ const router = Router();
 
 router.use(requireAuth);
 
+router.post('/', ctrl.create);
+router.get('/', ctrl.list);
+router.get('/:id', ctrl.getOne);
 router.get('/:id/messages', ctrl.getMessages);
+router.delete('/:id/messages', ctrl.truncateMessages);
+router.delete('/:id', ctrl.remove);
 
 export default router;

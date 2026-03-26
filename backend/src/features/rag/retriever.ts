@@ -16,7 +16,7 @@
 
 import { embeddingModel } from './models.ts';
 import { embed } from 'ai';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { curriculumChunks } from '../../db/schema.ts';
 import { rerankChunks } from './reranker.ts';
@@ -39,7 +39,7 @@ const RERANK_POOL_SIZE = 20;
 export interface RetrievalInput {
   query: string;
   grade: number;
-  subjectId: string;
+  subjectId?: string;
   topicId?: string;
   contentTypes?: string[];
   bucketWeights?: Record<string, number>;
@@ -55,7 +55,11 @@ export interface RetrievedChunk {
   score: number;
 }
 
-export type RetrievalWideningLevel = 'exact_topic' | 'subject_grade' | 'none';
+export type RetrievalWideningLevel =
+  | 'exact_topic'
+  | 'subject_grade'
+  | 'grade_all_subjects'
+  | 'none';
 
 export interface RetrievalResult {
   chunks: RetrievedChunk[];
@@ -102,12 +106,14 @@ function rrfMerge(vectorRows: RawRow[], ftsRows: RawRow[]): MergedCandidate[] {
 
 // ─── SQL helpers ──────────────────────────────────────────────────────────────
 
-function buildBucketCase(types: string[], weights: Record<string, number>): string {
-  return types.map((ct) => `WHEN '${ct}' THEN ${weights[ct] ?? 2}`).join(' ');
+function buildBucketCase(types: string[], weights: Record<string, number>): SQL {
+  const clauses = types.map((ct) => sql`WHEN ${ct} THEN ${weights[ct] ?? 2}`);
+  return clauses.length > 0 ? sql.join(clauses, sql.raw(' ')) : sql.empty();
 }
 
-function buildTypeList(types: string[]): string {
-  return types.map((ct) => `'${ct}'`).join(',');
+function buildTypeList(types: string[]): SQL {
+  const values = types.map((ct) => sql`${ct}`);
+  return values.length > 0 ? sql.join(values, sql`, `) : sql``;
 }
 
 // ─── Main export ──────────────────────────────────────────────────────────────
@@ -119,12 +125,14 @@ async function retrieveContextAtScope(
   const {
     query,
     grade,
-    subjectId,
     contentTypes = Object.keys(DEFAULT_BUCKET_TOP_K),
     bucketWeights = DEFAULT_BUCKET_TOP_K,
     totalLimit = 8,
     enableRerank = true,
   } = input;
+
+  const effectiveContentTypes =
+    contentTypes.length > 0 ? contentTypes : Object.keys(DEFAULT_BUCKET_TOP_K);
 
   // 1. Embed the query
   const { embedding: queryEmbedding } = await embed({
@@ -138,12 +146,13 @@ async function retrieveContextAtScope(
   });
   const vecLiteral = `[${queryEmbedding.join(',')}]`;
 
-  const bucketCases = buildBucketCase(contentTypes, bucketWeights);
-  const typeList = buildTypeList(contentTypes);
+  const bucketCases = buildBucketCase(effectiveContentTypes, bucketWeights);
+  const typeList = buildTypeList(effectiveContentTypes);
   const poolSize = enableRerank ? RERANK_POOL_SIZE : totalLimit;
 
-  const topicPredicate = scope.topicId
-    ? sql`AND c.topic_id = ${scope.topicId}`
+  const topicPredicate = scope.topicId ? sql`AND c.topic_id = ${scope.topicId}` : sql.empty();
+  const subjectPredicate = input.subjectId
+    ? sql`AND c.subject_id = ${input.subjectId}`
     : sql.empty();
 
   // 2. Run vector search + FTS in parallel
@@ -152,17 +161,17 @@ async function retrieveContextAtScope(
     db.execute<RawRow>(sql`
       WITH ranked AS (
         SELECT c.id, c.chunk_text, c.chunk_type, c.content_type,
-               1 - (c.embedding <=> ${sql.raw(`'${vecLiteral}'::vector`)}) AS rank_score,
+               1 - (c.embedding <=> ${vecLiteral}::vector) AS rank_score,
                ROW_NUMBER() OVER (
                  PARTITION BY c.content_type
-                 ORDER BY c.embedding <=> ${sql.raw(`'${vecLiteral}'::vector`)} ASC
+                 ORDER BY c.embedding <=> ${vecLiteral}::vector ASC
                ) AS rn,
-               CASE c.content_type ${sql.raw(bucketCases)} ELSE 2 END AS bucket_limit
+               CASE c.content_type ${bucketCases} ELSE 2 END AS bucket_limit
         FROM ${curriculumChunks} c
         WHERE c.grade = ${grade}
-          AND c.subject_id = ${subjectId}
+          ${subjectPredicate}
           ${topicPredicate}
-          AND c.content_type IN (${sql.raw(typeList)})
+          AND c.content_type IN (${typeList})
       )
       SELECT id, chunk_text, chunk_type, content_type,
               rank_score
@@ -176,9 +185,9 @@ async function retrieveContextAtScope(
              ts_rank(to_tsvector('english', c.chunk_text), plainto_tsquery('english', ${query})) AS rank_score
       FROM ${curriculumChunks} c
       WHERE c.grade = ${grade}
-        AND c.subject_id = ${subjectId}
+        ${subjectPredicate}
         ${topicPredicate}
-        AND c.content_type IN (${sql.raw(typeList)})
+        AND c.content_type IN (${typeList})
         AND to_tsvector('english', c.chunk_text) @@ plainto_tsquery('english', ${query})
       ORDER BY rank_score DESC LIMIT ${poolSize}
     `),
@@ -239,7 +248,10 @@ export async function retrieveContext(input: RetrievalInput): Promise<RetrievalR
 
   const widened = await retrieveContextAtScope(input, {});
   if (widened.length > 0) {
-    return { chunks: widened, wideningLevel: 'subject_grade' };
+    return {
+      chunks: widened,
+      wideningLevel: input.subjectId ? 'subject_grade' : 'grade_all_subjects',
+    };
   }
 
   return { chunks: [], wideningLevel: 'none' };

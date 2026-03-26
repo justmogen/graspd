@@ -15,19 +15,17 @@
  */
 
 import fs from 'fs/promises';
-import { and, eq, inArray, type InferInsertModel } from 'drizzle-orm';
+import { eq, inArray, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import {
   curriculumChunks,
   curriculumDocuments,
   syntheticQaPairs,
-  curriculumTopicSubtopics,
   type curriculumChunks as CurriculumChunkTable,
 } from '../../db/schema.ts';
 import { chunkPdf } from './pdfChunker.ts';
 import { embedAndStoreChunks } from './embedder.ts';
 import { generateQaPairsForDocument, type QaGenerationStats } from './qaGenerator.ts';
-import { ttlCache } from '../../lib/ttl-cache.ts';
 
 type ChunkMeta = Pick<
   InferInsertModel<typeof CurriculumChunkTable>,
@@ -84,9 +82,12 @@ async function rollbackIngestionArtifacts(documentId: string, errorMessage: stri
         .where(eq(curriculumChunks.documentId, documentId));
 
       if (chunkIds.length > 0) {
-        await db
-          .delete(syntheticQaPairs)
-          .where(inArray(syntheticQaPairs.chunkId, chunkIds.map((row) => row.id)));
+        await db.delete(syntheticQaPairs).where(
+          inArray(
+            syntheticQaPairs.chunkId,
+            chunkIds.map((row) => row.id),
+          ),
+        );
       }
 
       await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, documentId));
@@ -139,58 +140,6 @@ function summarizeQa(stats: QaGenerationStats): string {
   ].join(', ');
 }
 
-function normalizeSubtopicLabel(label: string): string {
-  return label.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-async function syncDerivedSubtopics(
-  topicId: string,
-  chunks: Array<{ subStrand?: string | null }>,
-): Promise<void> {
-  const parsed = chunks
-    .map((chunk) => chunk.subStrand?.trim())
-    .filter((value): value is string => Boolean(value));
-
-  if (parsed.length === 0) return;
-
-  const uniqueByNormalized = new Map<string, string>();
-  for (const label of parsed) {
-    const normalized = normalizeSubtopicLabel(label);
-    if (!normalized) continue;
-    if (!uniqueByNormalized.has(normalized)) {
-      uniqueByNormalized.set(normalized, label);
-    }
-  }
-
-  const normalizedLabels = [...uniqueByNormalized.keys()];
-  if (normalizedLabels.length === 0) return;
-
-  const existing = await db
-    .select({ normalizedLabel: curriculumTopicSubtopics.normalizedLabel })
-    .from(curriculumTopicSubtopics)
-    .where(
-      and(
-        eq(curriculumTopicSubtopics.topicId, topicId),
-        inArray(curriculumTopicSubtopics.normalizedLabel, normalizedLabels),
-      ),
-    );
-
-  const existingSet = new Set(existing.map((row) => row.normalizedLabel));
-
-  const rows = normalizedLabels
-    .filter((normalized) => !existingSet.has(normalized))
-    .map((normalized) => ({
-      topicId,
-      name: uniqueByNormalized.get(normalized)!,
-      normalizedLabel: normalized,
-    }));
-
-  if (rows.length > 0) {
-    await db.insert(curriculumTopicSubtopics).values(rows);
-    ttlCache.deleteByPrefix('taxonomy:');
-  }
-}
-
 export async function ingestSingleDocument(
   opts: IngestDocumentOpts,
 ): Promise<IngestDocumentResult> {
@@ -206,9 +155,6 @@ export async function ingestSingleDocument(
     const parseResult = await chunkPdf(absolutePath);
     outputDir = parseResult.outputDir;
     const { textChunks } = parseResult;
-
-    // Keep topic catalogs in sync with parser discoveries from uploaded files.
-    await syncDerivedSubtopics(meta.topicId, textChunks);
 
     await updateStep(documentId, 'chunked', {
       chunkCount: textChunks.length,

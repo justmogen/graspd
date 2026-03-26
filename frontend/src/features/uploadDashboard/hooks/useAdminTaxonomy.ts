@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createSubject,
   createTopic,
-  listDerivedSubtopics,
   listSubjects,
   listTopics,
   updateSubject,
@@ -21,7 +20,6 @@ export const adminTaxonomyKeys = {
   all: ['admin-taxonomy'] as const,
   subjects: () => [...adminTaxonomyKeys.all, 'subjects'] as const,
   topics: (params: ListTopicsParams = {}) => [...adminTaxonomyKeys.all, 'topics', params] as const,
-  subtopics: (topicId: string) => [...adminTaxonomyKeys.all, 'subtopics', topicId] as const,
 };
 
 export function useAdminSubjects() {
@@ -42,18 +40,6 @@ export function useAdminTopics(params: ListTopicsParams = {}) {
       const res = await listTopics(params);
       return res.topics;
     },
-    staleTime: 30_000,
-  });
-}
-
-export function useAdminDerivedSubtopics(topicId: string | null) {
-  return useQuery({
-    queryKey: adminTaxonomyKeys.subtopics(topicId ?? ''),
-    queryFn: async () => {
-      const res = await listDerivedSubtopics(topicId!);
-      return res.subtopics;
-    },
-    enabled: !!topicId,
     staleTime: 30_000,
   });
 }

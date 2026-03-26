@@ -68,14 +68,6 @@ export interface DocumentDetail extends Document {
   topic?: Topic;
 }
 
-export interface DerivedSubtopic {
-  id: string;
-  topicId: string;
-  name: string;
-  normalizedLabel: string;
-  createdAt: string;
-}
-
 export interface UploadMetadata {
   grade: number;
   subjectId: string;

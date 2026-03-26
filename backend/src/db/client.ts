@@ -15,9 +15,8 @@ import { Pool } from 'pg';
 import * as contentSchema from './schema.ts';
 import * as contentRelations from './schema.relations.ts';
 import * as studentSchema from './student-profile.schema.ts';
-import * as sessionSchema from './session.schema.ts';
-import * as lessonPlanSchema from './lesson-plan.schema.ts';
-import * as workspaceSchema from './workspace.schema.ts';
+import * as sessionSchema from './conversations.schema.ts';
+import * as analyticsSchema from './analytics.schema.ts';
 
 // Merge both domain schemas so Drizzle query builder knows all tables.
 const schema = {
@@ -25,8 +24,7 @@ const schema = {
   ...contentRelations,
   ...studentSchema,
   ...sessionSchema,
-  ...lessonPlanSchema,
-  ...workspaceSchema,
+  ...analyticsSchema,
 };
 
 if (!process.env.DATABASE_URL) {

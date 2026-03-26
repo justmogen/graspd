@@ -1,13 +1,13 @@
 // src/db/session.schema.ts
 
 import { pgTable, uuid, text, integer, timestamp, pgEnum, index } from 'drizzle-orm/pg-core';
-import { curriculumSubjects, curriculumTopics, curriculumTopicSubtopics } from './schema.ts';
+import { curriculumSubjects, curriculumTopics } from './schema.ts';
 
 // ─── Session mode ─────────────────────────────────────────────
 export const sessionModeEnum = pgEnum('session_mode', ['deep_dive', 'quickfire']);
 
-// ─── Sessions ─────────────────────────────────────────────────
-export const studentSessions = pgTable(
+// ─── Conversations ──────────────────────────────────────────────────────────
+export const conversations = pgTable(
   'student_sessions',
   {
     id: uuid('id').primaryKey().defaultRandom(),
@@ -22,9 +22,6 @@ export const studentSessions = pgTable(
     topicId: uuid('topic_id')
       .notNull()
       .references(() => curriculumTopics.id, { onDelete: 'restrict' }),
-    subtopicId: uuid('subtopic_id').references(() => curriculumTopicSubtopics.id, {
-      onDelete: 'set null',
-    }), // parser-derived substrand, optional
 
     title: text('title'), // auto-generated after first message or user-set
     endedAt: timestamp('ended_at', { withTimezone: true }),

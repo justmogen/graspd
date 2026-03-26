@@ -66,7 +66,6 @@ export function UploadDashboard() {
             isCreatingSubject={controller.isCreatingSubject}
             isCreatingTopic={controller.isCreatingTopic}
             uploadForm={controller.uploadForm}
-            derivedSubtopics={controller.derivedSubtopics}
             selectedFile={controller.selectedFile}
             isUploading={controller.isUploading}
             isRetrying={controller.isRetrying}

@@ -2,7 +2,6 @@ import api from '@/lib/api-client';
 import type {
   CreateSubjectBody,
   CreateTopicBody,
-  DerivedSubtopic,
   ListTopicsParams,
   Subject,
   Topic,
@@ -37,12 +36,5 @@ export async function listTopics(params: ListTopicsParams = {}): Promise<{ topic
 
 export async function updateTopic(topicId: string, body: UpdateTopicBody): Promise<Topic> {
   const { data } = await api.patch<Topic>(`/admin/topics/${topicId}`, body);
-  return data;
-}
-
-export async function listDerivedSubtopics(topicId: string): Promise<{ subtopics: DerivedSubtopic[] }> {
-  const { data } = await api.get<{ subtopics: DerivedSubtopic[] }>(
-    `/admin/topics/${topicId}/subtopics`,
-  );
   return data;
 }
