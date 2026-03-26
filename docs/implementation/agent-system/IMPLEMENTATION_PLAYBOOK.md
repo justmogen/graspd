@@ -1,58 +1,44 @@
-# Agent Instruction System Playbook
+# Implementation Playbook
 
-This doc is operational. It is intended to be edited during rollout and deleted when work is complete.
+This is the only active docs contract for implementation planning and AI behavior.
 
-## Objective
+## Goal
 
-Create a minimal, deterministic, production-ready instruction system that loads reliably in VS Code Copilot chat and stays compatible with Codex, Gemini, and Claude workflows.
+Keep a minimal but production-ready Copilot setup with very few files, strict security defaults, and clear architecture direction.
 
-## Current Contract
+## Minimal Contract
 
 - Always-on bootstrap: `.github/copilot-instructions.md`
-- Targeted task rules: `.github/instructions/*.instructions.md`
-- Reusable operational skill: `skills/graspd-core/SKILL.md`
-- Human-editable implementation references: `docs/implementation/agent-system/references/*`
-- Archived raw scraped context: `docs/stack-references/raw-context/*`
+- One scoped instructions file: `.github/instructions/core.instructions.md`
+- One operational skill: `skills/graspd-core/SKILL.md`
+- One skill runbook: `skills/graspd-core/references/ops-runbook.md`
 
-## Rollout Steps
+## Architecture Rules
 
-- [x] Add repository bootstrap instructions.
-- [x] Add scoped instructions by task surface.
-- [x] Add operational skill root and SOP references.
-- [ ] Validate loaded instructions in VS Code Chat Diagnostics.
-- [ ] Archive or remove duplicate root instruction docs after team signoff.
-- [ ] Add org-level instructions if your GitHub org requires shared policy.
+- Backend target split: `src/platform`, `src/domains`, `src/api`.
+- Platform capabilities do not live inside feature folders.
+- Domain services consume platform interfaces and avoid direct provider coupling.
+- Prompts are capability-scoped, not feature-scoped.
+- Avoid direct cross-feature imports.
+
+## Engineering Rules
+
+- Use strict TypeScript and avoid `any` unless unavoidable.
+- Backend uses Drizzle ORM and `AppError` patterns.
+- Frontend keeps server state in TanStack Query and UI state in Zustand.
+- Use design tokens instead of hardcoded visual values.
+- Validate untrusted input and enforce resource authorization.
+- Never expose secrets and never commit environment files.
+
+## Active Implementation Board
+
+- [ ] Continue platform extraction from legacy RAG feature layout.
+- [ ] Normalize domain boundaries for tutoring, conversation, and curriculum.
+- [ ] Add integration checks around retrieval quality and auth-sensitive flows.
+- [ ] Remove remaining docs that are not part of active implementation work.
 
 ## Validation Checklist
 
-- [ ] In VS Code Chat, open Diagnostics and confirm `.github/copilot-instructions.md` is loaded.
-- [ ] Confirm at least one `.instructions.md` file is loaded when editing backend files.
-- [ ] Confirm at least one `.instructions.md` file is loaded when editing frontend files.
-- [ ] Confirm task responses reference the relevant `docs/implementation/agent-system/references` files.
-- [ ] Confirm no workflow depends on `.context` folder anymore.
-
-## Hard-Cut Decision Template
-
-Use this section when you are ready to remove duplicate instruction files.
-
-Decision date:
-Owner:
-Scope:
-
-Files to archive:
-
-- `AGENTS.md`
-- `CLAUDE.md`
-- `GEMINI.md`
-- `INTEGRATION_GUIDE.md`
-- `backend/AGENTS.md` and `frontend/AGENTS.md` only if equivalent `.instructions.md` coverage exists
-
-Archive destination:
-
-- `docs/agent-archive/`
-
-## Recommended Next Iteration
-
-- Add folder-specific rules for `backend/src/platform/**` and `backend/src/domains/**` as you complete the RAG split.
-- Add prompt files for repeated workflows (`release`, `db migration review`, `incident hotfix`).
-- Add one custom security-review agent mode after base instruction stability is verified.
+- [ ] VS Code Chat Diagnostics shows `.github/copilot-instructions.md` loaded.
+- [ ] Diagnostics shows `.github/instructions/core.instructions.md` loaded on backend and frontend edits.
+- [ ] Operational setup and release workflows are handled through `skills/graspd-core/SKILL.md`.
