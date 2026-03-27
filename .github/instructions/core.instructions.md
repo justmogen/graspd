@@ -32,3 +32,14 @@ Security rules (OWASP web and API aligned):
 - Fail closed on auth or policy ambiguity and return safe error messages.
 - Treat third-party API and model outputs as untrusted until validated.
 - Do not log secrets, access tokens, or sensitive personal data.
+
+Tool-specific deep references (repository-local):
+
+- `skills/graspd-core/references/react-practices.md`
+- `skills/graspd-core/references/zustand-practices.md`
+- `skills/graspd-core/references/tanstack-query-practices.md`
+- `skills/graspd-core/references/drizzle-practices.md`
+
+Stack scoping note:
+
+- Do not apply Next.js-specific guidance in this repository unless explicitly requested for external projects.
