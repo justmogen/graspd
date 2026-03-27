@@ -7,9 +7,8 @@ export default defineConfig({
   schema: [
     './src/db/schema.ts', // curriculum content (documents, chunks, qa pairs, images)
     './src/db/student-profile.schema.ts', // user profiles
-    './src/db/session.schema.ts', // student_sessions
+    './src/db/conversations.schema.ts', // student_sessions
     './src/db/conversation.schema.ts', // conversation_messages
-    './src/db/analytics.schema.ts', // learning_analytics_events
   ],
   out: './drizzle', // Where the migration history lives
   dialect: 'postgresql',

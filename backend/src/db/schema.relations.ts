@@ -6,12 +6,16 @@ import {
   curriculumChunks,
   syntheticQaPairs,
 } from './schema.ts';
+import { studentProfiles } from './student-profile.schema.ts';
+import { conversations } from './conversations.schema.ts';
+import { conversationMessages } from './conversation.schema.ts';
 
 export const curriculumSubjectsRelations = relations(curriculumSubjects, ({ many }) => ({
   topics: many(curriculumTopics),
   documents: many(curriculumDocuments),
   chunks: many(curriculumChunks),
   qaPairs: many(syntheticQaPairs),
+  conversations: many(conversations),
 }));
 
 export const curriculumTopicsRelations = relations(curriculumTopics, ({ one, many }) => ({
@@ -22,6 +26,7 @@ export const curriculumTopicsRelations = relations(curriculumTopics, ({ one, man
   documents: many(curriculumDocuments),
   chunks: many(curriculumChunks),
   qaPairs: many(syntheticQaPairs),
+  conversations: many(conversations),
 }));
 
 export const curriculumDocumentsRelations = relations(curriculumDocuments, ({ one, many }) => ({
@@ -64,5 +69,32 @@ export const syntheticQaPairsRelations = relations(syntheticQaPairs, ({ one }) =
   topic: one(curriculumTopics, {
     fields: [syntheticQaPairs.topicId],
     references: [curriculumTopics.id],
+  }),
+}));
+
+export const studentProfilesRelations = relations(studentProfiles, ({ many }) => ({
+  conversations: many(conversations),
+}));
+
+export const conversationsRelations = relations(conversations, ({ one, many }) => ({
+  studentProfile: one(studentProfiles, {
+    fields: [conversations.userId],
+    references: [studentProfiles.userId],
+  }),
+  subject: one(curriculumSubjects, {
+    fields: [conversations.subjectId],
+    references: [curriculumSubjects.id],
+  }),
+  topic: one(curriculumTopics, {
+    fields: [conversations.topicId],
+    references: [curriculumTopics.id],
+  }),
+  messages: many(conversationMessages),
+}));
+
+export const conversationMessagesRelations = relations(conversationMessages, ({ one }) => ({
+  conversation: one(conversations, {
+    fields: [conversationMessages.conversationId],
+    references: [conversations.id],
   }),
 }));
