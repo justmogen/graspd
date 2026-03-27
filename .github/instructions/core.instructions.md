@@ -1,6 +1,6 @@
 ---
-name: graspd-core-rules
-description: Unified implementation, architecture, and security guardrails for backend and frontend.
+name: stack-core-rules
+description: Reusable architecture, quality, and OWASP-aligned security guardrails for backend and frontend.
 applyTo: '{backend/src/**,backend/drizzle/**,frontend/src/**}'
 ---
 
@@ -10,11 +10,22 @@ Before implementation, read:
 
 Core rules:
 
-- Keep backend architecture split into platform capabilities, domain services, and API transport.
+- Keep architecture layered: platform capabilities, domain services, and API transport.
 - Keep platform capabilities out of feature folders.
 - Keep domain services independent from transport and provider wiring.
+- Use strict TypeScript, explicit contracts, and typed error handling.
 - Use Drizzle ORM and forward-only migrations.
 - Keep server state in TanStack Query and UI state in Zustand.
-- Use design tokens, avoid hardcoded style values.
-- Validate untrusted input, enforce resource authorization, and avoid secret leakage.
+- Use design tokens and avoid hardcoded style values.
 - Prefer small, composable modules and explicit error handling.
+
+Security rules (OWASP web and API aligned):
+
+- Enforce authentication and per-resource authorization on all protected endpoints.
+- Validate all untrusted input with schema and allowlist checks at boundaries.
+- Use parameterized queries and avoid dynamic query construction with untrusted input.
+- Minimize data exposure using explicit response contracts and field allowlists.
+- Apply resource controls: request size limits, rate limits, pagination, and timeouts.
+- Fail closed on auth or policy ambiguity and return safe error messages.
+- Treat third-party API and model outputs as untrusted until validated.
+- Do not log secrets, access tokens, or sensitive personal data.
