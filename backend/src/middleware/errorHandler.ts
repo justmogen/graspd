@@ -63,6 +63,14 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     return;
   }
 
+  // ── CORS origin rejection ────────────────────────────────────────────────
+
+  if (err.message === 'CORS origin not allowed') {
+    console.warn(`[server] 403 ${method} ${path} — ${err.message}`);
+    res.status(403).json({ error: 'Origin not allowed.', code: 'FORBIDDEN' });
+    return;
+  }
+
   // ── Multer: wrong file type ────────────────────────────────────────────────
 
   if (err.message === 'Only PDF files are accepted') {

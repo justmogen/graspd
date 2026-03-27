@@ -14,7 +14,7 @@ import {
 import { uploadPdf, downloadPdf, supabase, PDF_BUCKET } from '../../lib/supabase.ts';
 import { AppError } from '../../lib/AppError.ts';
 import { ttlCache } from '../../lib/ttl-cache.ts';
-import { ingestSingleDocument } from '../rag/ingestDocument.ts';
+import { ingestSingleDocument } from '../../platform/retrieval/ingest-document.ts';
 
 interface UploadBody {
   grade: number;
@@ -266,6 +266,16 @@ export async function listDocuments(q: ListDocumentsQuery): Promise<ListDocument
 // ─── Taxonomy management ────────────────────────────────────────────────────
 
 export async function createSubject(body: CreateSubjectBody) {
+  const [existingBySlug] = await db
+    .select({ id: curriculumSubjects.id })
+    .from(curriculumSubjects)
+    .where(eq(curriculumSubjects.slug, body.slug))
+    .limit(1);
+
+  if (existingBySlug) {
+    throw AppError.conflict('A subject with this slug already exists.');
+  }
+
   const [row] = await db
     .insert(curriculumSubjects)
     .values({
@@ -314,6 +324,22 @@ export async function createTopic(body: CreateTopicBody) {
     columns: { id: true },
   });
   if (!subject) throw AppError.badRequest('Invalid subjectId.');
+
+  const [existingTopic] = await db
+    .select({ id: curriculumTopics.id })
+    .from(curriculumTopics)
+    .where(
+      and(
+        eq(curriculumTopics.subjectId, body.subjectId),
+        eq(curriculumTopics.grade, body.grade),
+        eq(curriculumTopics.name, body.name.trim()),
+      ),
+    )
+    .limit(1);
+
+  if (existingTopic) {
+    throw AppError.conflict('A topic with this name already exists for this subject and grade.');
+  }
 
   const [row] = await db
     .insert(curriculumTopics)
