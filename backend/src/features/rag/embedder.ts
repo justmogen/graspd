@@ -1,5 +1,5 @@
 /**
- * embedder.ts — Embeds text & image chunks into `curriculum_chunks`.
+ * embedder.ts — Embeds text chunks into `curriculum_chunks`.
  *
  * Uses contextual enrichment: a metadata prefix is prepended BEFORE embedding
  * so vectors capture full semantic context, while original text is stored in the DB.
@@ -7,18 +7,15 @@
 
 import { embedMany } from 'ai';
 import { embeddingModel } from './models.ts';
-import { eq, type InferInsertModel } from 'drizzle-orm';
+import { eq, inArray, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.ts';
-import { curriculumChunks, curriculumDocuments, curriculumImages } from '../../db/schema.ts';
-import { estimateTokens, SUBJECT_LABELS } from './utils.ts';
+import { curriculumChunks, curriculumDocuments, syntheticQaPairs } from '../../db/schema.ts';
 import type { TextChunk } from './pdfChunker.ts';
-import type { CaptionedImage } from './imageCaptioner.ts';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 type ChunkInsert = InferInsertModel<typeof curriculumChunks>;
-type ImageInsert = InferInsertModel<typeof curriculumImages>;
-type DocMeta = Pick<ChunkInsert, 'grade' | 'subject' | 'contentType' | 'term' | 'year'>;
+type DocMeta = Pick<ChunkInsert, 'grade' | 'subjectId' | 'topicId' | 'contentType'>;
 
 // ─── Config ──────────────────────────────────────────────────────────────────
 
@@ -36,10 +33,8 @@ function buildContextPrefix(
   meta: DocMeta,
   chunk: { strand?: string | null; subStrand?: string | null },
 ): string {
-  const subject = SUBJECT_LABELS[meta.subject] ?? meta.subject;
   const contentLabel = meta.contentType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  let line1 = `Grade ${meta.grade} | ${subject} | ${contentLabel}`;
-  if (meta.term != null) line1 += ` | Term ${meta.term}`;
+  const line1 = `Grade ${meta.grade} | Subject ${meta.subjectId} | Topic ${meta.topicId} | ${contentLabel}`;
 
   const lines = [line1];
   if (chunk.strand) lines.push(`Strand: ${chunk.strand}`);
@@ -98,26 +93,59 @@ async function insertBatches(rows: ChunkInsert[]): Promise<void> {
   }
 }
 
+async function purgeDocumentChunks(documentId: string): Promise<void> {
+  try {
+    await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, documentId));
+    return;
+  } catch (err) {
+    const cause = err instanceof Error && err.cause instanceof Error ? err.cause : err;
+    const pgErr = cause as Record<string, string | undefined>;
+    const code = pgErr['code'] ?? '';
+
+    // Fallback for legacy FK setups where QA rows may still block chunk deletion.
+    if (code === '23503') {
+      const chunkIds = await db
+        .select({ id: curriculumChunks.id })
+        .from(curriculumChunks)
+        .where(eq(curriculumChunks.documentId, documentId));
+
+      if (chunkIds.length > 0) {
+        await db
+          .delete(syntheticQaPairs)
+          .where(inArray(syntheticQaPairs.chunkId, chunkIds.map((row) => row.id)));
+      }
+
+      await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, documentId));
+      return;
+    }
+
+    const rootMsg = pgErr['message'] ?? 'Unknown DB error';
+    const detail = pgErr['detail'] ? ` — ${pgErr['detail']}` : '';
+    const hint = pgErr['hint'] ? ` (hint: ${pgErr['hint']})` : '';
+    const enriched = new Error(
+      `[embedder] Failed to clear existing chunks for doc ${documentId}: ${rootMsg}${detail}${hint}`,
+    );
+    enriched.cause = cause;
+    throw enriched;
+  }
+}
+
 export interface EmbedResult {
   documentId: string;
   textChunksWritten: number;
-  imageChunksWritten: number;
 }
 
 /**
- * Embed and persist text chunks + captioned image chunks for a document.
+ * Embed and persist text chunks for a document.
  */
 export async function embedAndStoreChunks(
   documentId: string,
   meta: DocMeta,
   textChunks: TextChunk[],
-  captionedImages: CaptionedImage[] = [],
 ): Promise<EmbedResult> {
-  await db.delete(curriculumChunks).where(eq(curriculumChunks.documentId, documentId));
-  await db.delete(curriculumImages).where(eq(curriculumImages.documentId, documentId));
+  await purgeDocumentChunks(documentId);
 
   let textWritten = 0;
-  let imageWritten = 0;
 
   // 1. Embed & store text chunks
   for (let i = 0; i < textChunks.length; i += EMBED_BATCH) {
@@ -128,17 +156,13 @@ export async function embedAndStoreChunks(
     const rows: ChunkInsert[] = batch.map((chunk, j) => ({
       documentId,
       grade: meta.grade,
-      subject: meta.subject,
+      subjectId: meta.subjectId,
+      topicId: meta.topicId,
       contentType: meta.contentType,
-      term: meta.term,
-      year: meta.year,
       chunkIndex: chunk.chunkIndex,
       chunkType: chunk.chunkType ?? 'text',
       chunkText: chunk.chunkText,
       tokenCount: chunk.tokenCount,
-      sectionHeading: chunk.sectionHeading,
-      strand: chunk.strand,
-      subStrand: chunk.subStrand,
       embedding: embeddings[j] as number[],
     }));
 
@@ -147,67 +171,11 @@ export async function embedAndStoreChunks(
     if (i + EMBED_BATCH < textChunks.length) await sleep(BATCH_DELAY);
   }
 
-  // 2. Store captioned images and their chunk embeddings
-  if (captionedImages.length > 0) {
-    const enriched = captionedImages.map(
-      (img) => buildContextPrefix(meta, img.source) + img.caption,
-    );
-    const embeds = await embedBatch(enriched);
-
-    const imgInserts: ImageInsert[] = captionedImages.map((img) => ({
-      documentId,
-      pageNumber: img.source.pageNumber,
-      imageIndex: img.source.imageIndex,
-      mimeType: img.source.mimeType,
-      widthPx: img.source.widthPx,
-      heightPx: img.source.heightPx,
-      fileSizeBytes: img.source.fileSizeBytes,
-      caption: img.caption,
-      tags: img.tags,
-    }));
-
-    const imgRows = await db
-      .insert(curriculumImages)
-      .values(imgInserts)
-      .returning({ id: curriculumImages.id });
-
-    const chunkRows: ChunkInsert[] = [];
-    for (let i = 0; i < captionedImages.length; i++) {
-      const img = captionedImages[i]!;
-      const row = imgRows[i];
-      if (!row) continue;
-
-      chunkRows.push({
-        documentId,
-        grade: meta.grade,
-        subject: meta.subject,
-        contentType: meta.contentType,
-        term: meta.term,
-        year: meta.year,
-        chunkIndex: textChunks.length + imageWritten,
-        chunkType: 'image',
-        chunkText: img.caption,
-        tokenCount: estimateTokens(img.caption),
-        sectionHeading: img.source.sectionHeading,
-        strand: img.source.strand,
-        subStrand: img.source.subStrand,
-        imageId: row.id,
-        embedding: embeds[i] as number[],
-      });
-      imageWritten++;
-    }
-
-    if (chunkRows.length > 0) await insertBatches(chunkRows);
-  }
-
-  const total = textWritten + imageWritten;
+  const total = textWritten;
   await db
     .update(curriculumDocuments)
-    .set({ embedStatus: 'embedded', chunkCount: total, updatedAt: new Date() })
+    .set({ chunkCount: total, updatedAt: new Date() })
     .where(eq(curriculumDocuments.id, documentId));
 
-  console.log(
-    `[embedder] doc=${documentId} text=${textWritten} img=${imageWritten} total=${total}`,
-  );
-  return { documentId, textChunksWritten: textWritten, imageChunksWritten: imageWritten };
+  return { documentId, textChunksWritten: textWritten };
 }

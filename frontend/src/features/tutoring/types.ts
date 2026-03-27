@@ -1,3 +1,5 @@
+import type { ParsedAssistantContent } from '@/lib/conversation-api';
+
 export interface Subject {
   id: string;
   label: string;
@@ -29,10 +31,37 @@ export interface Strand {
   subStrands: SubStrand[];
 }
 
+export interface RagSubject {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface RagSubjectsResponse {
+  subjects: RagSubject[];
+}
+
+export interface RagTopic {
+  id: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
 export interface TopicsResponse {
   grade: number;
-  subject: string;
-  strands: Strand[];
+  subjectId: string;
+  topics: RagTopic[];
+}
+
+export interface RagTaxonomySubject extends RagSubject {
+  topics: RagTopic[];
+}
+
+export interface RagTaxonomyResponse {
+  grade: number;
+  subjects: RagTaxonomySubject[];
 }
 
 export interface ChatMessage {
@@ -40,6 +69,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   createdAt: number;
+  parsedContent?: ParsedAssistantContent | null;
 }
 
 /* ─── Strand context (from /api/rag/strand-context) ─────────── */

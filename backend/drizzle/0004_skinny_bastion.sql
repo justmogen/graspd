@@ -1,1 +1,0 @@
-ALTER TABLE "student_profiles" ENABLE ROW LEVEL SECURITY;

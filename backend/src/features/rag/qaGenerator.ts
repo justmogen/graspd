@@ -1,23 +1,10 @@
-/**
- * qaGenerator.ts
- *
- * Generates synthetic CBC-aligned question-answer pairs from curriculum chunks.
- *
- * These QA pairs are:
- *  - 100% original (AI-generated, not copied from textbooks)
- *  - Grounded in the KICD syllabus chunk as the authoritative anchor
- *  - Tagged with Bloom's Taxonomy level for adaptive drill routing
- *  - Stored in `synthetic_qa_pairs` for the assessment / practice engine
- *
- * Run this AFTER embedding is complete for a document batch.
- */
-
-import { generateText, Output, embedMany } from 'ai';
+import { generateText, embedMany } from 'ai';
 import { textModel, embeddingModel } from './models.ts';
 import { z } from 'zod';
-import { eq, type InferInsertModel } from 'drizzle-orm';
+import { eq, inArray, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { curriculumChunks, syntheticQaPairs } from '../../db/schema.ts';
+import { buildQaGeneratorPrompt } from '../../prompts/rag/qa-generator.ts';
 
 type QaInsert = InferInsertModel<typeof syntheticQaPairs>;
 
@@ -36,134 +23,233 @@ const QaBatchSchema = z.object({
   pairs: z.array(QaPairSchema).min(1).max(5),
 });
 
-// ─── Config ──────────────────────────────────────────────────────────────────
-
-const QA_PER_CHUNK = 3; // number of QA pairs to generate per chunk
+const QA_PER_CHUNK = 3;
 const GRADE_BLOOMS_MAP: Record<number, number[]> = {
-  4: [1, 2], // Remember + Understand
+  4: [1, 2],
   5: [1, 2, 3],
-  6: [2, 3],
+  6: [2, 3, 4],
   7: [2, 3, 4],
   8: [3, 4],
-  9: [3, 4, 5],
+  9: [3, 4, 5, 6],
   10: [4, 5, 6],
 };
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+function targetBloomsLevels(grade: number, count: number): number[] {
+  const allowed = GRADE_BLOOMS_MAP[grade] ?? [2, 3, 4];
+  if (count <= 1) return [allowed[Math.floor(allowed.length / 2)]!];
 
-function bloomsGuidance(grade: number): string {
-  const levels = GRADE_BLOOMS_MAP[grade] ?? [2, 3];
-  const descriptions: Record<number, string> = {
-    1: 'Remember (recall facts)',
-    2: 'Understand (explain in own words)',
-    3: 'Apply (use knowledge in a new scenario)',
-    4: 'Analyze (break down, compare, contrast)',
-    5: 'Evaluate (judge, assess, justify)',
-    6: 'Create (design, construct, propose)',
-  };
-  return levels.map((l) => descriptions[l]).join(', ');
+  const targets: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const idx = Math.round((i * (allowed.length - 1)) / Math.max(count - 1, 1));
+    const level = allowed[idx]!;
+    if (!targets.includes(level)) {
+      targets.push(level);
+    }
+  }
+
+  let cursor = 0;
+  while (targets.length < count) {
+    const level = allowed[cursor % allowed.length]!;
+    targets.push(level);
+    cursor++;
+  }
+
+  return targets.slice(0, count);
 }
 
-// ─── Main export ─────────────────────────────────────────────────────────────
+function normalizeQaPairs(
+  pairs: z.infer<typeof QaPairSchema>[],
+  allowedLevels: number[],
+  targetLevels: number[],
+): z.infer<typeof QaPairSchema>[] {
+  return pairs.map((pair, index) => {
+    const cleanQuestion = pair.question.trim().replace(/\s+/g, ' ');
+    const cleanAnswer = pair.idealAnswer.trim().replace(/\s+/g, ' ');
+    const requestedLevel = targetLevels[index] ?? targetLevels[targetLevels.length - 1] ?? 2;
+    const bloomsLevel = allowedLevels.includes(pair.bloomsLevel)
+      ? pair.bloomsLevel
+      : requestedLevel;
+
+    return {
+      question: cleanQuestion,
+      idealAnswer: cleanAnswer,
+      bloomsLevel,
+    };
+  });
+}
+
+function extractJsonText(raw: string): string {
+  const trimmed = raw.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fencedMatch?.[1]) {
+    return fencedMatch[1].trim();
+  }
+
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+
+  return trimmed;
+}
+
+function parseQaBatch(raw: string): z.infer<typeof QaBatchSchema> {
+  const candidate = extractJsonText(raw);
+  const parsed = JSON.parse(candidate) as unknown;
+  return QaBatchSchema.parse(parsed);
+}
 
 export interface QaGenerationOptions {
-  /** Process only chunks that do not yet have QA pairs. Default: true */
   skipExisting?: boolean;
-  /** Limit to specific grade (useful for incremental runs). Optional. */
   grade?: number;
-  /** Limit to specific subject. Optional. */
-  subject?: string;
 }
 
-/**
- * Generate synthetic QA pairs for all eligible curriculum chunks
- * and persist them to `synthetic_qa_pairs`.
- */
+export interface QaGenerationStats {
+  chunksSeen: number;
+  chunksEligible: number;
+  chunksSkippedExisting: number;
+  chunksSkippedShort: number;
+  chunksFailed: number;
+  qaRowsInserted: number;
+  status: 'complete' | 'partial' | 'failed' | 'no_eligible_chunks';
+}
+
 export async function generateQaPairsForDocument(
   documentId: string,
   opts: QaGenerationOptions = {},
-): Promise<number> {
-  const { skipExisting = true } = opts;
+): Promise<QaGenerationStats> {
+  const { skipExisting = true, grade } = opts;
 
-  // Fetch all chunks for this document
-  const chunks = await db
+  const allChunks = await db
     .select()
     .from(curriculumChunks)
     .where(eq(curriculumChunks.documentId, documentId));
 
+  const chunks =
+    grade !== undefined ? allChunks.filter((chunk) => chunk.grade === grade) : allChunks;
+
+  if (chunks.length === 0) {
+    return {
+      chunksSeen: 0,
+      chunksEligible: 0,
+      chunksSkippedExisting: 0,
+      chunksSkippedShort: 0,
+      chunksFailed: 0,
+      qaRowsInserted: 0,
+      status: 'no_eligible_chunks',
+    };
+  }
+
+  const existingChunkIds = new Set<string>();
+  if (skipExisting) {
+    const chunkIds = chunks.map((c) => c.id);
+    const existing = await db
+      .select({ chunkId: syntheticQaPairs.chunkId })
+      .from(syntheticQaPairs)
+      .where(inArray(syntheticQaPairs.chunkId, chunkIds));
+
+    for (const row of existing) existingChunkIds.add(row.chunkId);
+  }
+
   let totalGenerated = 0;
+  let chunksEligible = 0;
+  let chunksSkippedExisting = 0;
+  let chunksSkippedShort = 0;
+  let chunksFailed = 0;
 
   for (const chunk of chunks) {
-    // Skip if QA pairs already exist for this chunk (idempotency)
-    if (skipExisting) {
-      const existing = await db
-        .select({ id: syntheticQaPairs.id })
-        .from(syntheticQaPairs)
-        .where(eq(syntheticQaPairs.chunkId, chunk.id))
-        .limit(1);
-      if (existing.length > 0) continue;
-    }
-
-    // Skip chunks that are too short to be meaningful
-    if ((chunk.tokenCount ?? 0) < 30) continue;
-
-    const blooms = bloomsGuidance(chunk.grade);
-
-    // Generate QA pairs via structured output
-    let result: z.infer<typeof QaBatchSchema>;
-    try {
-      const { output } = await generateText({
-        model: textModel,
-        output: Output.object({ schema: QaBatchSchema }),
-        prompt: `
-You are a CBC curriculum specialist creating original revision questions for Grade ${chunk.grade} ${chunk.subject}.
-
-CURRICULUM CHUNK (your authoritative source):
----
-${chunk.chunkText}
----
-
-${chunk.sectionHeading ? `Section: ${chunk.sectionHeading}` : ''}
-${chunk.subStrand ? `Sub-Strand: ${chunk.subStrand}` : ''}
-
-Generate exactly ${QA_PER_CHUNK} original question-answer pairs.
-
-RULES:
-1. Questions must be answerable from the chunk text — do not invent facts.
-2. Use Kenyan contexts in examples (shamba, matatu, sukuma wiki, etc.).
-3. NEVER reproduce copyrighted textbook sentences. Rephrase all content.
-4. Target Bloom's levels for this grade: ${blooms}.
-5. Each question must target a DIFFERENT Bloom's level.
-6. Answers should be concise (2-4 sentences) and grade-appropriate.
-        `.trim(),
-      });
-      result = output!;
-    } catch (err) {
-      console.error(`[qaGenerator] Failed for chunk ${chunk.id}:`, err);
+    if (skipExisting && existingChunkIds.has(chunk.id)) {
+      chunksSkippedExisting++;
       continue;
     }
 
-    // Batch-embed all questions in a single API call (instead of N calls)
+    if ((chunk.tokenCount ?? 0) < 30) {
+      chunksSkippedShort++;
+      continue;
+    }
+
+    chunksEligible++;
+
+    const allowedBloomsLevels = GRADE_BLOOMS_MAP[chunk.grade] ?? [2, 3, 4];
+    const requiredBloomsLevels = targetBloomsLevels(chunk.grade, QA_PER_CHUNK);
+    let result: z.infer<typeof QaBatchSchema>;
+    try {
+      const { text } = await generateText({
+        model: textModel,
+        prompt: buildQaGeneratorPrompt({
+          grade: chunk.grade,
+          chunkText: chunk.chunkText,
+          topicId: chunk.topicId,
+          qaCount: QA_PER_CHUNK,
+          targetBloomsLevels: requiredBloomsLevels,
+          allowedBloomsLevels,
+        }),
+      });
+
+      result = parseQaBatch(text);
+      if (result.pairs.length < QA_PER_CHUNK) {
+        throw new Error(
+          `Model returned too few QA pairs for chunk ${chunk.id}: expected ${QA_PER_CHUNK}, got ${result.pairs.length}`,
+        );
+      }
+      if (result.pairs.length > QA_PER_CHUNK) {
+        result = {
+          pairs: result.pairs.slice(0, QA_PER_CHUNK),
+        };
+      }
+
+      result = {
+        pairs: normalizeQaPairs(result.pairs, allowedBloomsLevels, requiredBloomsLevels),
+      };
+
+      const uniqueLevels = new Set(result.pairs.map((pair) => pair.bloomsLevel));
+      if (uniqueLevels.size < Math.min(QA_PER_CHUNK, allowedBloomsLevels.length)) {
+        result = {
+          pairs: result.pairs.map((pair, index) => ({
+            ...pair,
+            bloomsLevel: requiredBloomsLevels[index] ?? pair.bloomsLevel,
+          })),
+        };
+      }
+    } catch (err) {
+      console.error(`[qaGenerator] Failed for chunk ${chunk.id}:`, err);
+      chunksFailed++;
+      continue;
+    }
+
     const questions = result.pairs.map((p) => p.question);
     let questionEmbeddings: number[][] = [];
     try {
       const { embeddings } = await embedMany({
         model: embeddingModel,
         values: questions,
+        providerOptions: {
+          cohere: {
+            inputType: 'search_document',
+            outputDimension: 1024,
+          },
+        },
       });
-      questionEmbeddings = embeddings;
+      questionEmbeddings = embeddings.map((embedding) => {
+        if (embedding.length !== 1024) {
+          console.warn(
+            `[qaGenerator] Unexpected embedding length ${embedding.length}; expected 1024. Storing QA without question embedding.`,
+          );
+          return [];
+        }
+        return embedding;
+      });
     } catch {
-      // Non-fatal: store without embeddings, deduplication won't work but QA is still usable
       questionEmbeddings = questions.map(() => []);
     }
 
     const rows: QaInsert[] = result.pairs.map((pair, i) => ({
       chunkId: chunk.id,
       grade: chunk.grade,
-      subject: chunk.subject,
+      subjectId: chunk.subjectId,
+      topicId: chunk.topicId,
       contentType: chunk.contentType,
-      strand: chunk.strand,
-      subStrand: chunk.subStrand,
       question: pair.question,
       idealAnswer: pair.idealAnswer,
       bloomsLevel: pair.bloomsLevel,
@@ -177,5 +263,22 @@ RULES:
     }
   }
 
-  return totalGenerated;
+  const status: QaGenerationStats['status'] =
+    chunksEligible === 0
+      ? 'no_eligible_chunks'
+      : totalGenerated === 0
+        ? 'failed'
+        : chunksFailed > 0
+          ? 'partial'
+          : 'complete';
+
+  return {
+    chunksSeen: chunks.length,
+    chunksEligible,
+    chunksSkippedExisting,
+    chunksSkippedShort,
+    chunksFailed,
+    qaRowsInserted: totalGenerated,
+    status,
+  };
 }

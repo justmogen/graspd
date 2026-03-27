@@ -1,134 +1,203 @@
 /**
- * topics.controller.ts — Returns distinct strands & sub-strands for a given
- * grade + subject, sourced exclusively from curriculum_design documents.
+ * topics.controller.ts — Returns taxonomy subjects/topics for
+ * a given grade + subjectId.
  *
- * Using curriculum_design as the single source of truth ensures the sidebar
- * topic tree reflects the official KICD syllabus structure, not ad-hoc
- * headings from notes or past papers.
- *
- * GET /api/rag/topics?grade=7&subject=mathematics
+ * GET /api/rag/topics?grade=7&subjectId=<uuid>
  */
 
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import db from '../../db/client.ts';
-import { curriculumChunks } from '../../db/schema.ts';
-import { eq, and, isNotNull } from 'drizzle-orm';
+import { curriculumSubjects, curriculumTopics } from '../../db/schema.ts';
+import { eq, and, asc } from 'drizzle-orm';
+import { ttlCache } from '../../lib/ttl-cache.ts';
+import { sendValidationError } from '../../lib/validation-error.ts';
+
+const TAXONOMY_TTL_MS = 30_000;
+
+const TaxonomyQuerySchema = z.object({
+  grade: z.coerce.number().int().min(4).max(10),
+  includeInactive: z
+    .union([z.literal('true'), z.literal('false'), z.boolean()])
+    .transform((v) => v === true || v === 'true')
+    .optional()
+    .default(false),
+});
+
+export async function getTaxonomy(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = TaxonomyQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      sendValidationError(res, parsed.error, 'Invalid query parameters');
+      return;
+    }
+
+    const { grade, includeInactive } = parsed.data;
+    const cacheKey = `taxonomy:rag-taxonomy:${grade}:${includeInactive ? 'all' : 'active'}`;
+
+    const subjects = await ttlCache.getOrSet(cacheKey, TAXONOMY_TTL_MS, async () => {
+      const subjectRows = await db
+        .select({
+          id: curriculumSubjects.id,
+          slug: curriculumSubjects.slug,
+          name: curriculumSubjects.name,
+          sortOrder: curriculumSubjects.sortOrder,
+        })
+        .from(curriculumSubjects)
+        .where(eq(curriculumSubjects.isActive, true))
+        .orderBy(asc(curriculumSubjects.sortOrder), asc(curriculumSubjects.name));
+
+      const topicRows = await db
+        .select({
+          subjectId: curriculumTopics.subjectId,
+          topicId: curriculumTopics.id,
+          topicName: curriculumTopics.name,
+          topicSortOrder: curriculumTopics.sortOrder,
+          topicIsActive: curriculumTopics.isActive,
+        })
+        .from(curriculumTopics)
+        .where(
+          and(
+            eq(curriculumTopics.grade, grade),
+            ...(includeInactive ? [] : [eq(curriculumTopics.isActive, true)]),
+          ),
+        )
+        .orderBy(
+          asc(curriculumTopics.subjectId),
+          asc(curriculumTopics.sortOrder),
+          asc(curriculumTopics.name),
+        );
+
+      const topicsBySubject = new Map<
+        string,
+        Map<
+          string,
+          {
+            id: string;
+            name: string;
+            sortOrder: number;
+            isActive: boolean;
+          }
+        >
+      >();
+
+      for (const row of topicRows) {
+        if (!topicsBySubject.has(row.subjectId)) {
+          topicsBySubject.set(row.subjectId, new Map());
+        }
+
+        const topicMap = topicsBySubject.get(row.subjectId)!;
+        if (!topicMap.has(row.topicId)) {
+          topicMap.set(row.topicId, {
+            id: row.topicId,
+            name: row.topicName,
+            sortOrder: row.topicSortOrder,
+            isActive: row.topicIsActive,
+          });
+        }
+      }
+
+      return subjectRows.map((subject) => ({
+        ...subject,
+        topics: Array.from(topicsBySubject.get(subject.id)?.values() ?? []),
+      }));
+    });
+
+    res.json({ grade, subjects });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getSubjects(_req: Request, res: Response, next: NextFunction) {
+  try {
+    const cacheKey = 'taxonomy:rag-subjects:active';
+    const subjects = await ttlCache.getOrSet(cacheKey, TAXONOMY_TTL_MS, async () => {
+      return db
+        .select({
+          id: curriculumSubjects.id,
+          slug: curriculumSubjects.slug,
+          name: curriculumSubjects.name,
+          sortOrder: curriculumSubjects.sortOrder,
+        })
+        .from(curriculumSubjects)
+        .where(eq(curriculumSubjects.isActive, true))
+        .orderBy(asc(curriculumSubjects.sortOrder), asc(curriculumSubjects.name));
+    });
+
+    res.json({ subjects });
+  } catch (err) {
+    next(err);
+  }
+}
 
 const TopicsQuerySchema = z.object({
   grade: z.coerce.number().int().min(4).max(10),
-  subject: z.enum([
-    'mathematics',
-    'english',
-    'kiswahili',
-    'integrated_science',
-    'social_studies',
-    'agriculture_and_nutrition',
-    'creative_arts_and_sports',
-    'pre_technical_studies',
-    'cre',
-    'ire',
-    'hre',
-    'general',
-  ]),
+  subjectId: z.string().uuid(),
+  includeInactive: z
+    .union([z.literal('true'), z.literal('false'), z.boolean()])
+    .transform((v) => v === true || v === 'true')
+    .optional()
+    .default(false),
 });
-
-/**
- * Slugify a strand/sub-strand name into a URL-safe id.
- * "Prime Factorization" → "prime-factorization"
- */
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
-}
 
 export async function getTopics(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = TopicsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      res.status(400).json({
-        error: 'Invalid query parameters',
-        details: parsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, parsed.error, 'Invalid query parameters');
       return;
     }
 
-    const { grade, subject } = parsed.data;
+    const { grade, subjectId, includeInactive } = parsed.data;
 
-    // Query distinct strand + sub_strand combinations from ingested chunks
-    const rows = await db
-      .selectDistinct({
-        strand: curriculumChunks.strand,
-        subStrand: curriculumChunks.subStrand,
-      })
-      .from(curriculumChunks)
-      .where(
-        and(
-          eq(curriculumChunks.contentType, 'curriculum_design'),
-          eq(curriculumChunks.grade, grade),
-          eq(curriculumChunks.subject, subject),
-          isNotNull(curriculumChunks.strand),
-          isNotNull(curriculumChunks.subStrand),
-        ),
-      )
-      .orderBy(curriculumChunks.strand, curriculumChunks.subStrand);
+    const cacheKey = `taxonomy:rag-topics:${grade}:${subjectId}:${includeInactive ? 'all' : 'active'}`;
+    const topics = await ttlCache.getOrSet(cacheKey, TAXONOMY_TTL_MS, async () => {
+      const rows = await db
+        .select({
+          topicId: curriculumTopics.id,
+          topicName: curriculumTopics.name,
+          topicSortOrder: curriculumTopics.sortOrder,
+          topicIsActive: curriculumTopics.isActive,
+        })
+        .from(curriculumTopics)
+        .where(
+          and(
+            eq(curriculumTopics.grade, grade),
+            eq(curriculumTopics.subjectId, subjectId),
+            ...(includeInactive ? [] : [eq(curriculumTopics.isActive, true)]),
+          ),
+        )
+        .orderBy(asc(curriculumTopics.sortOrder), asc(curriculumTopics.name));
 
-    // Group into strands → sub-strands
-    const strandMap = new Map<
-      string,
-      { id: string; label: string; subStrands: { id: string; label: string }[] }
-    >();
+      const topicMap = new Map<
+        string,
+        {
+          id: string;
+          name: string;
+          sortOrder: number;
+          isActive: boolean;
+        }
+      >();
 
-    /**
-     * Some older ingested documents had H3 metadata sections (Core Competencies,
-     * Values, PCIs, Assessment Rubric etc.) stored at the sub-strand level because
-     * LlamaCloud parsed them as H2. Exclude them so they never appear in the
-     * topics sidebar — they belong in strand-context, not in the topic tree.
-     */
-    const METADATA_SECTION_PATTERNS = [
-      /^core[\s-]competencies/i,
-      /^values$/i,
-      /^pertinent\s+(and\s+)?contemporary\s+issues/i,
-      /^links?\s+to\s+other\s+subjects?/i,
-      /^suggested\s+assessment\s+rubric/i,
-      /^assessment\s+rubric/i,
-      /^suggested\s+learning\s+experiences?/i,
-    ];
-
-    const isMetadataSection = (label: string) =>
-      METADATA_SECTION_PATTERNS.some((p) => p.test(label.trim()));
-
-    for (const row of rows) {
-      if (!row.strand || !row.subStrand) continue;
-
-      // Skip metadata headings that crept in as sub-strands
-      if (isMetadataSection(row.subStrand)) continue;
-
-      const strandId = slugify(row.strand);
-
-      if (!strandMap.has(strandId)) {
-        strandMap.set(strandId, {
-          id: strandId,
-          label: row.strand,
-          subStrands: [],
-        });
+      for (const row of rows) {
+        if (!topicMap.has(row.topicId)) {
+          topicMap.set(row.topicId, {
+            id: row.topicId,
+            name: row.topicName,
+            sortOrder: row.topicSortOrder,
+            isActive: row.topicIsActive,
+          });
+        }
       }
 
-      const strand = strandMap.get(strandId)!;
-      const subId = slugify(row.subStrand);
-
-      // Avoid duplicates (different chunk rows can have the same sub-strand)
-      if (!strand.subStrands.some((s) => s.id === subId)) {
-        strand.subStrands.push({ id: subId, label: row.subStrand });
-      }
-    }
+      return Array.from(topicMap.values());
+    });
 
     res.json({
       grade,
-      subject,
-      strands: Array.from(strandMap.values()),
+      subjectId,
+      topics,
     });
   } catch (err) {
     next(err);

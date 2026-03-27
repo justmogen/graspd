@@ -46,10 +46,10 @@ export default function AuthPage() {
 
     try {
       await api.get('/me');
-      void navigate({ to: '/dashboard' });
+      void navigate({ to: '/tutoring' });
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
-        void navigate({ to: '/onBoardingForm', params: {} });
+        void navigate({ to: '/onBoardingForm' });
       } else {
         // Unknown error — reset flag so user can retry
         navigatedRef.current = false;

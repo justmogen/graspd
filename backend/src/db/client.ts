@@ -9,26 +9,32 @@
  */
 
 import 'dotenv/config';
+import dns from 'node:dns';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import { logger } from '../platform/logging/logger.ts';
 import * as contentSchema from './schema.ts';
+import * as contentRelations from './schema.relations.ts';
 import * as studentSchema from './student-profile.schema.ts';
-import * as sessionSchema from './session.schema.ts';
-import * as lessonPlanSchema from './lesson-plan.schema.ts';
-import * as workspaceSchema from './workspace.schema.ts';
+import * as conversationsSchema from './conversations.schema.ts';
+import * as conversationSchema from './conversation.schema.ts';
 
 // Merge both domain schemas so Drizzle query builder knows all tables.
 const schema = {
   ...contentSchema,
+  ...contentRelations,
   ...studentSchema,
-  ...sessionSchema,
-  ...lessonPlanSchema,
-  ...workspaceSchema,
+  ...conversationsSchema,
+  ...conversationSchema,
 };
 
 if (!process.env.DATABASE_URL) {
   throw new Error('[db/] DATABASE_URL environment variable is not set.');
 }
+
+// Keep resolver behavior stable even when the process is not started with
+// --dns-result-order=ipv4first.
+dns.setDefaultResultOrder('ipv4first');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -46,7 +52,7 @@ const pool = new Pool({
 // Idle connections that encounter errors emit on the pool — without this
 // handler, Node treats them as unhandled and terminates.
 pool.on('error', (err) => {
-  console.error('[db/pool] Unexpected idle connection error:', err.message);
+  logger.error({ err }, '[db/pool] Unexpected idle connection error');
 });
 
 const db = drizzle(pool, { schema });

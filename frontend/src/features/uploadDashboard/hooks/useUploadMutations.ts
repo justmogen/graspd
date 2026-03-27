@@ -1,6 +1,4 @@
 /**
- * useUploadMutations.ts — TanStack Query mutation hooks for the upload dashboard.
- *
  * Mirrors:
  *   POST   /admin/upload                → useIngestDocument
  *   POST   /admin/documents/:id/retry   → useRetryDocument
@@ -14,48 +12,52 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  deleteDocument,
   ingestDocument,
   retryDocument,
-  deleteDocument,
-  type UploadMetadata,
-  type UploadResponse,
-  type RetryResponse,
-  type DeleteResponse,
-} from '../api/upload.api';
+} from '../api/documents.api';
+import type {
+  DeleteResponse,
+  RetryOptions,
+  RetryResponse,
+  UploadMetadata,
+  UploadResponse,
+} from '../types/upload-contracts';
 import { documentsKeys } from './useDocuments';
+import { ragKeys } from '@/features/tutoring/hooks/use-topics';
 
-// ─── Ingest ───────────────────────────────────────────────────────────────────
-
+// ─── Ingest
 export function useIngestDocument() {
   const qc = useQueryClient();
   return useMutation<UploadResponse, Error, { file: File; metadata: UploadMetadata }>({
     mutationFn: ({ file, metadata }) => ingestDocument(file, metadata),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: documentsKeys.all });
+      void qc.invalidateQueries({ queryKey: ragKeys.all });
     },
   });
 }
 
-// ─── Retry ────────────────────────────────────────────────────────────────────
-
+// ─── Retry 
 export function useRetryDocument() {
   const qc = useQueryClient();
-  return useMutation<RetryResponse, Error, string>({
-    mutationFn: (documentId) => retryDocument(documentId),
+  return useMutation<RetryResponse, Error, { documentId: string; opts?: RetryOptions }>({
+    mutationFn: ({ documentId, opts }) => retryDocument(documentId, opts),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: documentsKeys.all });
+      void qc.invalidateQueries({ queryKey: ragKeys.all });
     },
   });
 }
 
-// ─── Delete ───────────────────────────────────────────────────────────────────
-
+// ─── Delete
 export function useDeleteDocument() {
   const qc = useQueryClient();
   return useMutation<DeleteResponse, Error, string>({
     mutationFn: (documentId) => deleteDocument(documentId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: documentsKeys.all });
+      void qc.invalidateQueries({ queryKey: ragKeys.all });
     },
   });
 }

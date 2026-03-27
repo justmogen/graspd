@@ -14,7 +14,7 @@ export function SuccessPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void navigate({ to: '/workspace' });
+      void navigate({ to: '/tutoring' });
     }, 2800);
     return () => clearTimeout(timer);
   }, [navigate]);

@@ -1,6 +1,6 @@
 {
-  "id": "f62da3a8-c7d3-4e7d-9ab2-4ec0ff450128",
-  "prevId": "a025c1eb-2746-47bc-bea1-d111194a6724",
+  "id": "cf690f45-010e-4821-a8e5-d9137f57adb0",
+  "prevId": "ac15eb58-7158-4aba-8002-1d0f1aa3ae59",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -27,10 +27,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "subject": {
-          "name": "subject",
-          "type": "subject",
-          "typeSchema": "public",
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topic_id": {
+          "name": "topic_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -40,18 +45,6 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
-        },
-        "term": {
-          "name": "term",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "year": {
-          "name": "year",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "chunk_index": {
           "name": "chunk_index",
@@ -79,30 +72,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "section_heading": {
-          "name": "section_heading",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "strand": {
-          "name": "strand",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sub_strand": {
-          "name": "sub_strand",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "image_id": {
-          "name": "image_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "embedding": {
           "name": "embedding",
           "type": "vector(1024)",
@@ -118,8 +87,8 @@
         }
       },
       "indexes": {
-        "idx_curriculum_chunks_grade_subject_type": {
-          "name": "idx_curriculum_chunks_grade_subject_type",
+        "idx_curriculum_chunks_grade_subject_topic_type": {
+          "name": "idx_curriculum_chunks_grade_subject_topic_type",
           "columns": [
             {
               "expression": "grade",
@@ -128,13 +97,34 @@
               "nulls": "last"
             },
             {
-              "expression": "subject",
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "topic_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
               "expression": "content_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_curriculum_chunks_topic": {
+          "name": "idx_curriculum_chunks_topic",
+          "columns": [
+            {
+              "expression": "topic_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -174,6 +164,32 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "curriculum_chunks_subject_id_curriculum_subjects_id_fk": {
+          "name": "curriculum_chunks_subject_id_curriculum_subjects_id_fk",
+          "tableFrom": "curriculum_chunks",
+          "tableTo": "curriculum_subjects",
+          "columnsFrom": [
+            "subject_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "curriculum_chunks_topic_id_curriculum_topics_id_fk": {
+          "name": "curriculum_chunks_topic_id_curriculum_topics_id_fk",
+          "tableFrom": "curriculum_chunks",
+          "tableTo": "curriculum_topics",
+          "columnsFrom": [
+            "topic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -211,10 +227,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "subject": {
-          "name": "subject",
-          "type": "subject",
-          "typeSchema": "public",
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topic_id": {
+          "name": "topic_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -224,18 +245,6 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
-        },
-        "term": {
-          "name": "term",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "year": {
-          "name": "year",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "title": {
           "name": "title",
@@ -249,21 +258,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "parse_status": {
-          "name": "parse_status",
-          "type": "parse_status",
-          "typeSchema": "public",
+        "file_size_bytes": {
+          "name": "file_size_bytes",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "embed_status": {
-          "name": "embed_status",
-          "type": "embed_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
+          "notNull": false
         },
         "pipeline_step": {
           "name": "pipeline_step",
@@ -301,8 +300,8 @@
         }
       },
       "indexes": {
-        "idx_curriculum_documents_grade_subject": {
-          "name": "idx_curriculum_documents_grade_subject",
+        "idx_curriculum_documents_grade_subject_topic": {
+          "name": "idx_curriculum_documents_grade_subject_topic",
           "columns": [
             {
               "expression": "grade",
@@ -311,7 +310,13 @@
               "nulls": "last"
             },
             {
-              "expression": "subject",
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "topic_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -338,7 +343,34 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "curriculum_documents_subject_id_curriculum_subjects_id_fk": {
+          "name": "curriculum_documents_subject_id_curriculum_subjects_id_fk",
+          "tableFrom": "curriculum_documents",
+          "tableTo": "curriculum_subjects",
+          "columnsFrom": [
+            "subject_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "curriculum_documents_topic_id_curriculum_topics_id_fk": {
+          "name": "curriculum_documents_topic_id_curriculum_topics_id_fk",
+          "tableFrom": "curriculum_documents",
+          "tableTo": "curriculum_topics",
+          "columnsFrom": [
+            "topic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "curriculum_documents_file_path_unique": {
@@ -353,8 +385,8 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
-    "public.curriculum_images": {
-      "name": "curriculum_images",
+    "public.curriculum_subjects": {
+      "name": "curriculum_subjects",
       "schema": "",
       "columns": {
         "id": {
@@ -364,66 +396,31 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
+        "slug": {
+          "name": "slug",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "page_number": {
-          "name": "page_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "image_index": {
-          "name": "image_index",
-          "type": "integer",
+        "name": {
+          "name": "name",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "storage_path": {
-          "name": "storage_path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mime_type": {
-          "name": "mime_type",
-          "type": "text",
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": "'image/png'"
+          "default": true
         },
-        "width_px": {
-          "name": "width_px",
+        "sort_order": {
+          "name": "sort_order",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
-        },
-        "height_px": {
-          "name": "height_px",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "file_size_bytes": {
-          "name": "file_size_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "caption": {
-          "name": "caption",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tags": {
-          "name": "tags",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": 0
         },
         "created_at": {
           "name": "created_at",
@@ -431,14 +428,144 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "idx_images_document": {
-          "name": "idx_images_document",
+        "idx_curriculum_subjects_active": {
+          "name": "idx_curriculum_subjects_active",
           "columns": [
             {
-              "expression": "document_id",
+              "expression": "is_active",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "curriculum_subjects_slug_unique": {
+          "name": "curriculum_subjects_slug_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "slug"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.curriculum_topics": {
+      "name": "curriculum_topics",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grade": {
+          "name": "grade",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_curriculum_topics_subject_grade": {
+          "name": "idx_curriculum_topics_subject_grade",
+          "columns": [
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "grade",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_curriculum_topics_active": {
+          "name": "idx_curriculum_topics_active",
+          "columns": [
+            {
+              "expression": "is_active",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort_order",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -451,17 +578,17 @@
         }
       },
       "foreignKeys": {
-        "curriculum_images_document_id_curriculum_documents_id_fk": {
-          "name": "curriculum_images_document_id_curriculum_documents_id_fk",
-          "tableFrom": "curriculum_images",
-          "tableTo": "curriculum_documents",
+        "curriculum_topics_subject_id_curriculum_subjects_id_fk": {
+          "name": "curriculum_topics_subject_id_curriculum_subjects_id_fk",
+          "tableFrom": "curriculum_topics",
+          "tableTo": "curriculum_subjects",
           "columnsFrom": [
-            "document_id"
+            "subject_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -494,10 +621,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "subject": {
-          "name": "subject",
-          "type": "subject",
-          "typeSchema": "public",
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topic_id": {
+          "name": "topic_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -507,18 +639,6 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
-        },
-        "strand": {
-          "name": "strand",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sub_strand": {
-          "name": "sub_strand",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "question": {
           "name": "question",
@@ -539,13 +659,6 @@
           "notNull": true,
           "default": 2
         },
-        "is_verified": {
-          "name": "is_verified",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "question_embedding": {
           "name": "question_embedding",
           "type": "vector(1024)",
@@ -561,8 +674,8 @@
         }
       },
       "indexes": {
-        "idx_qa_grade_subject": {
-          "name": "idx_qa_grade_subject",
+        "idx_qa_grade_subject_topic": {
+          "name": "idx_qa_grade_subject_topic",
           "columns": [
             {
               "expression": "grade",
@@ -571,28 +684,13 @@
               "nulls": "last"
             },
             {
-              "expression": "subject",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_qa_strand": {
-          "name": "idx_qa_strand",
-          "columns": [
-            {
-              "expression": "strand",
+              "expression": "subject_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "sub_strand",
+              "expression": "topic_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -617,12 +715,43 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "synthetic_qa_pairs_subject_id_curriculum_subjects_id_fk": {
+          "name": "synthetic_qa_pairs_subject_id_curriculum_subjects_id_fk",
+          "tableFrom": "synthetic_qa_pairs",
+          "tableTo": "curriculum_subjects",
+          "columnsFrom": [
+            "subject_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "synthetic_qa_pairs_topic_id_curriculum_topics_id_fk": {
+          "name": "synthetic_qa_pairs_topic_id_curriculum_topics_id_fk",
+          "tableFrom": "synthetic_qa_pairs",
+          "tableTo": "curriculum_topics",
+          "columnsFrom": [
+            "topic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "chk_synthetic_qa_pairs_notes_only": {
+          "name": "chk_synthetic_qa_pairs_notes_only",
+          "value": "\"synthetic_qa_pairs\".\"content_type\" = 'notes'"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.student_profiles": {
@@ -812,10 +941,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "subject": {
-          "name": "subject",
-          "type": "subject",
-          "typeSchema": "public",
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topic_id": {
+          "name": "topic_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -882,9 +1016,57 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "idx_sessions_taxonomy": {
+          "name": "idx_sessions_taxonomy",
+          "columns": [
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "topic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "student_sessions_subject_id_curriculum_subjects_id_fk": {
+          "name": "student_sessions_subject_id_curriculum_subjects_id_fk",
+          "tableFrom": "student_sessions",
+          "tableTo": "curriculum_subjects",
+          "columnsFrom": [
+            "subject_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "student_sessions_topic_id_curriculum_topics_id_fk": {
+          "name": "student_sessions_topic_id_curriculum_topics_id_fk",
+          "tableFrom": "student_sessions",
+          "tableTo": "curriculum_topics",
+          "columnsFrom": [
+            "topic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -920,8 +1102,20 @@
           "primaryKey": false,
           "notNull": true
         },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "metadata": {
           "name": "metadata",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parsed_content": {
+          "name": "parsed_content",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -970,6 +1164,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "uq_messages_session_idempotency": {
+          "name": "uq_messages_session_idempotency",
+          "columns": [
+            {
+              "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1000,7 +1215,6 @@
       "schema": "public",
       "values": [
         "text",
-        "image",
         "table"
       ]
     },
@@ -1016,24 +1230,6 @@
         "knec_scoring_guide"
       ]
     },
-    "public.embed_status": {
-      "name": "embed_status",
-      "schema": "public",
-      "values": [
-        "pending",
-        "embedded",
-        "failed"
-      ]
-    },
-    "public.parse_status": {
-      "name": "parse_status",
-      "schema": "public",
-      "values": [
-        "pending",
-        "parsed",
-        "failed"
-      ]
-    },
     "public.pipeline_step": {
       "name": "pipeline_step",
       "schema": "public",
@@ -1042,29 +1238,10 @@
         "queued",
         "parsing",
         "chunked",
-        "captioning",
         "embedding",
         "qa_generating",
         "done",
         "failed"
-      ]
-    },
-    "public.subject": {
-      "name": "subject",
-      "schema": "public",
-      "values": [
-        "mathematics",
-        "english",
-        "kiswahili",
-        "integrated_science",
-        "social_studies",
-        "agriculture_and_nutrition",
-        "creative_arts_and_sports",
-        "pre_technical_studies",
-        "cre",
-        "ire",
-        "hre",
-        "general"
       ]
     },
     "public.curriculum_type": {

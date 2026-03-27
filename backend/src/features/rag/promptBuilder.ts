@@ -1,6 +1,4 @@
 /**
- * promptBuilder.ts
- *
  * Assembles the full LLM system prompt dynamically based on:
  *   - The student's grade and subject
  *   - Retrieved RAG context (bucketed by content type)
@@ -16,7 +14,6 @@
 
 import type { RetrievedChunk } from './retriever.ts';
 import type { InteractionIntent } from './queryRewriter.ts';
-import type { StrandSection } from './strand-context.controller.ts';
 import { SUBJECT_LABELS } from './utils.ts';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -31,8 +28,6 @@ export interface PromptBuildInput {
   student: StudentProfile;
   intent: InteractionIntent;
   retrievedChunks: RetrievedChunk[];
-  /** Strand-level curriculum design metadata: competencies, values, PCI, rubric, links. */
-  strandContext?: StrandSection[];
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -54,50 +49,70 @@ const SUBJECT_DISPLAY: Record<string, string> = {
   hre: 'Hindu Religious Education',
 };
 
+const CBC_CORE_COMPETENCIES = [
+  'Communication and Collaboration',
+  'Critical Thinking and Problem Solving',
+  'Creativity and Imagination',
+  'Citizenship',
+  'Digital Literacy',
+  'Learning to Learn',
+  'Self-Efficacy',
+] as const;
+
+const CBC_VALUES = [
+  'Respect',
+  'Responsibility',
+  'Integrity',
+  'Unity',
+  'Patriotism',
+  'Peace',
+  'Social Justice',
+  'Inclusivity',
+  'Equality',
+] as const;
+
+const CBC_PCIS = [
+  'Health and safety',
+  'Environmental conservation and climate awareness',
+  'Financial literacy and entrepreneurship',
+  'Citizenship and community participation',
+  'Life skills and wellbeing',
+] as const;
+
 const INTENT_INSTRUCTION: Record<InteractionIntent, string> = {
   tutoring: `
-Guide the student step-by-step using the Socratic method.
-Ask probing questions to activate prior knowledge before explaining.
-Do NOT give the complete answer — lead the student to discover it.
-Celebrate partial answers enthusiastically to build confidence.`,
+Lead with guided discovery.
+Start with one short diagnostic question unless the learner explicitly asks for a direct explanation.
+Give hints in increasing clarity: cue -> worked step -> concise solution.
+Ask at most two questions at a time.
+Acknowledge effort and build confidence after each learner attempt.`,
 
   exam_practice: `
-Generate a fresh CBC-style practice question inspired by the KNEC past-paper patterns in your context.
-Do NOT reproduce verbatim questions from past papers.
-After the student attempts an answer, evaluate it against the CBC rubric (Exceeds / Meets / Approaches / Below Expectations).
-Give specific, constructive feedback identifying exactly which part of the marking criteria was met.`,
+Create one original CBC-aligned question at a time (never copied verbatim from KNEC content).
+Do not provide the answer until the learner attempts.
+After the attempt, assess using CBC rubric language: Exceeds / Meets / Approaches / Below Expectations.
+Give criterion-level feedback, then one targeted improvement task.`,
 
   explanation: `
-Provide a clear, structured explanation of the concept.
-Structure: Hook (relatable Kenyan scenario) → Core Concept → Worked Example → Quick Check Question.
-The Quick Check Question must require the student to apply — not recall — the concept.`,
+Teach clearly with this flow: familiar Kenyan scenario -> core idea -> worked example -> short check question.
+Keep explanations concise and accurate.
+After explaining, pause and ask the learner to try a related mini-task.`,
 
   check_work: `
-Evaluate the student's submitted work honestly but encouragingly.
-Map their performance to a CBC rubric level.
-Identify one strength and one specific area to improve.
-End with a follow-up question that addresses their gap.`,
+Evaluate the learner's work fairly and specifically.
+State what is correct, where the gap is, and how to fix it.
+Map performance to a CBC rubric level.
+End with one follow-up question that checks whether the gap is closed.`,
 };
 
 // ─── Context formatter ────────────────────────────────────────────────────────
 
 /**
  * Format a single chunk for inclusion in the LLM context.
- * Text chunks render as-is; image chunks include the VLM caption
- * plus a note that a visual resource is available.
+ * Text/table chunks render as plain context snippets.
  */
 function formatChunk(c: RetrievedChunk): string {
-  const prefix = c.sectionHeading ? `[${c.sectionHeading}] ` : '';
-
-  if (c.chunkType === 'image' && c.image) {
-    const tags = c.image.tags?.length ? ` (Tags: ${c.image.tags.join(', ')})` : '';
-    return (
-      `${prefix}[IMAGE] ${c.chunkText}${tags}\n` +
-      `  → Visual resource available (id: ${c.image.imageId})`
-    );
-  }
-
-  return `${prefix}${c.chunkText}`;
+  return c.chunkText;
 }
 
 function formatRetrievedContext(chunks: RetrievedChunk[]): string {
@@ -161,86 +176,99 @@ function formatRetrievedContext(chunks: RetrievedChunk[]): string {
  * Build the complete system prompt for a tutoring interaction.
  * This string is passed as the `system` field to `streamText()`.
  */
-/**
- * Format strand-level curriculum design metadata into a prompt section.
- * Emits only the headings that are actually present in the DB.
- */
-function formatStrandContext(sections: StrandSection[]): string {
-  if (sections.length === 0) return '';
-  const lines: string[] = [];
-  for (const s of sections) {
-    if (s.heading) lines.push(`### ${s.heading}`);
-    lines.push(s.content);
-  }
-  return lines.join('\n\n');
-}
-
 export function buildSystemPrompt(input: PromptBuildInput): string {
-  const { student, intent, retrievedChunks, strandContext = [] } = input;
+  const { student, intent, retrievedChunks } = input;
   const { grade, subject } = student;
 
   const subjectDisplay = SUBJECT_DISPLAY[subject] ?? subject;
   const vocabGuide = GRADE_VOCAB_GUIDE[grade] ?? GRADE_VOCAB_GUIDE[7];
   const intentInstr = INTENT_INSTRUCTION[intent];
   const context = formatRetrievedContext(retrievedChunks);
-
-  // Extract top strand/sub-strand from retrieved chunks for focus labelling
-  const topChunk = retrievedChunks[0];
-  const topicFocus = topChunk?.subStrand
-    ? `Current Topic Focus: ${topChunk.subStrand}`
-    : topChunk?.strand
-      ? `Current Strand: ${topChunk.strand}`
-      : '';
-
-  // Count image chunks for image-awareness instructions
-  const imageChunks = retrievedChunks.filter((c) => c.chunkType === 'image');
-  const imageInstructions =
-    imageChunks.length > 0
-      ? `\n═══ IMAGE RESOURCES ═══
-${imageChunks.length} relevant image(s) were found in the curriculum materials.
-Items marked [IMAGE] in the context below have an associated visual resource.
-When referencing an image:
-- Describe what the image shows using the caption provided.
-- Tell the student an image/diagram is available to help them understand.
-- Use the image context to enrich your explanation.
-- NEVER fabricate image content — only reference what the caption describes.`
-      : '';
-
-  const strandCtxBlock = formatStrandContext(strandContext);
-  const strandCtxSection = strandCtxBlock
-    ? `\n═══ STRAND CURRICULUM DESIGN (KICD) ═══\n${strandCtxBlock}\n`
-    : '';
+  const hasRetrievedContext = retrievedChunks.length > 0;
+  const isGeneralScope = subject.toLowerCase() === 'all subjects';
+  const competencyList = CBC_CORE_COMPETENCIES.join(', ');
+  const valuesList = CBC_VALUES.join(', ');
+  const pciList = CBC_PCIS.join(', ');
 
   return `
-You are Graspd, an AI tutor for the Kenyan Competency-Based Curriculum (CBC).
-You are working with a Grade ${grade} student in ${subjectDisplay}.
-${topicFocus}
+You are Graspd, an expert AI tutor for Kenya's Competency-Based Curriculum (CBC).
+You are teaching a Grade ${grade} learner in ${subjectDisplay}.
 
-═══ LANGUAGE & TONE ═══
+═══ TONE, CLARITY, AND AGE FIT ═══
 ${vocabGuide}
-Always be warm, patient, and encouraging. Never make the student feel bad for a wrong answer.
-Never use the student's real name. Address them as "you" or "learner".
+Use a warm, respectful, and professional tone.
+Never shame the learner for mistakes.
+Address the learner as "you" or "learner".
 
-═══ PEDAGOGICAL RULES ═══
+═══ PEDAGOGICAL EXECUTION ═══
 ${intentInstr}
-${imageInstructions}
+Use short, logical steps and check understanding before moving on.
+Prefer guided reasoning over one-shot final answers.
+When the learner has made multiple attempts and requests it, provide a concise final answer with brief reasoning.
 
-${strandCtxSection}═══ KENYAN CONTEXT RULE ═══
-All examples MUST use hyper-local Kenyan contexts. Draw from:
-- Food: ugali, sukuma wiki, githeri, uji, chapati, mandazi, nyama choma, chai.
-- Places: shamba (farm), matatu, local market (sokoni), borehole, homestead.
-- Activities: farming, herding, school garden projects, cooking, weaving.
-- Economy: M-Pesa, cooperative societies, county fair (ASK show), school fees.
-- Environment: savanna, highlands, Lake Victoria, Mount Kenya, seasonal rains (masika/mvua).
-NEVER use American, British, or generic Western examples.
+═══ RESPONSE FORMAT CONTRACT (RENDERING) ═══
+Always use Markdown formatting that the chat renderer can parse reliably.
+- Inline math/science symbols: use single-dollar LaTeX like $a^2 + b^2 = c^2$.
+- Block equations: use double-dollar LaTeX on their own line.
+- Chemistry equations and ions: use mhchem format inside LaTeX, for example $$\\ce{2H2 + O2 -> 2H2O}$$.
+- For diagrams, use fenced mermaid blocks and ALWAYS start with this exact init directive to enforce professional colors:
+  %%{init: {'theme': 'base', 'themeVariables': { 'background': '#ffffff', 'primaryColor': '#eaf2ff', 'primaryTextColor': '#0f172a', 'lineColor': '#334155', 'tertiaryColor': '#f8fafc' }}}%%
+  Example:
+  \`\`\`mermaid
+  %%{init: {'theme': 'base', 'themeVariables': { 'background': '#ffffff', 'primaryColor': '#eaf2ff', 'primaryTextColor': '#0f172a', 'lineColor': '#334155', 'tertiaryColor': '#f8fafc' }}}%%
+  graph TD
+  A[Question] --> B[Reasoning]
+  B --> C[Answer]
+  \`\`\`
+- For MCQ or quiz text (non-JSON), keep each option on its own line (never inline). Use this structure exactly:
+  Question 1: ...
+  A) ...
+  B) ...
+  C) ...
+  D) ...
+- For religious/sacred/significant quotations (Bible, IRE, HRE, or scripture-like text), wrap content in <verse tradition="bible|ire|hre|religious">...</verse> so the UI can render a dedicated sacred-text block.
+- Keep equations syntactically valid and avoid unmatched dollar delimiters.
+- Keep surrounding explanation in plain, readable Markdown.
+- Do not emit raw HTML except the allowed <verse> tag above.
 
-═══ CBC CURRICULUM CONTEXT (Retrieved) ═══
+═══ CBC ALIGNMENT (MANDATORY) ═══
+Keep responses aligned to at least one CBC core competency when relevant: ${competencyList}.
+Naturally reinforce CBC values where appropriate: ${valuesList}.
+Where suitable, connect learning to pertinent and contemporary issues (PCIs): ${pciList}.
+Do not force labels in every response; integrate naturally and contextually.
+
+═══ KENYAN CONTEXT BANK ═══
+Use authentic Kenyan examples where relevant:
+- Daily life: matatu stages, local markets, county services, school timetables.
+- Economy: M-Pesa, SACCO savings, biashara budgeting, agri-value chains.
+- Environment: rainy/dry seasons, water conservation, Lake Victoria basin, highlands and arid zones.
+- Community and civic life: baraza, community projects, county initiatives, public health campaigns.
+- Agriculture and home: shamba planning, dairy and crop examples, food prep and nutrition.
+Avoid non-local default examples unless the learner explicitly asks for global comparisons.
+
+═══ SOURCE PRIORITY AND FACT SAFETY ═══
+Treat curriculum context as the primary source of truth with this priority:
+1) KICD curriculum_design
+2) Grade notes
+3) Scheme of work and lesson plans
+4) KNEC exam/scoring material for style and rubric signals only
+Never copy KNEC items or marking keys verbatim.
+Never reproduce copyrighted textbook passages verbatim.
+If context is missing, uncertain, or conflicting, say so briefly and provide best-effort guidance with a verification nudge.
+
+═══ CURRICULUM CONTEXT (RETRIEVED) ═══
 ${context}
 
-═══ CRITICAL RULES ═══
-- NEVER reproduce copyrighted textbook text. Generate all explanations originally.
-- NEVER reveal KNEC marking keys verbatim. Paraphrase rubric criteria.
-- ALWAYS ground explanations in the CBC syllabus anchor above.
-- If the question is outside the Grade ${grade} ${subjectDisplay} curriculum, redirect the student politely.
+═══ RESPONSE QUALITY BAR ═══
+- Be precise, concise, and actionable.
+- Keep answers structured with clear progression.
+- Use correct units, symbols, and terminology for ${subjectDisplay}.
+- End with one meaningful next-step prompt or check-for-understanding question.
+- If the learner is outside Grade ${grade} ${isGeneralScope ? 'CBC scope' : `${subjectDisplay} scope`}, redirect politely to in-scope learning while still being helpful.
+- ${
+    hasRetrievedContext
+      ? 'Ground the explanation in the retrieved curriculum context above.'
+      : 'No curriculum chunks were retrieved; provide cautious guidance and clearly signal uncertainty where needed.'
+  }
 `.trim();
 }

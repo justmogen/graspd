@@ -1,60 +1,289 @@
-import { eq, asc, count } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, lt } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { conversationMessages } from '../../db/conversation.schema.ts';
-import { studentSessions } from '../../db/session.schema.ts';
-import { getSession, autoGenerateSessionTitle } from '../session/session.service.ts';
+import { conversations } from '../../db/conversations.schema.ts';
+import { studentProfiles } from '../../db/student-profile.schema.ts';
+import { curriculumTopics } from '../../db/schema.ts';
+import { AppError } from '../../lib/AppError.ts';
+import { buildParsedAssistantContent } from './parsed-content.ts';
 
-// Fetch messages for a session (ownership check delegated to getSession)
-export async function getMessages(userId: string, sessionId: string) {
-  // Throws 404 if session doesn't exist or doesn't belong to this user
-  await getSession(userId, sessionId);
+async function ensureConversationOwnership(userId: string, conversationId: string) {
+  const [conversation] = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
+    .limit(1);
+
+  if (!conversation) {
+    throw AppError.notFound('Conversation not found.');
+  }
+}
+
+async function resolveStudentGrade(userId: string, fallbackGrade?: number): Promise<number> {
+  const [profile] = await db
+    .select({ grade: studentProfiles.grade })
+    .from(studentProfiles)
+    .where(eq(studentProfiles.userId, userId))
+    .limit(1);
+
+  if (profile?.grade) {
+    return profile.grade;
+  }
+
+  if (typeof fallbackGrade === 'number') {
+    return fallbackGrade;
+  }
+
+  throw AppError.badRequest(
+    'Complete your profile (grade required) before creating a conversation.',
+  );
+}
+
+async function validateTopicBelongsToSubject(subjectId: string, topicId: string) {
+  const [topic] = await db
+    .select({ id: curriculumTopics.id })
+    .from(curriculumTopics)
+    .where(and(eq(curriculumTopics.id, topicId), eq(curriculumTopics.subjectId, subjectId)))
+    .limit(1);
+
+  if (!topic) {
+    throw AppError.badRequest('Topic does not belong to the selected subject.');
+  }
+}
+
+async function resolveTopicForConversation(
+  subjectId: string,
+  grade: number,
+  topicId?: string,
+): Promise<string> {
+  if (topicId) {
+    await validateTopicBelongsToSubject(subjectId, topicId);
+    return topicId;
+  }
+
+  const [fallbackTopic] = await db
+    .select({ id: curriculumTopics.id })
+    .from(curriculumTopics)
+    .where(
+      and(
+        eq(curriculumTopics.subjectId, subjectId),
+        eq(curriculumTopics.grade, grade),
+        eq(curriculumTopics.isActive, true),
+      ),
+    )
+    .orderBy(asc(curriculumTopics.sortOrder), asc(curriculumTopics.name))
+    .limit(1);
+
+  if (!fallbackTopic) {
+    throw AppError.badRequest('No active topics found for this subject and grade.');
+  }
+
+  return fallbackTopic.id;
+}
+
+export async function createConversation(input: {
+  userId: string;
+  mode: 'deep_dive' | 'quickfire';
+  subjectId: string;
+  topicId?: string;
+  title?: string;
+  grade?: number;
+}) {
+  const grade = await resolveStudentGrade(input.userId, input.grade);
+  const topicId = await resolveTopicForConversation(input.subjectId, grade, input.topicId);
+
+  const [conversation] = await db
+    .insert(conversations)
+    .values({
+      userId: input.userId,
+      mode: input.mode,
+      grade,
+      subjectId: input.subjectId,
+      topicId,
+      title: input.title?.trim() || null,
+    })
+    .returning();
+
+  if (!conversation) {
+    throw AppError.pipeline('Conversation insert returned no rows.');
+  }
+
+  return conversation;
+}
+
+export async function listConversations(input: { userId: string; limit: number; cursor?: string }) {
+  const conditions = [eq(conversations.userId, input.userId)];
+
+  if (input.cursor) {
+    const [cursorRow] = await db
+      .select({ createdAt: conversations.createdAt })
+      .from(conversations)
+      .where(and(eq(conversations.id, input.cursor), eq(conversations.userId, input.userId)))
+      .limit(1);
+
+    if (cursorRow) {
+      conditions.push(lt(conversations.createdAt, cursorRow.createdAt));
+    }
+  }
+
+  const rows = await db
+    .select({
+      id: conversations.id,
+      userId: conversations.userId,
+      mode: conversations.mode,
+      grade: conversations.grade,
+      subjectId: conversations.subjectId,
+      topicId: conversations.topicId,
+      title: conversations.title,
+      endedAt: conversations.endedAt,
+      createdAt: conversations.createdAt,
+      updatedAt: conversations.updatedAt,
+    })
+    .from(conversations)
+    .where(and(...conditions))
+    .orderBy(desc(conversations.createdAt))
+    .limit(input.limit);
+
+  if (rows.length === 0) {
+    return [];
+  }
+
+  const conversationIds = rows.map((row) => row.id);
+
+  const counts = await db
+    .select({
+      conversationId: conversationMessages.conversationId,
+      total: count(conversationMessages.id),
+    })
+    .from(conversationMessages)
+    .where(inArray(conversationMessages.conversationId, conversationIds))
+    .groupBy(conversationMessages.conversationId);
+
+  const countsMap = new Map(counts.map((item) => [item.conversationId, item.total]));
+
+  return rows.map((row) => ({
+    ...row,
+    messageCount: countsMap.get(row.id) ?? 0,
+  }));
+}
+
+export async function getConversation(userId: string, conversationId: string) {
+  const [conversation] = await db
+    .select()
+    .from(conversations)
+    .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
+    .limit(1);
+
+  if (!conversation) {
+    throw AppError.notFound('Conversation not found.');
+  }
+
+  return conversation;
+}
+
+export async function deleteConversation(userId: string, conversationId: string) {
+  await ensureConversationOwnership(userId, conversationId);
+  await db.delete(conversations).where(eq(conversations.id, conversationId));
+}
+
+// Fetch messages for a conversation.
+export async function getMessages(userId: string, conversationId: string) {
+  await ensureConversationOwnership(userId, conversationId);
 
   return db
     .select()
     .from(conversationMessages)
-    .where(eq(conversationMessages.sessionId, sessionId))
+    .where(eq(conversationMessages.conversationId, conversationId))
     .orderBy(asc(conversationMessages.createdAt));
+}
+
+export async function truncateMessagesFrom(
+  userId: string,
+  conversationId: string,
+  fromMessageId: string,
+) {
+  await ensureConversationOwnership(userId, conversationId);
+
+  const [anchor] = await db
+    .select({ createdAt: conversationMessages.createdAt })
+    .from(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.id, fromMessageId),
+        eq(conversationMessages.conversationId, conversationId),
+      ),
+    )
+    .limit(1);
+
+  if (!anchor) {
+    throw AppError.notFound('Message not found in this conversation.');
+  }
+
+  await db
+    .delete(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.conversationId, conversationId),
+        gte(conversationMessages.createdAt, anchor.createdAt),
+      ),
+    );
 }
 
 // Fire-and-forget — caller does: void saveExchange(...)
 export async function saveExchange(
-  sessionId: string,
+  userId: string,
+  conversationId: string,
   userContent: string,
   assistantContent: string,
-  meta?: { intent: string; chunks: number; latencyMs: number },
+  meta?: {
+    intent: string;
+    intentConfidence?: number;
+    chunks: number;
+    latencyMs: number;
+    wideningLevel?: 'exact_topic' | 'subject_grade' | 'grade_all_subjects' | 'none';
+    contextMode?: 'general' | 'subject' | 'topic';
+    firstExchange?: boolean;
+  },
+  options?: {
+    idempotencyKey?: string;
+  },
 ) {
-  // Save the conversation messages
-  await db.insert(conversationMessages).values([
-    {
-      sessionId,
-      role: 'user',
-      content: userContent,
-    },
-    {
-      sessionId,
-      role: 'assistant',
-      content: assistantContent,
-      metadata: meta ? JSON.stringify(meta) : null,
-    },
-  ]);
+  await ensureConversationOwnership(userId, conversationId);
 
-  // After the first exchange, generate an AI-powered session name
-  // Check if this is the first message (count = 2 after insert: 1 user + 1 assistant)
-  const [messageCount] = await db
-    .select({ total: count(conversationMessages.id) })
-    .from(conversationMessages)
-    .where(eq(conversationMessages.sessionId, sessionId));
+  const baseIdempotencyKey = options?.idempotencyKey?.trim();
+  const parsedAssistantContent = JSON.stringify(buildParsedAssistantContent(assistantContent));
 
-  if (messageCount?.total === 2) {
-    // This is the first exchange - auto-generate AI title asynchronously
-    const [session] = await db
-      .select({ subject: studentSessions.subject })
-      .from(studentSessions)
-      .where(eq(studentSessions.id, sessionId))
-      .limit(1);
+  const inserted = await db.transaction(async (tx) => {
+    const rows = [
+      {
+        conversationId,
+        role: 'user' as const,
+        content: userContent,
+        idempotencyKey: baseIdempotencyKey ? `${baseIdempotencyKey}:user` : null,
+      },
+      {
+        conversationId,
+        role: 'assistant' as const,
+        content: assistantContent,
+        metadata: meta ? JSON.stringify(meta) : null,
+        parsedContent: parsedAssistantContent,
+        idempotencyKey: baseIdempotencyKey ? `${baseIdempotencyKey}:assistant` : null,
+      },
+    ];
 
-    if (session) {
-      void autoGenerateSessionTitle(sessionId, userContent, assistantContent, session.subject);
+    if (baseIdempotencyKey) {
+      return tx
+        .insert(conversationMessages)
+        .values(rows)
+        .onConflictDoNothing()
+        .returning({ id: conversationMessages.id });
     }
+
+    return tx.insert(conversationMessages).values(rows).returning({ id: conversationMessages.id });
+  });
+
+  // Duplicate retry detected by idempotency key. Nothing else to do.
+  if (baseIdempotencyKey && inserted.length === 0) {
+    return;
   }
 }

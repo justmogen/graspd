@@ -9,6 +9,7 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import { getAuth } from '../../middleware/requireAuth.ts';
+import { sendValidationError } from '../../lib/validation-error.ts';
 import { CreateProfileSchema, UpdateProfileSchema } from './student.schema.ts';
 import * as service from './student.service.ts';
 
@@ -38,10 +39,7 @@ export async function createMe(req: Request, res: Response, next: NextFunction) 
   try {
     const parsed = CreateProfileSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({
-        error: 'Invalid profile data.',
-        details: parsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, parsed.error, 'Invalid profile data.');
       return;
     }
 
@@ -63,10 +61,7 @@ export async function updateMe(req: Request, res: Response, next: NextFunction) 
   try {
     const parsed = UpdateProfileSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({
-        error: 'Invalid update data.',
-        details: parsed.error.flatten().fieldErrors,
-      });
+      sendValidationError(res, parsed.error, 'Invalid update data.');
       return;
     }
 

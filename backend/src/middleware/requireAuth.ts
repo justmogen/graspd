@@ -17,7 +17,24 @@ import type { Request, Response, NextFunction } from 'express';
 import { jwtVerify, createRemoteJWKSet, errors as joseErrors } from 'jose';
 import { AppError } from '../lib/AppError.ts';
 
-// ─── Startup guard ───────────────────────────────────────────────────────────
+type UserRole = 'admin' | 'student';
+
+function deriveUserRole(payload: Record<string, unknown>): UserRole {
+  const directRole = payload['role'];
+  if (directRole === 'admin') return 'admin';
+
+  const appMetadata = payload['app_metadata'];
+  if (appMetadata && typeof appMetadata === 'object') {
+    const role = (appMetadata as Record<string, unknown>)['role'];
+    if (role === 'admin') return 'admin';
+
+    const roles = (appMetadata as Record<string, unknown>)['roles'];
+    if (Array.isArray(roles) && roles.includes('admin')) return 'admin';
+  }
+
+  return 'student';
+}
+
 
 if (!process.env.SUPABASE_URL) {
   throw new Error('[requireAuth] SUPABASE_URL is not set.');
@@ -63,7 +80,11 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       return next(AppError.unauthorized('JWT is missing required claims.'));
     }
 
-    req.auth = { userId, email };
+    req.auth = {
+      userId,
+      email,
+      role: deriveUserRole(payload as Record<string, unknown>),
+    };
     return next();
   } catch (err) {
     if (err instanceof joseErrors.JWTExpired) {

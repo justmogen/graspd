@@ -1,31 +1,38 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
-import { useDeleteSession } from '../hooks/use-sessions';
+import { useDeleteConversation } from '../hooks/use-conversations';
 import { useTutoringStore } from '../store/tutoring-store';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { type Session } from '@/lib/session-api';
+import { useNavigate } from '@tanstack/react-router';
+import { type Conversation } from '@/lib/conversation-api';
 import { cn } from '@/lib/cn';
 
-interface DeleteSessionModalProps {
-  session: Session | null;
+interface DeleteConversationModalProps {
+  conversation: Conversation | null;
+  currentConversationId?: string | null;
+  routeTo?: '/tutoring';
   onClose: () => void;
 }
 
-export function DeleteSessionModal({ session, onClose }: DeleteSessionModalProps) {
-  const { mutate: deleteSession, isPending } = useDeleteSession();
-  const { sessionId: currentSessionId } = useSearch({ from: '/tutoring/' });
+export function DeleteConversationModal({
+  conversation,
+  currentConversationId,
+  routeTo = '/tutoring',
+  onClose,
+}: DeleteConversationModalProps) {
+  const { mutate: deleteConversation, isPending } = useDeleteConversation();
   const navigate = useNavigate();
   const selectSubject = useTutoringStore((s) => s.selectSubject);
+  const setConversationId = useTutoringStore((s) => s.setConversationId);
   const [isVisible, setIsVisible] = useState(false);
 
   // Animate in
   useEffect(() => {
-    if (session) {
+    if (conversation) {
       requestAnimationFrame(() => setIsVisible(true));
     } else {
       requestAnimationFrame(() => setIsVisible(false));
     }
-  }, [session]);
+  }, [conversation]);
 
   const handleClose = useCallback(() => {
     setIsVisible(false);
@@ -33,31 +40,42 @@ export function DeleteSessionModal({ session, onClose }: DeleteSessionModalProps
   }, [onClose]);
 
   const handleDelete = useCallback(() => {
-    if (!session) return;
-    deleteSession(session.id, {
+    if (!conversation) return;
+    deleteConversation(conversation.id, {
       onSuccess: () => {
-        if (currentSessionId === session.id) {
-          selectSubject(session.subject);
-          void navigate({ to: '/tutoring', search: { subject: session.subject } });
+        if (currentConversationId === conversation.id) {
+          // Reset currently open deleted conversation to a clean subject-level state.
+          setConversationId(null);
+          selectSubject(conversation.subjectId);
+          void navigate({ to: routeTo, search: { subject: conversation.subjectId } });
         }
         handleClose();
       },
     });
-  }, [session, deleteSession, currentSessionId, selectSubject, navigate, handleClose]);
+  }, [
+    conversation,
+    deleteConversation,
+    currentConversationId,
+    setConversationId,
+    selectSubject,
+    navigate,
+    routeTo,
+    handleClose,
+  ]);
 
   // Close on Escape
   useEffect(() => {
-    if (!session) return;
+    if (!conversation) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [session, handleClose]);
+  }, [conversation, handleClose]);
 
-  if (!session) return null;
+  if (!conversation) return null;
 
-  const title = session.title || session.activeSubStrandLabel || 'General Discussion';
+  const title = conversation.title || 'General Discussion';
 
   return (
     <div
@@ -79,7 +97,7 @@ export function DeleteSessionModal({ session, onClose }: DeleteSessionModalProps
     >
       <div
         className={cn(
-          'relative w-full max-w-[380px] rounded-3xl border border-border/60',
+          'relative w-full max-w-95 rounded-3xl border border-border/60',
           'bg-surface/85 backdrop-blur-2xl shadow-2xl',
           'transition-all duration-300 ease-out',
           isVisible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-6 scale-95',
@@ -103,8 +121,8 @@ export function DeleteSessionModal({ session, onClose }: DeleteSessionModalProps
           </div>
 
           <div>
-            <h3 className="text-[15px] font-bold text-foreground">Delete session?</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted max-w-[280px]">
+            <h3 className="text-[15px] font-bold text-foreground">Delete conversation?</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted max-w-70">
               <span className="font-semibold text-foreground">&ldquo;{title}&rdquo;</span> will be
               permanently removed from your history.
             </p>
@@ -143,3 +161,5 @@ export function DeleteSessionModal({ session, onClose }: DeleteSessionModalProps
     </div>
   );
 }
+
+export { DeleteConversationModal as DeleteSessionModal };

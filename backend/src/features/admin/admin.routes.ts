@@ -7,9 +7,23 @@
 
 import { Router } from 'express';
 import { pdfUpload } from '../../middleware/upload.ts';
+import { requireAuth } from '../../middleware/requireAuth.ts';
+import { requireAdmin } from '../../middleware/requireAdmin.ts';
 import * as ctrl from './admin.controller.ts';
 
 const router = Router();
+
+// Production baseline: all admin endpoints require authenticated access.
+router.use(requireAuth);
+router.use(requireAdmin);
+
+router.post('/subjects', ctrl.createSubject);
+router.get('/subjects', ctrl.listSubjects);
+router.patch('/subjects/:id', ctrl.updateSubject);
+
+router.post('/topics', ctrl.createTopic);
+router.get('/topics', ctrl.listTopics);
+router.patch('/topics/:id', ctrl.updateTopic);
 
 router.post('/upload', pdfUpload.single('file'), ctrl.upload);
 router.get('/documents', ctrl.list);

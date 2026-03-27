@@ -1,12 +1,11 @@
-// Maps semantic color names to Tailwind classes that align with the design system.
-// 'primary' and 'blue' use design tokens; 'amber' and 'coral' use Tailwind utilities
-// since the design system palette has no named Tailwind class for those hues.
+import { memo } from 'react';
+
+// Maps semantic color names to design-system token classes.
 const COLOR_MAP = {
   primary: 'text-primary bg-primary-muted',
-  blue: 'text-accent-blue bg-accent-blue-muted',
-  green: 'text-accent-green bg-accent-green-muted',
-  amber: 'text-amber-500 bg-amber-500/10',
-  coral: 'text-accent-coral bg-accent-coral-muted',
+  info: 'text-info bg-info/10',
+  success: 'text-success bg-success/10',
+  error: 'text-error bg-error/10',
 } as const;
 
 export type StatCardColor = keyof typeof COLOR_MAP;
@@ -23,7 +22,7 @@ interface StatCardProps {
   color: StatCardColor;
 }
 
-export function StatCard({ title, value, trend, subValue, icon, color }: StatCardProps) {
+function StatCardComponent({ title, value, trend, subValue, icon, color }: StatCardProps) {
   return (
     <div className="bg-surface p-5 rounded-xl border border-border group hover:border-primary/50 transition-all shadow-soft">
       <div className="flex justify-between items-start mb-4">
@@ -32,7 +31,7 @@ export function StatCard({ title, value, trend, subValue, icon, color }: StatCar
         >
           <span className="material-symbols-outlined">{icon}</span>
         </div>
-        {trend && <span className="text-xs font-semibold text-accent-green">{trend}</span>}
+        {trend && <span className="text-xs font-semibold text-success">{trend}</span>}
         {subValue && <span className="text-xs font-medium text-muted">{subValue}</span>}
       </div>
       <p className="text-2xl font-bold text-foreground">{value}</p>
@@ -40,3 +39,5 @@ export function StatCard({ title, value, trend, subValue, icon, color }: StatCar
     </div>
   );
 }
+
+export const StatCard = memo(StatCardComponent);

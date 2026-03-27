@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
-@import '@fontsource-variable/plus-jakarta-sans';
-@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/space-grotesk';
 @import './styles/utilities.css';
 @import './styles/keyframes.css';
 @import './styles/components.css';
@@ -38,9 +37,8 @@
 /* ─── Tailwind v4 @theme tokens ──────────────────────────────── */
 @theme {
   /* ── Typography ──────────────────────────────────────────── */
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-display:
-    'Plus Jakarta Sans Variable', 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   /* ── Brand / Primary ─────────────────────────────────────── */
@@ -152,6 +150,7 @@ body {
   background-color: var(--g-bg);
   color: var(--g-text);
   font-family: var(--font-sans);
+  line-height: 1.6;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

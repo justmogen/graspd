@@ -7,6 +7,8 @@
  * Keeping them here means one place to update when the curriculum changes.
  */
 
+import type { PipelineStep } from './types/upload-contracts';
+
 // ─── Grade ────────────────────────────────────────────────────────────────────
 
 // Backend expects a number 4-10
@@ -18,24 +20,6 @@ export const GRADE_OPTIONS = [
   { label: 'Grade 8',  value: 8  },
   { label: 'Grade 9',  value: 9  },
   { label: 'Grade 10', value: 10 },
-] as const;
-
-// ─── Subject ──────────────────────────────────────────────────────────────────
-
-// Backend enum: SubjectSchema in admin.schema.ts
-export const SUBJECT_OPTIONS = [
-  { label: 'Mathematics',              value: 'mathematics' },
-  { label: 'English',                  value: 'english' },
-  { label: 'Kiswahili',                value: 'kiswahili' },
-  { label: 'Integrated Science',       value: 'integrated_science' },
-  { label: 'Social Studies',           value: 'social_studies' },
-  { label: 'Agriculture & Nutrition',  value: 'agriculture_and_nutrition' },
-  { label: 'Creative Arts & Sports',   value: 'creative_arts_and_sports' },
-  { label: 'Pre-Technical Studies',    value: 'pre_technical_studies' },
-  { label: 'CRE',                      value: 'cre' },
-  { label: 'IRE',                      value: 'ire' },
-  { label: 'HRE',                      value: 'hre' },
-  { label: 'General',                  value: 'general' },
 ] as const;
 
 // ─── Content Type ─────────────────────────────────────────────────────────────
@@ -52,6 +36,17 @@ export const CONTENT_TYPE_OPTIONS = [
 
 // ─── Derived types ────────────────────────────────────────────────────────────
 
-export type GradeValue   = (typeof GRADE_OPTIONS)[number]['value'];
-export type SubjectValue = (typeof SUBJECT_OPTIONS)[number]['value'];
+export type GradeValue = (typeof GRADE_OPTIONS)[number]['value'];
 export type ContentTypeValue = (typeof CONTENT_TYPE_OPTIONS)[number]['value'];
+export type PipelineFilterOption = { label: string; value: '' | PipelineStep };
+
+export const PIPELINE_FILTER_OPTIONS: ReadonlyArray<PipelineFilterOption> = [
+  { label: 'All Statuses', value: '' },
+  { label: 'Queued', value: 'queued' },
+  { label: 'Parsing', value: 'parsing' },
+  { label: 'Chunked', value: 'chunked' },
+  { label: 'Embedding', value: 'embedding' },
+  { label: 'QA Generating', value: 'qa_generating' },
+  { label: 'Done', value: 'done' },
+  { label: 'Failed', value: 'failed' },
+];

@@ -56,7 +56,6 @@ export async function transcribeAudio(
   // avoiding the SharedArrayBuffer type mismatch that Buffer<ArrayBufferLike> causes with Blob.
   const uint8 = new Uint8Array(audioBuffer);
   const blob = new Blob([uint8], { type: baseMimeType });
-  console.log(`[stt] sending ${blob.size} bytes as ${baseMimeType} (ext: ${ext}) to Groq`);
   if (blob.size === 0) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Audio file is empty — nothing to transcribe.');
   }
@@ -81,8 +80,5 @@ export async function transcribeAudio(
 
   const data = (await response.json()) as { text?: string; language?: string };
   const transcript = data.text?.trim() ?? '';
-  console.log(
-    `[stt] transcript: "${transcript.slice(0, 80)}${transcript.length > 80 ? '…' : ''}" (lang: ${data.language ?? 'auto'})`,
-  );
   return { transcript, language: data.language ?? 'auto' };
 }
