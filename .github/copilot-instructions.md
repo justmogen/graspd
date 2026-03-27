@@ -4,10 +4,6 @@ Always apply these rules for this repository.
 
 ## Mandatory First Step
 
-Before making edits, read:
-
-- [implementation playbook](../docs/implementation/agent-system/IMPLEMENTATION_PLAYBOOK.md)
-
 For setup, deploy, environment, migration, and release workflows, use:
 
 - [skills/graspd-core/SKILL.md](../skills/graspd-core/SKILL.md)
@@ -21,6 +17,14 @@ For setup, deploy, environment, migration, and release workflows, use:
 - Frontend uses design tokens, not hardcoded style values.
 - Validate untrusted input at API boundaries.
 - Never expose secrets or commit `.env` files.
+
+## AI SWE Operational Guardrails (The "Gotchas")
+
+- **Tool Chain Isolation:** Never execute destructive terminal commands (`rm -rf`, `drop table`) without explicit user permission.
+- **Dependency Vetting:** Always verify `package.json` before installing new dependencies to ensure you aren't adding redundant or deprecated libraries.
+- **Secret Masking:** Even in memory and chat history, explicitly redact API keys, JWTs, and db connection strings. Do not emit them in markdown blocks.
+- **Git Hygiene:** Before marking a task "Complete," ensure code compiles and no test-breaking syntax errors are left behind.
+- **Refactoring Scope:** Do not refactor files adjacent to the task unless explicitly asked. Stick to the scope of the problem.
 
 ## Security Baseline
 

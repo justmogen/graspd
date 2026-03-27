@@ -4,9 +4,12 @@ description: Reusable architecture, quality, and OWASP-aligned security guardrai
 applyTo: '{backend/src/**,backend/drizzle/**,frontend/src/**}'
 ---
 
-Before implementation, read:
+**AI SWE Core Principles (Enterprise Constraints):**
 
-- [implementation playbook](../../docs/implementation/agent-system/IMPLEMENTATION_PLAYBOOK.md)
+- **Zero Hallucination:** Do NOT invent NPM packages, internal methods, or Drizzle ORM syntax. If unsure of an API, use the `read_file` or `grep_search` tool to verify the local implementation first.
+- **Surgical Edits Only:** Do not rewrite entire files to make a minor change. Preserve existing comments, formatting, and structural paradigms.
+- **Test-Driven:** All new domain logic must be accompanied by relevant unit/integration tests. Do not leave "TODO" blocks for the user to finish the testing.
+- **Fail Fast:** If asked to do something that breaks security or architecture constraints, stop immediately and explain the violation.
 
 Core rules:
 

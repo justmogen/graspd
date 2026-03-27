@@ -2,26 +2,41 @@
 
 ## Purpose
 
-Reusable operational SOP skill for setup, environment bootstrap, curriculum ingest, deferred feature reintroduction, and release checks.
+Single operational skill for setup, environment bootstrap, migrations, integration checks, and release readiness.
 
 ## When To Use
 
-Use this skill when tasks are operational and process-heavy rather than code-only implementation.
+Use this skill when work is operational and workflow-heavy rather than feature implementation.
+
+## Core Rules
+
+- Move one phase at a time.
+- Show discovered local state before proposing state changes.
+- Ask for confirmation before every state-changing action.
+- Prefer user-edited secret configuration instead of writing secrets automatically.
+- Stop on security-policy violations and report safer alternatives.
+- Include rollback notes for migration, deploy, or environment-impacting actions.
 
 ## Execution Contract
 
-1. Identify the operational flow requested.
-2. Read the matching reference document in `skills/graspd-core/references/`.
-3. Execute steps in order, stopping on any safety or security violation.
-4. Report outcomes, blockers, and rollback steps.
+1. Identify the requested operational flow and target environment.
+2. Read the consolidated runbook.
+3. Execute the relevant phase sequence with confirmations.
+4. Validate outcomes with explicit checks.
+5. Report outcomes, blockers, risks, and rollback path.
 
-## References
+## Phases
 
-- [startup-modes.md](references/startup-modes.md)
-- [env-and-keys.md](references/env-and-keys.md)
-- [deferred-feature-reintroduce.md](references/deferred-feature-reintroduce.md)
-- [ingest-curriculum.md](references/ingest-curriculum.md)
-- [release-checklist.md](references/release-checklist.md)
+0. Discovery and Preconditions
+1. Local Setup and Startup
+2. Security Baseline Verification
+3. Database and Migration Operations
+4. Integration and Quality Gates
+5. Release and Rollback Readiness
+
+## Runbook
+
+- [ops-runbook.md](references/ops-runbook.md)
 
 ## Safety Constraints
 
