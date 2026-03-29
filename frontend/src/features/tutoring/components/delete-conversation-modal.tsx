@@ -81,56 +81,63 @@ export function DeleteConversationModal({
   return (
     <Dialog open={isVisible} onOpenChange={(open: boolean) => !open && handleClose()}>
       <DialogOverlay />
-      <DialogContent onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-        <button
-          type="button"
-          onClick={handleClose}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-muted hover:bg-surface hover:text-foreground transition-colors"
-          aria-label="Close dialog"
+      <DialogContent>
+        <div
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          role="presentation"
+          tabIndex={-1}
+          onKeyDown={(e: React.KeyboardEvent) => e.stopPropagation()}
         >
-          <X className="w-4 h-4" strokeWidth={2.5} />
-        </button>
-
-        <div className="flex flex-col items-center gap-4 px-8 pt-8 pb-6 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-error/10 ring-1 ring-error/20">
-            <AlertTriangle className="w-6 h-6 text-error" strokeWidth={2} />
-          </div>
-
-          <div>
-            <h3 className="text-[15px] font-bold text-foreground">Delete conversation?</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted max-w-70">
-              <span className="font-semibold text-foreground">&ldquo;{title}&rdquo;</span> will be
-              permanently removed from your history.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex gap-3 border-t border-border/40 px-6 py-4">
           <button
             type="button"
             onClick={handleClose}
-            disabled={isPending}
-            className={cn(
-              'flex-1 rounded-2xl border border-border/80 py-2.5 text-[13px] font-semibold text-foreground',
-              'hover:bg-surface transition-colors',
-              'disabled:opacity-50',
-            )}
+            className="absolute right-4 top-4 rounded-full p-1.5 text-muted hover:bg-surface hover:text-foreground transition-colors"
+            aria-label="Close dialog"
           >
-            Cancel
+            <X className="w-4 h-4" strokeWidth={2.5} />
           </button>
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={isPending}
-            className={cn(
-              'flex-1 rounded-2xl py-2.5 text-[13px] font-semibold text-white',
-              'bg-error hover:bg-error/90 transition-colors shadow-sm',
-              'disabled:opacity-50',
-              isPending && 'animate-pulse',
-            )}
-          >
-            {isPending ? 'Deleting...' : 'Delete'}
-          </button>
+
+          <div className="flex flex-col items-center gap-4 px-8 pt-8 pb-6 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-error/10 ring-1 ring-error/20">
+              <AlertTriangle className="w-6 h-6 text-error" strokeWidth={2} />
+            </div>
+
+            <div>
+              <h3 className="text-[15px] font-bold text-foreground">Delete conversation?</h3>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted max-w-70">
+                <span className="font-semibold text-foreground">&ldquo;{title}&rdquo;</span> will be
+                permanently removed from your history.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3 border-t border-border/40 px-6 py-4">
+            <button
+              type="button"
+              onClick={handleClose}
+              disabled={isPending}
+              className={cn(
+                'flex-1 rounded-2xl border border-border/80 py-2.5 text-[13px] font-semibold text-foreground',
+                'hover:bg-surface transition-colors',
+                'disabled:opacity-50',
+              )}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={isPending}
+              className={cn(
+                'flex-1 rounded-2xl py-2.5 text-[13px] font-semibold text-white',
+                'bg-error hover:bg-error/90 transition-colors shadow-sm',
+                'disabled:opacity-50',
+                isPending && 'animate-pulse',
+              )}
+            >
+              {isPending ? 'Deleting...' : 'Delete'}
+            </button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
