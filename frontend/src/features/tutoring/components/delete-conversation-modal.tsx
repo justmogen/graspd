@@ -5,6 +5,7 @@ import { useTutoringStore } from '../store/tutoring-store';
 import { useNavigate } from '@tanstack/react-router';
 import { type Conversation } from '@/lib/conversation-api';
 import { cn } from '@/lib/cn';
+import { Dialog, DialogOverlay, DialogContent } from '@/components/ui/dialog';
 
 interface DeleteConversationModalProps {
   conversation: Conversation | null;
@@ -78,43 +79,18 @@ export function DeleteConversationModal({
   const title = conversation.title || 'General Discussion';
 
   return (
-    <div
-      className={cn(
-        'fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-200',
-        isVisible ? 'bg-black/40 backdrop-blur-sm' : 'bg-transparent pointer-events-none',
-      )}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-      onKeyDown={(e) => {
-        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-          handleClose();
-        }
-      }}
-      role="button"
-      tabIndex={isVisible ? 0 : -1}
-      aria-label="Close modal"
-    >
-      <div
-        className={cn(
-          'relative w-full max-w-95 rounded-3xl border border-border/60',
-          'bg-surface/85 backdrop-blur-2xl shadow-2xl',
-          'transition-all duration-300 ease-out',
-          isVisible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-6 scale-95',
-        )}
-        role="dialog"
-        aria-modal="true"
-      >
-        {/* Close button */}
+    <Dialog open={isVisible} onOpenChange={(open: boolean) => !open && handleClose()}>
+      <DialogOverlay />
+      <DialogContent onClick={(e: React.MouseEvent) => e.stopPropagation()}>
         <button
           type="button"
           onClick={handleClose}
           className="absolute right-4 top-4 rounded-full p-1.5 text-muted hover:bg-surface hover:text-foreground transition-colors"
+          aria-label="Close dialog"
         >
           <X className="w-4 h-4" strokeWidth={2.5} />
         </button>
 
-        {/* Content */}
         <div className="flex flex-col items-center gap-4 px-8 pt-8 pb-6 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-error/10 ring-1 ring-error/20">
             <AlertTriangle className="w-6 h-6 text-error" strokeWidth={2} />
@@ -129,7 +105,6 @@ export function DeleteConversationModal({
           </div>
         </div>
 
-        {/* Actions */}
         <div className="flex gap-3 border-t border-border/40 px-6 py-4">
           <button
             type="button"
@@ -157,7 +132,7 @@ export function DeleteConversationModal({
             {isPending ? 'Deleting...' : 'Delete'}
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

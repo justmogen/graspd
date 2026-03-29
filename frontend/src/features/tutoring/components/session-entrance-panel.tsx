@@ -1,12 +1,7 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
+import { useMemo } from 'react';
 import { cn } from '@/lib/cn';
-import { Check, ChevronDown, Sparkles, Target, Compass } from 'lucide-react';
+import { Sparkles, Target, Compass } from 'lucide-react';
+import { Select } from '@/components/ui/select';
 import type { RagTaxonomySubject } from '../types';
 
 interface ConversationEntrancePanelProps {
@@ -32,232 +27,6 @@ interface SelectOption {
   value: string;
   label: string;
   description?: string;
-}
-
-interface ContextSelectProps {
-  id: string;
-  label: string;
-  value: string;
-  placeholder: string;
-  options: SelectOption[];
-  onChange: (value: string) => void;
-  disabled?: boolean;
-}
-
-function ContextSelect({
-  id,
-  label,
-  value,
-  placeholder,
-  options,
-  onChange,
-  disabled = false,
-}: ContextSelectProps) {
-  const [open, setOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  const selectedIndex = options.findIndex((option) => option.value === value);
-
-  const closeMenu = () => {
-    setOpen(false);
-    setHighlightedIndex(-1);
-  };
-
-  const openMenu = () => {
-    setOpen(true);
-    setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : 0);
-  };
-
-  useEffect(() => {
-    if (!open) return;
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        closeMenu();
-      }
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeMenu();
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleEscape);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open || highlightedIndex < 0) return;
-    optionRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
-  }, [open, highlightedIndex]);
-
-  const selectByIndex = (index: number) => {
-    const option = options[index];
-    if (!option) return;
-    onChange(option.value);
-    closeMenu();
-  };
-
-  const moveHighlight = (direction: 1 | -1) => {
-    if (!open) {
-      openMenu();
-      return;
-    }
-
-    setHighlightedIndex((prev) => {
-      const length = options.length;
-      if (length === 0) return -1;
-      if (prev < 0) return 0;
-      return (prev + direction + length) % length;
-    });
-  };
-
-  const handleKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (disabled) return;
-
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      moveHighlight(1);
-      return;
-    }
-
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      moveHighlight(-1);
-      return;
-    }
-
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      if (!open) {
-        setOpen(true);
-        return;
-      }
-
-      const targetIndex = highlightedIndex >= 0 ? highlightedIndex : selectedIndex;
-      if (targetIndex >= 0) {
-        selectByIndex(targetIndex);
-      }
-      return;
-    }
-
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeMenu();
-    }
-  };
-
-  const selectedOption = options.find((option) => option.value === value) ?? null;
-
-  return (
-    <div ref={rootRef} className="flex flex-col gap-2 text-left">
-      <label
-        htmlFor={id}
-        className="ml-1 text-[11px] font-bold uppercase tracking-widest text-muted"
-      >
-        {label}
-      </label>
-
-      <button
-        id={id}
-        type="button"
-        disabled={disabled}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={`${id}-listbox`}
-        aria-activedescendant={
-          open && highlightedIndex >= 0 ? `${id}-option-${highlightedIndex}` : undefined
-        }
-        onClick={() => {
-          if (!disabled) {
-            if (open) {
-              closeMenu();
-            } else {
-              openMenu();
-            }
-          }
-        }}
-        onKeyDown={handleKeyDown}
-        className={cn(
-          'group flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left transition-all',
-          'bg-surface text-foreground shadow-sm',
-          'hover:border-primary/35 hover:bg-raised',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30',
-          open ? 'border-primary/45 ring-2 ring-primary/20' : 'border-border/80',
-          disabled && 'cursor-not-allowed opacity-60 hover:border-border/80 hover:bg-surface',
-        )}
-      >
-        <span
-          className={cn(
-            'min-w-0 truncate text-[14px] font-medium',
-            !selectedOption && 'text-muted',
-          )}
-        >
-          {selectedOption?.label ?? placeholder}
-        </span>
-        <ChevronDown
-          className={cn('h-4 w-4 shrink-0 text-muted transition-transform', open && 'rotate-180')}
-        />
-      </button>
-
-      {open && !disabled && (
-        <div
-          id={`${id}-listbox`}
-          role="listbox"
-          tabIndex={-1}
-          onKeyDown={handleKeyDown}
-          className="z-30 mt-1 max-h-64 overflow-auto rounded-2xl border border-border bg-surface p-1.5 shadow-soft animate-slide-down"
-        >
-          {options.map((option, optionIndex) => {
-            const selected = option.value === value;
-            const highlighted = optionIndex === highlightedIndex;
-            return (
-              <button
-                key={option.value || `empty-${option.label}`}
-                id={`${id}-option-${optionIndex}`}
-                type="button"
-                role="option"
-                aria-selected={selected}
-                ref={(node) => {
-                  optionRefs.current[optionIndex] = node;
-                }}
-                onMouseEnter={() => setHighlightedIndex(optionIndex)}
-                onClick={() => {
-                  onChange(option.value);
-                  closeMenu();
-                }}
-                className={cn(
-                  'flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors',
-                  selected
-                    ? 'bg-primary/10 text-foreground'
-                    : highlighted
-                      ? 'bg-raised text-foreground'
-                      : 'text-foreground hover:bg-raised active:bg-primary/8',
-                )}
-              >
-                <span className="min-w-0">
-                  <span className="block truncate text-[14px] font-medium">{option.label}</span>
-                  {option.description ? (
-                    <span className="mt-0.5 block text-xs text-muted">{option.description}</span>
-                  ) : null}
-                </span>
-
-                {selected ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export function ConversationEntrancePanel({
@@ -374,26 +143,22 @@ export function ConversationEntrancePanel({
 
           {contextEnabled ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 w-full">
-              <ContextSelect
-                id="subject-select"
+              <Select
                 label="Subject"
                 value={activeSubject?.id ?? ''}
-                placeholder="Choose subject"
                 options={subjectOptions}
-                onChange={(nextSubjectId) => {
+                onChange={(nextSubjectId: string) => {
                   onSelectSubject(nextSubjectId);
                   onSelectTopic('', '', null, null);
                 }}
               />
 
-              <ContextSelect
-                id="topic-select"
+              <Select
                 label="Topic"
                 value={activeTopic?.id ?? ''}
-                placeholder="Choose topic"
                 options={topicOptions}
                 disabled={!activeSubject}
-                onChange={(nextTopicId) => {
+                onChange={(nextTopicId: string) => {
                   if (!nextTopicId) {
                     onSelectTopic('', '', null, null);
                     return;
