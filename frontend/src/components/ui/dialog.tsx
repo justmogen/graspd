@@ -1,42 +1,21 @@
-import type { ReactNode, HTMLAttributes } from 'react';
+import type React from 'react';
 
 export interface DialogProps {
-  open: boolean;
+  open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  children?: ReactNode;
-  className?: string;
+  children?: React.ReactNode;
 }
 
-export function Dialog({ open, onOpenChange, children, className = '' }: DialogProps) {
-  // Reference onOpenChange to avoid unused-parameter errors in strict builds.
-  void onOpenChange;
-  return (
-    <div aria-hidden={!open} className={className}>
-      {children}
-    </div>
-  );
+export function Dialog({ children }: DialogProps) {
+  return <div>{children}</div>;
 }
 
-export function DialogOverlay({
-  children,
-  className = '',
-}: {
-  children?: ReactNode;
-  className?: string;
-}) {
-  return <div className={className}>{children}</div>;
+export function DialogOverlay({ children }: { children?: React.ReactNode }) {
+  return <div className="dialog-overlay">{children}</div>;
 }
 
-export function DialogContent({
-  children,
-  className = '',
-  ...props
-}: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div {...props} className={className}>
-      {children}
-    </div>
-  );
+export function DialogContent({ children }: { children?: React.ReactNode }) {
+  return <div className="dialog-content">{children}</div>;
 }
 
 export default Dialog;
