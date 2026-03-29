@@ -1,0 +1,1 @@
+ALTER TABLE "payments" ADD COLUMN "phone_number" text;

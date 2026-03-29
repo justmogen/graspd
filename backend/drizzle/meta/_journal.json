@@ -43,6 +43,20 @@
       "when": 1774648990094,
       "tag": "0005_gorgeous_slipstream",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1774698707170,
+      "tag": "0006_absurd_sunfire",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1774701674874,
+      "tag": "0007_naive_trauma",
+      "breakpoints": true
     }
   ]
 }

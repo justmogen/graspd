@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as BillingRouteImport } from './routes/billing'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as UploadDashboardIndexRouteImport } from './routes/uploadDashboard/index'
 import { Route as TutoringIndexRouteImport } from './routes/tutoring/index'
@@ -17,6 +18,11 @@ import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as OnBoardingFormIndexRouteImport } from './routes/onBoardingForm/index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
 
+const BillingRoute = BillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -55,6 +61,7 @@ const AuthIndexRoute = AuthIndexRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/billing': typeof BillingRoute
   '/auth/': typeof AuthIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
   '/profile/': typeof ProfileIndexRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/billing': typeof BillingRoute
   '/auth': typeof AuthIndexRoute
   '/onBoardingForm': typeof OnBoardingFormIndexRoute
   '/profile': typeof ProfileIndexRoute
@@ -74,6 +82,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/billing': typeof BillingRoute
   '/auth/': typeof AuthIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
   '/profile/': typeof ProfileIndexRoute
@@ -85,6 +94,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/billing'
     | '/auth/'
     | '/onBoardingForm/'
     | '/profile/'
@@ -94,6 +104,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/billing'
     | '/auth'
     | '/onBoardingForm'
     | '/profile'
@@ -103,6 +114,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/billing'
     | '/auth/'
     | '/onBoardingForm/'
     | '/profile/'
@@ -113,6 +125,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BillingRoute: typeof BillingRoute
   AuthIndexRoute: typeof AuthIndexRoute
   OnBoardingFormIndexRoute: typeof OnBoardingFormIndexRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
@@ -123,6 +136,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/billing': {
+      id: '/billing'
+      path: '/billing'
+      fullPath: '/billing'
+      preLoaderRoute: typeof BillingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -177,6 +197,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BillingRoute: BillingRoute,
   AuthIndexRoute: AuthIndexRoute,
   OnBoardingFormIndexRoute: OnBoardingFormIndexRoute,
   ProfileIndexRoute: ProfileIndexRoute,

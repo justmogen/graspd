@@ -12,7 +12,6 @@ import 'dotenv/config';
 import dns from 'node:dns';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { logger } from '../platform/logging/logger.ts';
 import * as contentSchema from './schema.ts';
 import * as contentRelations from './schema.relations.ts';
 import * as studentSchema from './student-profile.schema.ts';
@@ -52,7 +51,7 @@ const pool = new Pool({
 // Idle connections that encounter errors emit on the pool — without this
 // handler, Node treats them as unhandled and terminates.
 pool.on('error', (err) => {
-  logger.error({ err }, '[db/pool] Unexpected idle connection error');
+  console.error('[db/pool] Unexpected idle connection error', err);
 });
 
 const db = drizzle(pool, { schema });

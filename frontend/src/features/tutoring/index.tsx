@@ -7,7 +7,7 @@ import { useTutoringStore } from './store/tutoring-store';
 import { useUserStore } from '@/stores/user-store';
 import { SUBJECTS } from './types';
 import { cn } from '@/lib/cn';
-import { startLearningAnalytics } from '@/lib/learning-analytics';
+
 import { AppNavRail } from '@/components/shared/app-nav-rail';
 import { MobileNavOrb } from '@/components/shared/mobile-nav-orb';
 import { useTaxonomy } from './hooks/use-taxonomy';
@@ -111,18 +111,6 @@ export default function TutoringPage() {
 
   // Mobile history drawer state
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
-
-  useEffect(() => {
-    const stop = startLearningAnalytics({
-      getConversationId: () => useTutoringStore.getState().conversationId,
-      getSubjectId: () => useTutoringStore.getState().subjectId,
-      getGrade: () => useUserStore.getState().grade ?? null,
-    });
-
-    return () => {
-      stop();
-    };
-  }, []);
 
   // ── Effect 1: URL conversationId → restore conversation ───────────────
   const prevUrlConversationRef = useRef<string | null>(null);

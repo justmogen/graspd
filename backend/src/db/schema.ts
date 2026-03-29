@@ -197,3 +197,6 @@ export const syntheticQaPairs = pgTable(
     check('chk_synthetic_qa_pairs_notes_only', sql`${t.contentType} = 'notes'`),
   ],
 ).enableRLS();
+
+// Billing tables
+export * from '../features/billing/billing.schema.ts';
