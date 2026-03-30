@@ -8,9 +8,7 @@ import type { OnboardingStep } from '../store/useOnboardingStore';
 import { useOnboardingStore } from '../store/useOnboardingStore';
 import { STEP_LABELS, STEP_ORDER, type ProgressStep } from './data';
 import { GradePage } from './GradePage';
-import { GoalsPage } from './GoalsPage';
 import { IdentityPage } from './IdentityPage';
-import { SuccessPage } from './SuccessPage';
 
 // ─── Type guard ───────────────────────────────────────────────────────────────
 
@@ -61,8 +59,6 @@ const pageTransition = { duration: 0.25, ease: [0.16, 1, 0.3, 1] as const };
 export function OnboardingForm() {
   const step = useOnboardingStore((s) => s.step);
 
-  const showFooter = step !== 'success';
-
   return (
     <div className="relative z-10 flex min-h-screen flex-col">
       {/* ── Floating header ── */}
@@ -102,16 +98,13 @@ export function OnboardingForm() {
             >
               {step === 'identity' && <IdentityPage />}
               {step === 'grade' && <GradePage />}
-              {step === 'goals' && <GoalsPage />}
-              {step === 'success' && <SuccessPage />}
             </motion.div>
           </AnimatePresence>
         </div>
 
         {/* Footer links */}
-        {showFooter && (
-          <footer className="mt-6 flex flex-col items-center justify-between gap-2 px-2 sm:flex-row sm:gap-6">
-            <p className="flex items-center gap-1.5 text-xs text-faint">
+        <footer className="mt-6 flex flex-col items-center justify-between gap-2 px-2 sm:flex-row sm:gap-6">
+          <p className="flex items-center gap-1.5 text-xs text-faint">
               <Lock size={12} />
               Your data is encrypted and never shared.
             </p>
@@ -130,7 +123,6 @@ export function OnboardingForm() {
               </button>
             </div>
           </footer>
-        )}
       </main>
     </div>
   );

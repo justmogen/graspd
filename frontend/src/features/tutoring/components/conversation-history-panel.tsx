@@ -1,5 +1,6 @@
-import { useMemo, useState, useEffect, useRef, type CSSProperties } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { motion } from 'framer-motion';
 import { Loader2, Search, Plus, X, MoreHorizontal, Trash2 } from 'lucide-react';
 
 import { useConversations } from '../hooks/use-conversations';
@@ -39,19 +40,14 @@ function ConversationHistoryItem({
   }, [menuOpen]);
 
   return (
-    <div
+    <motion.div
+      initial={reveal ? { opacity: 0, x: -10 } : false}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1], delay: (revealDelayMs ?? 0) / 1000 }}
       className={cn(
-        'group relative flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-300 ease-out',
-        reveal ? 'animate-history-item' : 'opacity-100 translate-x-0',
+        'group relative flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors duration-300 ease-out',
         isActive ? 'bg-primary/5' : 'hover:bg-sunken',
       )}
-      style={
-        reveal
-          ? ({
-              '--stagger-index': Math.max(0, Math.round((revealDelayMs ?? 0) / 28)),
-            } as CSSProperties)
-          : undefined
-      }
     >
       <button
         type="button"
@@ -106,7 +102,7 @@ function ConversationHistoryItem({
           </div>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }
 

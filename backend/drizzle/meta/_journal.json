@@ -57,6 +57,13 @@
       "when": 1774701674874,
       "tag": "0007_naive_trauma",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1774872964328,
+      "tag": "0008_light_black_cat",
+      "breakpoints": true
     }
   ]
 }

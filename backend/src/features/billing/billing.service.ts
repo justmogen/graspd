@@ -1,53 +1,60 @@
-import db from '../../db/client.js';
-import { payments } from './billing.schema.js';
-import { v4 as uuidv4 } from 'uuid';
-import { collection } from './billing.utils.js';
-import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { eq, desc } from 'drizzle-orm';
+import db from '../../db/client.ts';
+import { payments } from '../../db/schema.ts';
+import { AppError } from '../../lib/AppError.ts';
+import { env } from '../../env.ts';
+import { logger } from '../../platform/logging/logger.ts';
+import { mpesaStkPush } from './billing.utils.ts';
 
-export class BillingService {
-  static async initiatePayment(data: {
-    userId: string;
-    amount: number;
-    plan: string;
-    firstName?: string | undefined;
-    lastName?: string | undefined;
-    email: string;
-    phone: string;
-  }) {
-    const reference = `grasp_${uuidv4()}`;
+export async function initiatePayment(data: {
+  userId: string;
+  amount: number;
+  plan: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+}) {
+  const reference = `grasp_${randomUUID()}`;
 
-    // Save payment in DB
-    await db.insert(payments).values({
-      userId: data.userId,
-      amount: data.amount.toString(),
-      status: 'PENDING',
-      reference,
-      plan: data.plan,
-      phoneNumber: data.phone,
+  await db.insert(payments).values({
+    userId: data.userId,
+    amount: data.amount.toString(),
+    status: 'PENDING',
+    reference,
+    plan: data.plan,
+    phoneNumber: data.phone,
+  });
+
+  try {
+    const resp = await mpesaStkPush({
+      first_name: data.firstName,
+      last_name: data.lastName,
+      email: data.email,
+      host: env.FRONTEND_URL,
+      amount: data.amount,
+      phone_number: data.phone,
+      api_ref: reference,
     });
 
-    // 🔥 STK PUSH (REAL IMPLEMENTATION)
-    try {
-      const resp = collection.mpesaStkPush({
-        first_name: data.firstName || 'User',
-        last_name: data.lastName || 'Graspd',
-        email: data.email,
-        host: 'https://graspd.study',
-        amount: data.amount,
-        phone_number: data.phone,
-        api_ref: reference,
-      });
-
-      return {
-        reference,
-        message: 'STK push sent',
-        data: resp,
-      };
-    } catch (err) {
-      console.error('STK Push Error:', err);
-      // mark failed
-      await db.update(payments).set({ status: 'FAILED' }).where(eq(payments.reference, reference));
-      throw new Error('Failed to initiate STK push');
-    }
+    return { reference, message: 'STK push sent', data: resp };
+  } catch (err: unknown) {
+    logger.error({ err, reference }, '[billing] STK push failed — marking FAILED');
+    await db.update(payments).set({ status: 'FAILED' }).where(eq(payments.reference, reference));
+    throw new AppError(500, 'INTERNAL_ERROR', 'Payment initiation failed. Please try again.');
   }
+}
+
+export async function getPaymentStatus(userId: string) {
+  const payment = await db.query.payments.findFirst({
+    where: eq(payments.userId, userId),
+    orderBy: [desc(payments.createdAt)],
+  });
+
+  if (!payment) {
+    throw AppError.notFound('No payment record found for your account.');
+  }
+
+  return { status: payment.status, reference: payment.reference };
 }

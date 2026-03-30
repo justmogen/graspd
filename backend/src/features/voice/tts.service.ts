@@ -29,10 +29,12 @@ export interface TtsOptions {
   style?: number;
 }
 
+import { env } from '../../env.ts';
+
 /* ─── ElevenLabs configuration ─────────────────────────────────── */
 
 function getElevenLabsApiKey(): string | null {
-  return process.env.ELEVENLABS_API_KEY ?? null;
+  return env.ELEVENLABS_API_KEY ?? null;
 }
 
 /* ─── Groq Orpheus TTS ─────────────────────────────────────────── */
@@ -110,7 +112,7 @@ async function groqTts(
   text: string,
   voice: string,
 ): Promise<{ stream: Readable; contentType: string }> {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = env.GROQ_API_KEY;
   if (!apiKey) throw new AppError(500, 'INTERNAL_ERROR', 'GROQ_API_KEY is not configured.');
 
   const chunks = chunkText(text, GROQ_CHUNK_LIMIT);

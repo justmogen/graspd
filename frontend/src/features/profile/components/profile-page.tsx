@@ -22,6 +22,9 @@ import { deriveCurriculumLabel } from './profile-config';
 import { DangerZone } from './delete-account-modal';
 import { AppNavRail } from '@/components/shared/app-nav-rail';
 import { MobileNavOrb } from '@/components/shared/mobile-nav-orb';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -214,22 +217,17 @@ function SaveBar({
     >
       <span className="text-xs text-muted sm:text-sm">You have unsaved changes</span>
       <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
-        <button
-          type="button"
+        <Button
+          variant="outline"
           onClick={onDiscard}
-          className="h-9 flex-1 rounded-lg border border-border px-4 text-sm font-medium text-muted transition-colors hover:bg-raised hover:text-foreground sm:flex-none"
+          className="h-9 flex-1 sm:flex-none border-border"
         >
           Discard
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           onClick={onSave}
           disabled={saving}
-          className={cn(
-            'flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-inverse sm:flex-none',
-            'transition-all hover:bg-primary-hover active:scale-[0.97]',
-            'disabled:cursor-not-allowed disabled:opacity-60',
-          )}
+          className="h-9 flex-1 sm:flex-none flex items-center gap-2 font-semibold"
         >
           {saving ? (
             <>
@@ -244,7 +242,7 @@ function SaveBar({
               Save changes
             </>
           )}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -264,18 +262,18 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface">
-      <div className="flex items-start gap-3 border-b border-border px-4 py-4 sm:px-6 sm:py-5">
+    <Card className="rounded-2xl border border-border bg-surface p-0 overflow-hidden">
+      <CardHeader className="flex flex-row items-start gap-3 border-b border-border px-4 py-4 sm:px-6 sm:py-5 m-0 space-y-0">
         <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-muted">
           <span className="material-symbols-outlined text-[20px] text-primary">{icon}</span>
         </div>
-        <div>
-          <h2 className="text-sm font-bold text-foreground">{title}</h2>
-          <p className="mt-0.5 text-xs text-muted">{description}</p>
+        <div className="flex flex-col gap-0.5">
+          <CardTitle className="text-sm font-bold text-foreground leading-none">{title}</CardTitle>
+          <CardDescription className="text-xs text-muted m-0">{description}</CardDescription>
         </div>
-      </div>
-      <div className="flex flex-col gap-4 px-4 py-4 sm:gap-5 sm:px-6 sm:py-5">{children}</div>
-    </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 px-4 py-4 sm:gap-5 sm:px-6 sm:py-5 p-0">{children}</CardContent>
+    </Card>
   );
 }
 
@@ -304,12 +302,6 @@ function Field({
 
 // ─── Input widgets ────────────────────────────────────────────────────────────
 
-const inputCls = cn(
-  'h-10 rounded-xl border border-border bg-background px-4 text-sm text-foreground',
-  'placeholder:text-faint transition-colors',
-  'focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-border-focus',
-);
-
 function TextInput({
   value,
   onChange,
@@ -322,13 +314,13 @@ function TextInput({
   maxLength?: number;
 }) {
   return (
-    <input
+    <Input
       type="text"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       maxLength={maxLength}
-      className={cn(inputCls, 'w-full')}
+      className="h-10 rounded-xl bg-background px-4"
     />
   );
 }
@@ -353,14 +345,14 @@ function GradeInput({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input
+      <Input
         type="number"
         min={1}
         max={12}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="1 – 12"
-        className={cn(inputCls, 'w-22')}
+        className="h-10 rounded-xl bg-background px-4 w-22"
       />
       {curriculum && (
         <span className="max-w-34 truncate rounded-full bg-primary-muted px-3 py-1 text-xs font-semibold text-primary">

@@ -8,8 +8,10 @@
 import { eq } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { studentProfiles } from '../../db/student-profile.schema.ts';
+import { payments, subscriptions } from '../../db/schema.ts';
 import { AppError } from '../../lib/AppError.ts';
 import { supabase } from '../../lib/supabase.ts';
+import { posthog } from '../../platform/observability/posthog.ts';
 import type { CreateProfileInput, UpdateProfileInput } from './student.schema.ts';
 
 // Derive narrow types from the Drizzle schema — single source of truth.
@@ -102,6 +104,21 @@ export async function createProfile(userId: string, email: string, data: CreateP
     })
     .returning();
 
+  if (!created) {
+    throw new AppError(500, 'INTERNAL_ERROR', 'Failed to insert student profile into database.');
+  }
+
+  posthog.capture({
+    distinctId: userId,
+    event: 'user_signed_up',
+    properties: {
+      email,
+      grade: data.grade,
+      curriculumType: created.curriculumType,
+      learningGoal: data.learningGoal,
+    },
+  });
+
   return created;
 }
 
@@ -155,8 +172,14 @@ export async function updateProfile(userId: string, data: UpdateProfileInput) {
  * Permanently deletes the Supabase auth user for this account.
  * The `handle_auth_user_deleted` DB trigger cascades and removes the
  * matching student_profiles row automatically.
+ * Before deletion, manually clean up any related data that doesn't 
+ * natively cascade (like billing).
  */
 export async function deleteAccount(userId: string) {
+  // Manual cascade for tables connected via text IDs instead of native auth.users FKs
+  await db.delete(subscriptions).where(eq(subscriptions.userId, userId));
+  await db.delete(payments).where(eq(payments.userId, userId));
+
   const { error } = await supabase.auth.admin.deleteUser(userId);
 
   if (error) {

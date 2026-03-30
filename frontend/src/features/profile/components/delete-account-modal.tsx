@@ -9,13 +9,10 @@
  */
 
 import { useState } from 'react';
-import { cn } from '@/lib/cn';
-import { supabase } from '@/lib/supabaseClient';
-import { useDeleteAccount, useProfile } from '../hooks/useProfile';
-
-type Gate = 'closed' | 'warning' | 'confirm';
-
-const CONFIRM_PHRASE = 'DELETE MY ACCOUNT';
+import { useDeleteAccount } from '../hooks/useProfile';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 const LOSSES = [
   {
@@ -33,69 +30,31 @@ const LOSSES = [
 ];
 
 export function DangerZone() {
-  const [gate, setGate] = useState<Gate>('closed');
-  const [phrase, setPhrase] = useState('');
-  const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [sendingOtp, setSendingOtp] = useState(false);
-  const [otpError, setOtpError] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const deleteMutation = useDeleteAccount();
-  const { data: profile } = useProfile();
 
   const close = () => {
-    setGate('closed');
-    setPhrase('');
-    setOtp('');
-    setOtpSent(false);
-    setOtpError(null);
-  };
-
-  const handleSendOtp = async () => {
-    if (!profile?.email) return;
-    setSendingOtp(true);
-    setOtpError(null);
-    const { error } = await supabase.auth.signInWithOtp({
-      email: profile.email,
-      options: { shouldCreateUser: false },
-    });
-    setSendingOtp(false);
-    if (error) {
-      setOtpError(error.message);
-    } else {
-      setOtpSent(true);
-    }
+    setIsOpen(false);
   };
 
   const handleDelete = async () => {
-    if (!profile?.email || phrase !== CONFIRM_PHRASE || otp.length !== 6) return;
-    setOtpError(null);
-    const { error: verifyError } = await supabase.auth.verifyOtp({
-      email: profile.email,
-      token: otp,
-      type: 'email',
-    });
-    if (verifyError) {
-      setOtpError('Invalid or expired code. Please try again.');
-      return;
-    }
     await deleteMutation.mutateAsync();
-    // onSuccess in the hook handles sign-out + redirect
   };
 
   return (
     <>
       {/* ── Section card ── */}
-      <div className="rounded-2xl border border-border bg-surface">
-        <div className="flex items-start gap-3 border-b border-border px-4 py-4 sm:px-6 sm:py-5">
+      <Card className="rounded-2xl border border-error/20 bg-surface">
+        <CardHeader className="flex flex-row items-start gap-3 border-b border-border px-4 py-4 sm:px-6 sm:py-5 m-0 space-y-0">
           <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-error-muted">
             <span className="material-symbols-outlined text-[20px] text-error">warning</span>
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-foreground">Danger Zone</h2>
-            <p className="mt-0.5 text-xs text-muted">Irreversible actions for your account</p>
+          <div className="flex flex-col gap-0.5">
+            <CardTitle className="text-sm font-bold text-foreground leading-none">Danger Zone</CardTitle>
+            <CardDescription className="text-xs text-muted m-0">Irreversible actions for your account</CardDescription>
           </div>
-        </div>
-        <div className="px-4 py-4 sm:px-6 sm:py-5">
+        </CardHeader>
+        <CardContent className="px-4 py-4 sm:px-6 sm:py-5">
           <div className="flex flex-col gap-3 rounded-xl border border-error/20 bg-error-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-foreground">Delete Account</p>
@@ -103,63 +62,34 @@ export function DangerZone() {
                 Permanently remove your account and all associated data.
               </p>
             </div>
-            <button
+            <Button
               type="button"
-              onClick={() => setGate('warning')}
-              className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-error/30 bg-error/10 px-4 text-sm font-semibold text-error transition-all hover:bg-error/20 active:scale-[0.97]"
+              variant="destructive"
+              onClick={() => setIsOpen(true)}
+              className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl"
             >
               <span className="material-symbols-outlined text-base">delete_forever</span>
               Delete Account
-            </button>
+            </Button>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* ── Modal overlay ── */}
-      {gate !== 'closed' && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-dialog-title"
-        >
-          <button
-            type="button"
-            aria-label="Close dialog"
-            className="absolute inset-0 cursor-default bg-background/80 backdrop-blur-sm"
-            onClick={() => {
-              if (!deleteMutation.isPending) close();
-            }}
-          />
-          <div className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl">
-            {gate === 'warning' ? (
-              <WarningGate onContinue={() => setGate('confirm')} onCancel={close} />
-            ) : (
-              <ConfirmGate
-                phrase={phrase}
-                onChange={setPhrase}
-                otp={otp}
-                onOtpChange={setOtp}
-                otpSent={otpSent}
-                onSendOtp={() => void handleSendOtp()}
-                sendingOtp={sendingOtp}
-                email={profile?.email ?? ''}
-                onDelete={() => void handleDelete()}
-                onCancel={close}
-                isPending={deleteMutation.isPending}
-                error={otpError ?? deleteMutation.error?.message ?? null}
-              />
-            )}
-          </div>
-        </div>
-      )}
+      <Dialog open={isOpen} onOpenChange={(open) => {
+        if (!open && !deleteMutation.isPending) close();
+      }}>
+        <DialogContent className="sm:max-w-md outline-none border-border bg-surface shadow-2xl">
+          <DialogTitle className="sr-only">Delete Account Flow</DialogTitle>
+          <DialogDescription className="sr-only">Important warnings about account deletion.</DialogDescription>
+          <WarningGate onContinue={() => void handleDelete()} onCancel={close} isPending={deleteMutation.isPending} />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
 
-// ─── Gate 2: Warning ─────────────────────────────────────────────────────────
-
-function WarningGate({ onContinue, onCancel }: { onContinue: () => void; onCancel: () => void }) {
+function WarningGate({ onContinue, onCancel, isPending }: { onContinue: () => void; onCancel: () => void; isPending: boolean }) {
   return (
     <>
       <div className="mb-5 flex items-center gap-3">
@@ -191,179 +121,22 @@ function WarningGate({ onContinue, onCancel }: { onContinue: () => void; onCance
         ))}
       </ul>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-        <button
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end mt-6">
+        <Button
           type="button"
-          onClick={onCancel}
-          className="h-10 rounded-xl border border-border px-5 text-sm font-medium text-muted transition-colors hover:bg-raised hover:text-foreground"
-        >
-          Keep my account
-        </button>
-        <button
-          type="button"
-          onClick={onContinue}
-          className="flex h-10 items-center justify-center gap-2 rounded-xl bg-error px-5 text-sm font-semibold text-inverse transition-all hover:opacity-90 active:scale-[0.97]"
-        >
-          I understand, continue
-          <span className="material-symbols-outlined text-sm">arrow_forward</span>
-        </button>
-      </div>
-    </>
-  );
-}
-
-// ─── Gate 3: Confirm phrase + OTP ────────────────────────────────────────────
-
-function ConfirmGate({
-  phrase,
-  onChange,
-  otp,
-  onOtpChange,
-  otpSent,
-  onSendOtp,
-  sendingOtp,
-  email,
-  onDelete,
-  onCancel,
-  isPending,
-  error,
-}: {
-  phrase: string;
-  onChange: (v: string) => void;
-  otp: string;
-  onOtpChange: (v: string) => void;
-  otpSent: boolean;
-  onSendOtp: () => void;
-  sendingOtp: boolean;
-  email: string;
-  onDelete: () => void;
-  onCancel: () => void;
-  isPending: boolean;
-  error: string | null;
-}) {
-  const phraseMatches = phrase === CONFIRM_PHRASE;
-  const otpReady = otp.length === 6;
-  const canDelete = phraseMatches && otpSent && otpReady && !isPending;
-
-  return (
-    <>
-      <div className="mb-5 flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-error-muted">
-          <span className="material-symbols-outlined text-xl text-error">delete_forever</span>
-        </div>
-        <div>
-          <h3 id="delete-dialog-title" className="text-base font-bold text-foreground">
-            Final confirmation
-          </h3>
-          <p className="text-xs text-muted">This is permanent and cannot be reversed</p>
-        </div>
-      </div>
-
-      {/* Step 1: type the phrase */}
-      <p className="mb-2 text-sm text-muted">
-        Step 1 — Type <span className="font-mono font-bold text-error">{CONFIRM_PHRASE}</span>{' '}
-        exactly:
-      </p>
-      <input
-        type="text"
-        value={phrase}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={CONFIRM_PHRASE}
-        disabled={isPending || otpSent}
-        autoComplete="off"
-        className={cn(
-          'mb-4 h-10 w-full rounded-xl border bg-background px-4 font-mono text-sm text-foreground',
-          'placeholder:text-faint transition-colors focus:outline-none focus:ring-2',
-          otpSent
-            ? 'cursor-not-allowed opacity-60 border-border'
-            : phraseMatches
-              ? 'border-error/50 focus:ring-error/20'
-              : 'border-border focus:ring-primary/30',
-        )}
-      />
-
-      {/* Step 2: request OTP or enter it */}
-      {!otpSent ? (
-        <button
-          type="button"
-          onClick={onSendOtp}
-          disabled={!phraseMatches || sendingOtp || isPending}
-          className={cn(
-            'mb-4 flex h-10 w-full items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition-all',
-            phraseMatches && !sendingOtp
-              ? 'border-error/30 bg-error/10 text-error hover:bg-error/20 active:scale-[0.97]'
-              : 'cursor-not-allowed border-border bg-raised text-faint opacity-60',
-          )}
-        >
-          {sendingOtp ? (
-            <>
-              <span className="material-symbols-outlined animate-spin text-base">
-                progress_activity
-              </span>
-              Sending code…
-            </>
-          ) : (
-            <>
-              <span className="material-symbols-outlined text-base">mail</span>
-              Send verification code
-            </>
-          )}
-        </button>
-      ) : (
-        <div className="mb-4">
-          <p className="mb-2 text-sm text-muted">
-            Step 2 — Enter the 6-digit code sent to{' '}
-            <span className="font-semibold text-foreground break-all">{email}</span>:
-          </p>
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={6}
-            value={otp}
-            onChange={(e) => onOtpChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            placeholder="000000"
-            disabled={isPending}
-            autoComplete="one-time-code"
-            className={cn(
-              'h-12 w-full rounded-xl border bg-background px-4 text-center font-mono text-xl tracking-[0.5em] text-foreground',
-              'placeholder:text-faint transition-colors focus:outline-none focus:ring-2',
-              otpReady
-                ? 'border-error/50 focus:ring-error/20'
-                : 'border-border focus:ring-primary/30',
-            )}
-          />
-          <button
-            type="button"
-            onClick={onSendOtp}
-            disabled={sendingOtp || isPending}
-            className="mt-1.5 text-xs text-muted underline-offset-2 hover:text-foreground hover:underline disabled:pointer-events-none"
-          >
-            Resend code
-          </button>
-        </div>
-      )}
-
-      {error && <p className="mb-3 text-xs text-error">{error}</p>}
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-        <button
-          type="button"
+          variant="outline"
           onClick={onCancel}
           disabled={isPending}
-          className="h-10 rounded-xl border border-border px-5 text-sm font-medium text-muted transition-colors hover:bg-raised hover:text-foreground disabled:opacity-60"
+          className="h-10 rounded-xl px-5 text-sm font-medium"
         >
-          Cancel
-        </button>
-        <button
+          Keep my account
+        </Button>
+        <Button
           type="button"
-          onClick={onDelete}
-          disabled={!canDelete}
-          className={cn(
-            'flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-inverse',
-            'transition-all active:scale-[0.97]',
-            canDelete ? 'bg-error hover:opacity-90' : 'cursor-not-allowed bg-error/40',
-          )}
+          variant="destructive"
+          onClick={onContinue}
+          disabled={isPending}
+          className="flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold"
         >
           {isPending ? (
             <>
@@ -375,11 +148,13 @@ function ConfirmGate({
           ) : (
             <>
               <span className="material-symbols-outlined text-base">delete_forever</span>
-              Delete permanently
+              I understand, delete account
             </>
           )}
-        </button>
+        </Button>
       </div>
     </>
   );
 }
+
+

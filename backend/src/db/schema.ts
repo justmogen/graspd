@@ -1,6 +1,7 @@
 import {
   pgTable,
   uuid,
+  varchar,
   text,
   integer,
   timestamp,
@@ -9,6 +10,8 @@ import {
   index,
   check,
   vector,
+  numeric,
+  jsonb,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -198,5 +201,51 @@ export const syntheticQaPairs = pgTable(
   ],
 ).enableRLS();
 
-// Billing tables
-export * from '../features/billing/billing.schema.ts';
+// ─── Billing ──────────────────────────────────────────────────────────────────
+
+export const payments = pgTable('payments', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: text('user_id').notNull(),
+  amount: numeric('amount').notNull(),
+  status: text('status').notNull().default('PENDING'),
+  reference: text('reference').notNull().unique(),
+  invoiceId: text('invoice_id'),
+  plan: text('plan').notNull(),
+  phoneNumber: text('phone_number').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const subscriptions = pgTable('subscriptions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: text('user_id').notNull(),
+  plan: text('plan').notNull(),
+  status: text('status').notNull().default('active'),
+  startDate: timestamp('start_date', { withTimezone: true }),
+  endDate: timestamp('end_date', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── Rate Limits and Cache
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: varchar('key', { length: 255 }).primaryKey(),
+    hits: integer('hits').notNull().default(1),
+    resetTstamp: timestamp('reset_tstamp', { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    resetIdx: index('rate_limits_reset_idx').on(table.resetTstamp),
+  })
+);
+
+export const keyValueCache = pgTable(
+  'key_value_cache',
+  {
+    key: varchar('key', { length: 255 }).primaryKey(),
+    value: jsonb('value'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+  },
+  (table) => ({
+    expiresIdx: index('key_value_cache_expires_idx').on(table.expiresAt),
+  })
+);

@@ -5,6 +5,8 @@ import {
   curriculumDocuments,
   curriculumChunks,
   syntheticQaPairs,
+  payments,
+  subscriptions,
 } from './schema.ts';
 import { studentProfiles } from './student-profile.schema.ts';
 import { conversations } from './conversations.schema.ts';
@@ -74,6 +76,8 @@ export const syntheticQaPairsRelations = relations(syntheticQaPairs, ({ one }) =
 
 export const studentProfilesRelations = relations(studentProfiles, ({ many }) => ({
   conversations: many(conversations),
+  payments: many(payments),
+  subscriptions: many(subscriptions),
 }));
 
 export const conversationsRelations = relations(conversations, ({ one, many }) => ({
@@ -96,5 +100,19 @@ export const conversationMessagesRelations = relations(conversationMessages, ({ 
   conversation: one(conversations, {
     fields: [conversationMessages.conversationId],
     references: [conversations.id],
+  }),
+}));
+
+export const paymentsRelations = relations(payments, ({ one }) => ({
+  studentProfile: one(studentProfiles, {
+    fields: [payments.userId],
+    references: [studentProfiles.userId],
+  }),
+}));
+
+export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
+  studentProfile: one(studentProfiles, {
+    fields: [subscriptions.userId],
+    references: [studentProfiles.userId],
   }),
 }));

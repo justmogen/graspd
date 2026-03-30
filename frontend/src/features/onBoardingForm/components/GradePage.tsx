@@ -17,6 +17,8 @@ export function GradePage() {
   const grade = useOnboarding((s) => s.grade);
   const setGrade = useOnboarding((s) => s.setGrade);
   const setStep = useOnboarding((s) => s.setStep);
+  const submit = useOnboarding((s) => s.submit);
+  const isSubmitting = useOnboarding((s) => s.isSubmitting);
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
@@ -71,12 +73,23 @@ export function GradePage() {
         <Button
           type="button"
           variant="primary"
-          onClick={() => setStep('goals')}
-          disabled={grade === null}
+          onClick={() => void submit()}
+          disabled={grade === null || isSubmitting}
           className="h-12 min-w-40 items-center justify-center gap-2 px-8 text-sm font-semibold"
         >
-          Continue
-          <ArrowRight size={16} />
+          {isSubmitting ? (
+            <>
+              <span className="material-symbols-outlined animate-spin text-base">
+                progress_activity
+              </span>
+              Saving...
+            </>
+          ) : (
+            <>
+              Complete setup
+              <ArrowRight size={16} />
+            </>
+          )}
         </Button>
       </div>
     </div>

@@ -42,12 +42,12 @@ const successVariants = {
   exit: { opacity: 0, scale: 0.9 },
 };
 
-/* ─── Variant base classes ──────────────────────────────────────── */
+import { AnimatedBorderButton, Button } from '@/components/ui/button';
 
-const variantBase: Record<StatefulButtonVariant, string> = {
-  primary: 'animated-border-btn-primary w-full h-12 text-sm font-semibold',
-  ghost: 'animated-border-btn w-full h-12 text-sm font-medium',
-  link: 'text-sm font-medium text-primary bg-transparent border-none p-0 cursor-pointer transition-opacity hover:opacity-75',
+const variantClasses: Record<StatefulButtonVariant, string> = {
+  primary: 'w-full h-12 text-sm font-semibold',
+  ghost: 'w-full h-12 text-sm font-medium',
+  link: 'text-sm font-medium', // link variant handled natively by Shadcn Buton
 };
 
 export function StatefulButton({
@@ -77,15 +77,17 @@ export function StatefulButton({
 
   const isDisabled = state !== 'idle' || disabled;
 
+  const Wrapper = variant === 'link' ? Button : AnimatedBorderButton;
+
   return (
-    <button
+    <Wrapper
+      variant={variant}
       onClick={() => {
         void handleClick();
       }}
       disabled={isDisabled}
       type="button"
-      className={`${variantBase[variant]} ${className}`}
-      style={{ position: 'relative' }}
+      className={`${variantClasses[variant]} ${className}`}
     >
       <AnimatePresence mode="wait" initial={false}>
         {state === 'idle' && (
@@ -153,6 +155,6 @@ export function StatefulButton({
           </motion.span>
         )}
       </AnimatePresence>
-    </button>
+    </Wrapper>
   );
 }

@@ -8,10 +8,10 @@
  * both the Express HTTP server and CLI scripts like ingestPipeline.ts.
  */
 
-import 'dotenv/config';
 import dns from 'node:dns';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import { env } from '../env.ts';
 import * as contentSchema from './schema.ts';
 import * as contentRelations from './schema.relations.ts';
 import * as studentSchema from './student-profile.schema.ts';
@@ -27,16 +27,15 @@ const schema = {
   ...conversationSchema,
 };
 
-if (!process.env.DATABASE_URL) {
-  throw new Error('[db/] DATABASE_URL environment variable is not set.');
-}
+// We no longer manually check process.env.DATABASE_URL here 
+// because env.ts guarantees the server crashes if it's missing.
 
 // Keep resolver behavior stable even when the process is not started with
 // --dns-result-order=ipv4first.
 dns.setDefaultResultOrder('ipv4first');
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: env.DATABASE_URL,
   // Supabase transaction-mode pooler (port 6543) has a global connection limit.
   // Keep our pool small to avoid exhausting it.
   max: 5,

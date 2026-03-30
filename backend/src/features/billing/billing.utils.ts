@@ -1,5 +1,20 @@
-import IntaSend from 'intasend-node';
-import axios from 'axios';
+/**
+ * billing.utils.ts — IntaSend SDK wrapper.
+ *
+ * Key design choices:
+ * - In production (NODE_ENV=production) uses live keys (INTASEND_LIVE_*).
+ * - In all other environments uses sandbox keys (INTASEND_*) in test mode.
+ * - The intasend-node library ships no TypeScript types. We narrow the
+ *   constructor and collection types once here so all callers get type safety.
+ *   The @ts-expect-error suppresses the missing-types error on the bare import;
+ *   a global shims.d.ts is intentionally not used for a single internal file.
+ */
+
+// @ts-expect-error – intasend-node ships no type declarations
+import IntaSendRaw from 'intasend-node';
+import { env } from '../../env.ts';
+
+// ─── Type-narrowing for the untyped library ───────────────────────────────────
 
 export interface MpesaStkPushPayload {
   first_name: string;
@@ -11,69 +26,52 @@ export interface MpesaStkPushPayload {
   api_ref: string;
 }
 
-const intasend = new IntaSend(
-  process.env.INTASEND_PUBLISHABLE_KEY!,
-  process.env.INTASEND_SECRET_KEY!,
-  true, // Always use test mode
-);
-const intasendCollection = intasend.collection();
-
 export interface MpesaStkPushResponse {
   status: string;
   [key: string]: unknown;
 }
 
-export const collection = {
-  async mpesaStkPush(payload: MpesaStkPushPayload): Promise<MpesaStkPushResponse> {
-    try {
-      const resp: unknown = await intasendCollection.mpesaStkPush(payload);
-      if (
-        resp &&
-        typeof resp === 'object' &&
-        'status' in resp &&
-        typeof (resp as { status: unknown }).status === 'string'
-      ) {
-        return resp as MpesaStkPushResponse;
-      }
-      throw new Error('Invalid response from mpesaStkPush');
-    } catch (err) {
-      // Log and rethrow for controller to handle
-      console.error('IntaSend STK Push error:', err);
-      throw err;
-    }
-  },
+type IntaSendCollection = {
+  mpesaStkPush: (p: MpesaStkPushPayload) => Promise<unknown>;
 };
 
-const isProd = process.env.NODE_ENV === 'production';
+type IntaSendCtor = new (
+  publishableKey: string,
+  secretKey: string,
+  testMode: boolean,
+) => {
+  collection: () => IntaSendCollection;
+};
 
-const BASE_URL = isProd ? process.env.INTASEND_LIVE_URL : process.env.INTASEND_SANDBOX_URL;
+// ─── Env-driven client initialisation ────────────────────────────────────────
 
-const SECRET = isProd ? process.env.INTASEND_LIVE_SECRET : process.env.INTASEND_SANDBOX_SECRET;
+const isProd = env.NODE_ENV === 'production';
 
-export interface CheckoutPayload {
-  // Define the expected fields for checkout payload
-  [key: string]: unknown;
-}
-export interface CheckoutResponse {
-  // Define the expected fields for checkout response
-  [key: string]: unknown;
-}
+// In production: use INTASEND_LIVE_* keys (real money).
+// In development/testing: use INTASEND_* sandbox keys (test mode).
+const publishableKey = isProd
+  ? (env.INTASEND_LIVE_PUBLISHABLE_KEY ?? '')
+  : (env.INTASEND_PUBLISHABLE_KEY ?? '');
 
-export async function checkout(payload: CheckoutPayload): Promise<CheckoutResponse> {
-  const res = await axios.post(`${BASE_URL}/checkout/`, payload, {
-    headers: {
-      Authorization: `Bearer ${SECRET}`,
-      'Content-Type': 'application/json',
-    },
-  });
+const secretKey = isProd
+  ? (env.INTASEND_LIVE_SECRET_KEY ?? '')
+  : (env.INTASEND_SECRET_KEY ?? '');
+
+const IntaSend = IntaSendRaw as unknown as IntaSendCtor;
+const intasendCollection = new IntaSend(publishableKey, secretKey, !isProd).collection();
+
+// ─── M-Pesa STK Push 
+export async function mpesaStkPush(payload: MpesaStkPushPayload): Promise<MpesaStkPushResponse> {
+  const resp: unknown = await intasendCollection.mpesaStkPush(payload);
+
   if (
-    res &&
-    typeof res === 'object' &&
-    'data' in res &&
-    typeof res.data === 'object' &&
-    res.data !== null
+    resp &&
+    typeof resp === 'object' &&
+    'status' in resp &&
+    typeof (resp as { status: unknown }).status === 'string'
   ) {
-    return res.data as CheckoutResponse;
+    return resp as MpesaStkPushResponse;
   }
-  throw new Error('Invalid response from checkout API');
+
+  throw new Error('Unexpected response shape from IntaSend STK push');
 }

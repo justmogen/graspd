@@ -13,6 +13,7 @@
 
 import { AppError } from '../../lib/AppError.ts';
 import { logger } from '../../platform/logging/logger.ts';
+import { env } from '../../env.ts';
 
 const GROQ_STT_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 
@@ -32,7 +33,7 @@ export async function transcribeAudio(
   audioBuffer: Buffer,
   mimeType: string,
 ): Promise<TranscriptResult> {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = env.GROQ_API_KEY;
   if (!apiKey) {
     throw new AppError(500, 'INTERNAL_ERROR', 'GROQ_API_KEY is not configured.');
   }

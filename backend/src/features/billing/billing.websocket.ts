@@ -1,33 +1,34 @@
-import { Server, type Socket } from 'socket.io';
+import { Server as SocketIOServer, type Socket } from 'socket.io';
 import { type Server as HTTPServer } from 'http';
-// Socket type is available from Server import
+import { logger } from '../../platform/logging/logger.ts';
 
-// Export a function to initialize websocket
-let io: Server | null = null;
+import { env } from '../../env.ts';
+
+let io: SocketIOServer | null = null;
 
 export function initWebsocket(server: HTTPServer) {
-  io = new Server(server, {
+  io = new SocketIOServer(server, {
     cors: {
-      origin: '*', // restrict in production
+      origin: env.FRONTEND_URL,
+      methods: ['GET', 'POST'],
     },
   });
 
   io.on('connection', (socket: Socket) => {
-    console.log('Client connected:', socket.id);
+    logger.info({ socketId: socket.id }, '[billing/ws] Client connected');
 
     socket.on('join_payment', (reference: string) => {
       void socket.join(reference);
     });
 
     socket.on('disconnect', () => {
-      console.log('Client disconnected:', socket.id);
+      logger.info({ socketId: socket.id }, '[billing/ws] Client disconnected');
     });
   });
 
   return io;
 }
 
-// Helper to emit payment updates
 export function emitPaymentUpdate(reference: string, state: string) {
   if (io) {
     io.to(reference).emit('payment_update', state);

@@ -1,6 +1,7 @@
 //zustand store for onboarding form, managing state and actions for the multi‑step onboarding sequence.
 
 import { create } from 'zustand/react';
+import { toast } from 'sonner';
 
 import api from '@/lib/api-client';
 
@@ -12,23 +13,19 @@ export interface IdentityForm {
   schoolName: string;
 }
 
-export type LearningGoal = 'understand' | 'exams' | 'both';
-
-export type OnboardingStep = 'identity' | 'grade' | 'goals' | 'success';
+export type OnboardingStep = 'identity' | 'grade';
 
 export interface OnboardingStore {
   // ── State ─────────────────────────────────────────────────────────────────
   step: OnboardingStep;
   identity: IdentityForm;
   grade: number | null;
-  goal: LearningGoal | null;
   isSubmitting: boolean;
 
   // ── Actions ───────────────────────────────────────────────────────────────
   setStep: (step: OnboardingStep) => void;
   setIdentity: (fields: Partial<IdentityForm>) => void;
   setGrade: (grade: number) => void;
-  setGoal: (goal: LearningGoal) => void;
   submit: () => Promise<void>;
   reset: () => void;
 }
@@ -39,18 +36,8 @@ const initialState = {
   step: 'identity' as OnboardingStep,
   identity: { firstName: '', lastName: '', schoolName: '' },
   grade: null,
-  goal: null,
   isSubmitting: false,
 };
-
-// Map frontend learning-goal labels → backend enum values (POST /api/me)
-const GOAL_MAP = {
-  understand: 'deep_understanding',
-  exams: 'exam_readiness',
-  both: 'both',
-} as const;
-
-// ─── Store ────────────────────────────────────────────────────────────────────
 
 export const useOnboardingStore = create<OnboardingStore>((set, get) => ({
   ...initialState,
@@ -61,13 +48,11 @@ export const useOnboardingStore = create<OnboardingStore>((set, get) => ({
 
   setGrade: (grade) => set({ grade }),
 
-  setGoal: (goal) => set({ goal }),
-
   submit: async () => {
-    const { identity, grade, goal } = get();
+    const { identity, grade } = get();
 
-    if (!grade || !goal) {
-      console.error('[onboarding] grade and goal are required before submitting');
+    if (!grade) {
+      console.error('[onboarding] grade is required before submitting');
       return;
     }
 
@@ -78,11 +63,14 @@ export const useOnboardingStore = create<OnboardingStore>((set, get) => ({
         lastName: identity.lastName || undefined,
         schoolName: identity.schoolName || undefined,
         grade,
-        learningGoal: GOAL_MAP[goal],
+        learningGoal: 'both', // Omitted from UI, defaults to both
       });
-      set({ step: 'success', isSubmitting: false });
+      set({ isSubmitting: false });
+      toast.success('Welcome to Graspd!');
+      // Redirection is handled naturally by __root auth invalidations.
     } catch (err) {
       console.error('[onboarding] submit failed:', err);
+      toast.error('Failed to save profile. Please try again.');
       set({ isSubmitting: false });
     }
   },

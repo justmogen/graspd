@@ -4,9 +4,8 @@
  * Dismisses on outside click or Escape.
  */
 
-import { useEffect, useCallback } from 'react';
 import { Link } from '@tanstack/react-router';
-
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { useProfile } from '../hooks/useProfile';
@@ -21,18 +20,7 @@ export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
   const { data: profile, isLoading } = useProfile();
   const signOut = useAuthStore((s) => s.signOut);
 
-  // Close on Escape
-  const handleKey = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    },
-    [onClose],
-  );
-
-  useEffect(() => {
-    if (open) document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [open, handleKey]);
+  // Native Sheet handles escape key automatically.
 
   const initials = profile
     ? `${profile.firstName?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase() || '?'
@@ -47,44 +35,12 @@ export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
   };
 
   return (
-    <>
-      {/* Backdrop — keyboard-accessible close button covering the inert area */}
-      <button
-        type="button"
-        aria-label="Close panel"
-        tabIndex={open ? 0 : -1}
-        className={cn(
-          'fixed inset-0 z-40 cursor-default bg-background/60 backdrop-blur-[2px] transition-opacity duration-300',
-          open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
-        )}
-        onClick={onClose}
-      />
-
-      {/* Panel */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="profile-panel-title"
-        className={cn(
-          'fixed right-0 top-0 z-50 h-full w-full max-w-sm border-l border-border bg-surface shadow-xl',
-          'flex flex-col transition-transform duration-300 ease-out',
-          open ? 'translate-x-0' : 'translate-x-full',
-        )}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-border px-6 py-5">
-          <h2 id="profile-panel-title" className="text-base font-bold text-foreground">
-            Profile
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close panel"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-foreground"
-          >
-            <span className="material-symbols-outlined text-lg">close</span>
-          </button>
-        </div>
+    <Sheet open={open} onOpenChange={(val) => !val && onClose()}>
+      <SheetContent className="w-full max-w-sm p-0 flex flex-col border-l border-border bg-surface shadow-xl outline-none">
+        <SheetHeader className="flex flex-row items-center justify-between border-b border-border px-6 py-5 m-0 space-y-0 text-left">
+          <SheetTitle className="text-base font-bold text-foreground">Profile</SheetTitle>
+          <SheetDescription className="sr-only">Your account and profile details.</SheetDescription>
+        </SheetHeader>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto">
@@ -135,8 +91,8 @@ export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
             Sign Out
           </button>
         </div>
-      </div>
-    </>
+      </SheetContent>
+    </Sheet>
   );
 }
 

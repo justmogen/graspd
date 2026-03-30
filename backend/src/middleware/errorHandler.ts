@@ -13,6 +13,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { AppError } from '../lib/AppError.ts';
 import { logger } from '../platform/logging/logger.ts';
 import { captureException } from '../platform/observability/sentry.ts';
+import { env } from '../env.ts';
 
 const DB_CONNECTIVITY_CODES = new Set([
   'ETIMEDOUT',
@@ -49,7 +50,7 @@ function hasConnectivityCause(err: unknown): boolean {
 export function errorHandler(err: Error, req: Request, res: Response, _next: NextFunction) {
   if (res.headersSent) return _next(err);
 
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd = env.NODE_ENV === 'production';
   const method = req.method;
   const path = req.originalUrl;
   const requestId = req.requestId;
@@ -129,8 +130,7 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     return;
   }
 
-  // ── Fallback: unexpected ───────────────────────────────────────────────────
-
+  // ── Fallback: unexpected 
   logger.error({ requestId, method, path, err }, '[server] Unhandled error');
   captureException(err, { requestId, method, path, kind: 'unhandled' });
   res.status(500).json({

@@ -20,8 +20,6 @@ import { MobileNavOrb } from '@/components/shared/mobile-nav-orb';
 
 import { SubscriptionCard } from './subscription-card';
 import { LearningPrefsCard } from './learning-prefs-card';
-import { AccessibilityCard } from './accessibility-card';
-import { SecurityCard } from './security-card';
 import { SettingsFooter } from './settings-footer';
 
 export function SettingsPage() {
@@ -47,12 +45,9 @@ export function SettingsPage() {
             {/* Row 1: Subscription full width on small, 4 columns on medium+ */}
             <SubscriptionCard />
 
-            {/* Row 2: Learning Prefs (5) + Accessibility + Security stacked (7) */}
-            <LearningPrefsCard />
-
-            <div className="flex flex-col gap-5 md:col-span-7">
-              <AccessibilityCard />
-              <SecurityCard />
+            {/* Row 2: Learning Prefs */}
+            <div className="md:col-span-12">
+              <LearningPrefsCard />
             </div>
           </div>
         </main>

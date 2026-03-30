@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { GlassCard } from '@/components/ui/glass-card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
+import mpesaLogo from '@/assets/icons8-mpesa-color/icons8-mpesa-96.svg';
 
 interface CardFormData {
   cardNumber: string;
@@ -27,23 +29,29 @@ export function UpdatePaymentModal({ open, onClose, onPay, onMpesa }: UpdatePaym
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-modal flex items-center justify-center bg-overlay/60 backdrop-blur-sm">
-      <GlassCard className="w-full max-w-md p-8 relative animate-fade-in-up">
-        <h3 className="text-xl font-bold text-foreground mb-6 text-center font-display">
-          Update Payment Method
-        </h3>
-        <div className="flex gap-3 mb-6">
-          <Button
-            variant={method === 'card' ? 'primary' : 'secondary'}
-            className={cn('flex-1', method === 'card' && 'shadow-glow')}
+    <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
+      <DialogContent className="sm:max-w-md outline-none">
+        <DialogHeader>
+          <DialogTitle className="text-xl font-bold text-foreground text-center font-display">
+            Update Payment Method
+          </DialogTitle>
+          <DialogDescription className="sr-only">Form to update payment methods.</DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-3 mb-6 p-1 bg-sunken rounded-xl border border-border">
+          <button
             onClick={() => setMethod('card')}
             type="button"
+            className={cn(
+              'flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-all',
+              method === 'card'
+                ? 'bg-background text-foreground shadow-sm ring-1 ring-border'
+                : 'text-muted hover:text-foreground'
+            )}
           >
-            Card
-          </Button>
-          <Button
-            variant="secondary"
-            className="flex-1"
+            <span className="material-symbols-outlined text-[18px]">credit_card</span>
+            Credit Card
+          </button>
+          <button
             onClick={() => {
               if (onMpesa) {
                 onClose();
@@ -51,9 +59,14 @@ export function UpdatePaymentModal({ open, onClose, onPay, onMpesa }: UpdatePaym
               }
             }}
             type="button"
+            className={cn(
+              'flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-all hover:text-foreground',
+              method === 'mpesa' ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted'
+            )}
           >
+            <img src={mpesaLogo} alt="M-Pesa" className="h-5 w-5 object-contain" />
             M-Pesa
-          </Button>
+          </button>
         </div>
         {method === 'card' && (
           <form
@@ -63,60 +76,77 @@ export function UpdatePaymentModal({ open, onClose, onPay, onMpesa }: UpdatePaym
               onPay?.({ cardNumber, expiry, cvv, cardName });
             }}
           >
-            <input
-              className="h-11 px-4 rounded-xl border border-border bg-sunken text-foreground placeholder:text-faint focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9 ]*"
-              maxLength={19}
-              placeholder="Card Number"
-              value={cardNumber}
-              onChange={(e) => setCardNumber(e.target.value)}
-              required
-            />
-            <div className="flex gap-4">
-              <input
-                className="flex-1 h-11 px-4 w-7.5 rounded-xl border border-border bg-sunken text-foreground placeholder:text-faint focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9/]*"
-                maxLength={5}
-                placeholder="MM/YY"
-                value={expiry}
-                onChange={(e) => setExpiry(e.target.value)}
-                required
-              />
-              <input
-                className="flex-1 h-11 px-4 w-7.5 rounded-xl border border-border bg-sunken text-foreground placeholder:text-faint focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium"
-                type="password"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={4}
-                placeholder="CVV"
-                value={cvv}
-                onChange={(e) => setCvv(e.target.value)}
-                required
-              />
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-foreground">Card Number</label>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9 ]*"
+                  maxLength={19}
+                  placeholder="0000 0000 0000 0000"
+                  value={cardNumber}
+                  onChange={(e) => setCardNumber(e.target.value)}
+                  required
+                  className="h-12 bg-sunken border-border transition-all focus-visible:ring-primary/30 font-mono tracking-widest text-lg"
+                />
+              </div>
+
+              <div className="flex gap-4">
+                <div className="flex-1 space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-foreground">Expiry</label>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9/]*"
+                    maxLength={5}
+                    placeholder="MM/YY"
+                    value={expiry}
+                    onChange={(e) => setExpiry(e.target.value)}
+                    required
+                    className="h-12 bg-sunken border-border transition-all focus-visible:ring-primary/30 font-mono tracking-widest text-lg text-center"
+                  />
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-foreground">CVV</label>
+                  <Input
+                    type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={4}
+                    placeholder="•••"
+                    value={cvv}
+                    onChange={(e) => setCvv(e.target.value)}
+                    required
+                    className="h-12 bg-sunken border-border transition-all focus-visible:ring-primary/30 font-mono tracking-widest text-lg text-center"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-foreground">Name on Card</label>
+                <Input
+                  type="text"
+                  placeholder="John Doe"
+                  value={cardName}
+                  onChange={(e) => setCardName(e.target.value)}
+                  required
+                  className="h-12 bg-sunken border-border transition-all focus-visible:ring-primary/30 tracking-wide text-base"
+                />
+              </div>
             </div>
-            <input
-              className="h-11 px-4 rounded-xl border border-border bg-sunken text-foreground placeholder:text-faint focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-medium"
-              type="text"
-              placeholder="Name on Card"
-              value={cardName}
-              onChange={(e) => setCardName(e.target.value)}
-              required
-            />
-            <div className="flex gap-4 mt-2">
-              <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
+
+            <div className="flex gap-3 mt-4">
+              <Button type="button" variant="outline" className="flex-1 h-12" onClick={onClose}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" className="flex-1">
-                Pay
+              <Button type="submit" variant="primary" className="flex-1 h-12 shadow-glow font-bold">
+                Save Method
               </Button>
             </div>
           </form>
         )}
-      </GlassCard>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

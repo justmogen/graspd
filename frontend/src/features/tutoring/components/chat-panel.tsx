@@ -9,6 +9,7 @@
 
 import { useEffect, useRef, useState, useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 import { cn } from '@/lib/cn';
 import type { ChatMessage as ChatMessageType, RagTaxonomySubject } from '../types';
@@ -164,10 +165,11 @@ export function ChatPanel({
                 const isStreamingMessage = isStreaming && idx === messages.length - 1;
 
                 return (
-                  <div
+                  <motion.div
                     key={msg.id}
-                    className={cn('message-cadence-enter', idx < 3 && 'motion-safe:delay-75')}
-                    style={{ animationDelay: `${Math.min(idx * 18, 110)}ms` }}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1], delay: Math.min(idx * 0.018, 0.11) + (idx < 3 ? 0.075 : 0) }}
                   >
                     <ChatMessage
                       message={msg}
@@ -176,7 +178,7 @@ export function ChatPanel({
                       isLastMessage={isLastAI}
                       isStreaming={isStreamingMessage}
                     />
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>

@@ -5,15 +5,11 @@
  * backend admin context. NEVER expose this client to the browser.
  */
 
-import 'dotenv/config';
 import { createClient } from '@supabase/supabase-js';
+import { env } from '../env.ts';
 
-const url = process.env.SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-if (!url || !key) {
-  throw new Error('[supabase] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env');
-}
+const url = env.SUPABASE_URL;
+const key = env.SUPABASE_SERVICE_ROLE_KEY;
 
 export const supabase = createClient(url, key, {
   auth: { persistSession: false },

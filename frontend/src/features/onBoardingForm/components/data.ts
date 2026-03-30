@@ -32,42 +32,12 @@ export const GRADE_CARDS: GradeCardConfig[] = [
   { grade: 9, icon: 'architecture', label: 'Grade 9' },
 ];
 
-// ─── Goal config ──────────────────────────────────────────────────────────────
-
-export interface GoalConfig {
-  id: 'understand' | 'exams' | 'both';
-  title: string;
-  description: string;
-}
-
-export const GOALS_CONFIG: GoalConfig[] = [
-  {
-    id: 'understand',
-    title: 'Understand Deeply',
-    description:
-      'Master complex concepts with first-principle breakdowns and intuitive explanations tailored to your level.',
-  },
-  {
-    id: 'exams',
-    title: 'Prepare for Exams',
-    description:
-      'Targeted, high-yield practice sessions focused on maximising scores and building exam confidence.',
-  },
-  {
-    id: 'both',
-    title: 'Both',
-    description:
-      'A balanced programme blending conceptual mastery with rigorous exam preparation for complete academic growth.',
-  },
-];
-
 // ─── Step metadata ────────────────────────────────────────────────────────────
 
 export const STEP_LABELS = {
   identity: 'Identity & School',
   grade: 'Grade Selection',
-  goals: 'Learning Goals',
 } as const;
 
-export const STEP_ORDER = ['identity', 'grade', 'goals'] as const;
+export const STEP_ORDER = ['identity', 'grade'] as const;
 export type ProgressStep = (typeof STEP_ORDER)[number];

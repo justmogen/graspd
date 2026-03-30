@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Sparkles, Pencil, Check, X } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer';
 import { cn } from '@/lib/cn';
@@ -142,14 +143,12 @@ export function ChatMessage({
               </>
             ) : (
               <div className="flex h-6 items-center gap-1.5 px-2">
-                {[0, 200, 400].map((delay) => (
-                  <span
+                {[0, 0.2, 0.4].map((delay) => (
+                  <motion.span
                     key={delay}
                     className="h-2 w-2 rounded-full bg-primary"
-                    style={{
-                      animation: 'typing-dot 1.4s ease-in-out infinite',
-                      animationDelay: `${delay}ms`,
-                    }}
+                    animate={{ y: [0, -4, 0, 0], opacity: [0.3, 1, 0.3, 0.3] }}
+                    transition={{ duration: 1.4, times: [0, 0.3, 0.6, 1], ease: 'easeInOut', repeat: Infinity, delay }}
                   />
                 ))}
               </div>

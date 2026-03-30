@@ -2,7 +2,7 @@
 import { motion } from 'framer-motion';
 import { NavBar } from '../nav-bar';
 import { CircleCheck } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { AnimatedBorderButton } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PlanAnimation } from './PlanAnimation';
 import { useState } from 'react';
@@ -166,23 +166,23 @@ function PricingCard({
       <div className="mt-auto pt-2">
         {plan.free ? (
           <a href="/dashboard">
-            <Button
+            <AnimatedBorderButton
               size="lg"
-              className="w-full animated-border-btn bg-surface text-primary font-bold shadow-soft hover:shadow-glow"
+              className="w-full bg-surface text-primary font-bold shadow-soft hover:shadow-glow"
               variant="secondary"
             >
               {plan.cta}
-            </Button>
+            </AnimatedBorderButton>
           </a>
         ) : (
-          <Button
+          <AnimatedBorderButton
             size="lg"
-            className="w-full animated-border-btn-primary font-bold shadow-glow"
+            className="w-full font-bold shadow-glow"
             variant="primary"
             onClick={onUpgradeClick}
           >
             {plan.cta}
-          </Button>
+          </AnimatedBorderButton>
         )}
       </div>
     </div>

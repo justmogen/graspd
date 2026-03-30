@@ -16,6 +16,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { jwtVerify, createRemoteJWKSet, errors as joseErrors } from 'jose';
 import { AppError } from '../lib/AppError.ts';
+import { env } from '../env.ts';
 
 type UserRole = 'admin' | 'student';
 
@@ -36,19 +37,17 @@ function deriveUserRole(payload: Record<string, unknown>): UserRole {
 }
 
 
-if (!process.env.SUPABASE_URL) {
-  throw new Error('[requireAuth] SUPABASE_URL is not set.');
-}
+// We no longer manually check process.env.SUPABASE_URL here 
+// because env.ts guarantees the server crashes if it's missing.
 
 // createRemoteJWKSet returns a reusable key fetcher.
 // It caches the JWKS in-process and only re-fetches when a new kid appears
 // (key rotation) or the cache TTL lapses — no network call on every request.
 const JWKS = createRemoteJWKSet(
-  new URL(`${process.env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`),
+  new URL(`${env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`),
 );
 
-// ─── Auth accessor ────────────────────────────────────────────────────────────
-
+// ─── Auth accessor 
 /**
  * Use this in every controller instead of req.auth!
  * Throws 401 if somehow called on a route that skipped requireAuth.
@@ -59,8 +58,7 @@ export function getAuth(req: Request): { userId: string; email: string } {
   return { userId: auth.userId, email: auth.email };
 }
 
-// ─── Middleware ───────────────────────────────────────────────────────────────
-
+// ─── Middleware 
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
 

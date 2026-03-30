@@ -15,7 +15,7 @@ const TAXONOMY_TTL_MS = 30_000;
 const TAXONOMY_CACHE_PREFIX = 'taxonomy:';
 
 function invalidateTaxonomyCache(): void {
-  ttlCache.deleteByPrefix(TAXONOMY_CACHE_PREFIX);
+  void ttlCache.deleteByPrefix(TAXONOMY_CACHE_PREFIX);
 }
 
 export async function createSubject(body: CreateSubjectBody) {
@@ -37,7 +37,7 @@ export async function createSubject(body: CreateSubjectBody) {
     })
     .returning();
 
-  invalidateTaxonomyCache();
+  void invalidateTaxonomyCache();
 
   return row;
 }
@@ -66,7 +66,7 @@ export async function updateSubject(id: string, body: UpdateSubjectBody) {
     .returning();
 
   if (!row) throw AppError.notFound('Subject not found.');
-  invalidateTaxonomyCache();
+  void invalidateTaxonomyCache();
   return row;
 }
 
@@ -100,7 +100,7 @@ export async function createTopic(body: CreateTopicBody) {
     })
     .returning();
 
-  invalidateTaxonomyCache();
+  void invalidateTaxonomyCache();
 
   return row;
 }
@@ -138,6 +138,6 @@ export async function updateTopic(id: string, body: UpdateTopicBody) {
     .returning();
 
   if (!row) throw AppError.notFound('Topic not found.');
-  invalidateTaxonomyCache();
+  void invalidateTaxonomyCache();
   return row;
 }
