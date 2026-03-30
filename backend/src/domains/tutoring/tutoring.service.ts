@@ -1,36 +1,30 @@
 import { streamText } from 'ai';
-import { and, eq } from 'drizzle-orm';
-import db from '../../platform/db/client.ts';
-import { chatModel } from '../../platform/ai/models.ts';
-import { rewriteQuery } from '../../platform/retrieval/query-rewriter.ts';
-import { retrieveContext } from '../../platform/retrieval/retriever.ts';
-import { buildSystemPrompt } from '../../platform/retrieval/prompt-builder.ts';
-import {
-  createConversation,
-  getConversation,
-  getMessages,
-  saveExchange,
-} from '../conversation/conversation.service.ts';
-import { curriculumTopics, curriculumSubjects } from '../../db/schema.ts';
+import { chatModel } from '../../platform/index.ts';
+import { rewriteQuery, retrieveContext, buildSystemPrompt } from '../../platform/retrieval/index.ts';
+import { createConversation, getConversation } from '../conversation/conversation.service.ts';
 import { AppError } from '../../lib/AppError.ts';
-
-type ContextMode = 'general' | 'subject' | 'topic';
-
-type HistoryMessage = {
-  role: 'user' | 'assistant';
-  content: string;
-};
+import {
+  type ContextMode,
+  type HistoryMessage,
+  ensureScopeRequirements,
+  ensureTopicBelongsToSubject,
+  resolveSubjectName,
+  resolveConversationHistory,
+  persistExchangeWithRetry,
+} from './tutoring.helpers.ts';
 
 export interface AskTutoringInput {
   userId: string;
   query: string;
   grade: number;
+  mode: 'deep_dive' | 'quickfire';
   contextMode: ContextMode;
   subjectId?: string;
   topicId?: string;
   history: HistoryMessage[];
   conversationId?: string;
   idempotencyKey?: string;
+  abortSignal?: AbortSignal;
 }
 
 export interface AskTutoringOutput {
@@ -39,107 +33,39 @@ export interface AskTutoringOutput {
   conversationId?: string;
 }
 
-function ensureScopeRequirements(contextMode: ContextMode, subjectId?: string, topicId?: string) {
-  if ((contextMode === 'subject' || contextMode === 'topic') && !subjectId) {
-    throw AppError.badRequest('subjectId is required for subject/topic context modes.');
-  }
-
-  if (contextMode === 'topic' && !topicId) {
-    throw AppError.badRequest('topicId is required for topic context mode.');
-  }
-}
-
-async function resolveSubjectName(subjectId?: string): Promise<string> {
-  if (!subjectId) return 'All Subjects';
-
-  const subjectRow = await db.query.curriculumSubjects.findFirst({
-    where: eq(curriculumSubjects.id, subjectId),
-    columns: { name: true },
-  });
-
-  if (!subjectRow) {
-    throw AppError.badRequest('Invalid subject selected.');
-  }
-
-  return subjectRow.name;
-}
-
-async function resolveConversationHistory(
-  userId: string,
-  conversationId?: string,
-  fallbackHistory: HistoryMessage[] = [],
-): Promise<HistoryMessage[]> {
-  if (!conversationId) return fallbackHistory.slice(-10);
-
-  const persisted = await getMessages(userId, conversationId);
-  return persisted.slice(-10).map((msg) => ({ role: msg.role, content: msg.content }));
-}
-
-async function persistExchangeWithRetry(input: {
+export function buildConversationCreateInput(input: {
   userId: string;
-  conversationId: string;
-  query: string;
-  fullText: string;
-  meta: {
-    intent: string;
-    intentConfidence?: number;
-    chunks: number;
-    latencyMs: number;
-    wideningLevel?: 'exact_topic' | 'subject_grade' | 'grade_all_subjects' | 'none';
-    contextMode?: ContextMode;
-    firstExchange?: boolean;
-  };
-  idempotencyKey?: string;
+  mode: 'deep_dive' | 'quickfire';
+  subjectId: string;
+  topicId?: string;
+  grade: number;
 }) {
-  const maxAttempts = 2;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      await saveExchange(
-        input.userId,
-        input.conversationId,
-        input.query,
-        input.fullText,
-        input.meta,
-        input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined,
-      );
-      return;
-    } catch (err) {
-      if (attempt === maxAttempts) {
-        console.error('[domains/tutoring] failed to persist conversation:', {
-          conversationId: input.conversationId,
-          attempt,
-          error: err,
-        });
-        return;
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, 75));
-    }
-  }
+  return {
+    userId: input.userId,
+    mode: input.mode,
+    subjectId: input.subjectId,
+    ...(input.topicId ? { topicId: input.topicId } : {}),
+    grade: input.grade,
+  };
 }
 
 export async function askTutoring(input: AskTutoringInput): Promise<AskTutoringOutput> {
   const t0 = Date.now();
 
+  const assertNotCancelled = () => {
+    if (!input.abortSignal?.aborted) return;
+    throw new AppError(503, 'INTERNAL_ERROR', 'Request was cancelled before completion.');
+  };
+
+  assertNotCancelled();
+
   ensureScopeRequirements(input.contextMode, input.subjectId, input.topicId);
 
   if (input.contextMode === 'topic' && input.topicId && input.subjectId) {
-    const [topicRow] = await db
-      .select({ id: curriculumTopics.id })
-      .from(curriculumTopics)
-      .where(
-        and(
-          eq(curriculumTopics.id, input.topicId),
-          eq(curriculumTopics.subjectId, input.subjectId),
-        ),
-      )
-      .limit(1);
-
-    if (!topicRow) {
-      throw AppError.badRequest('Topic does not belong to the selected subject.');
-    }
+    await ensureTopicBelongsToSubject(input.subjectId, input.topicId);
   }
+
+  assertNotCancelled();
 
   let conversationIdToUse = input.conversationId;
 
@@ -147,16 +73,21 @@ export async function askTutoring(input: AskTutoringInput): Promise<AskTutoringO
     await getConversation(input.userId, conversationIdToUse);
   }
 
+  assertNotCancelled();
+
   if (!conversationIdToUse && input.subjectId) {
-    const created = await createConversation({
+    const createInput = buildConversationCreateInput({
       userId: input.userId,
-      mode: 'deep_dive',
+      mode: input.mode,
       subjectId: input.subjectId,
       ...(input.topicId ? { topicId: input.topicId } : {}),
       grade: input.grade,
     });
+    const created = await createConversation(createInput);
     conversationIdToUse = created.id;
   }
+
+  assertNotCancelled();
 
   const subject = await resolveSubjectName(input.subjectId);
   const conversationHistory = await resolveConversationHistory(
@@ -173,9 +104,12 @@ export async function askTutoring(input: AskTutoringInput): Promise<AskTutoringO
     subject,
   );
 
+  assertNotCancelled();
+
   const retrievalInput: Parameters<typeof retrieveContext>[0] = {
     query: rewrittenQuery,
     grade: input.grade,
+    ...(input.abortSignal ? { abortSignal: input.abortSignal } : {}),
     bucketWeights,
     totalLimit: 8,
     enableRerank: true,
@@ -190,6 +124,8 @@ export async function askTutoring(input: AskTutoringInput): Promise<AskTutoringO
 
   const retrieval = await retrieveContext(retrievalInput);
   const { chunks, wideningLevel } = retrieval;
+
+  assertNotCancelled();
 
   const systemPrompt = buildSystemPrompt({
     student: { grade: input.grade, subject, anonymousId: 'learner' },
@@ -210,7 +146,9 @@ export async function askTutoring(input: AskTutoringInput): Promise<AskTutoringO
 
     void (async () => {
       try {
+        if (input.abortSignal?.aborted) return;
         const fullText = await stream.text;
+        if (input.abortSignal?.aborted) return;
         await persistExchangeWithRetry({
           userId: input.userId,
           conversationId: finalConversationId,

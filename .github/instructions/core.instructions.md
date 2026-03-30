@@ -40,6 +40,4 @@ Tool-specific deep references (repository-local):
 - `skills/graspd-core/references/tanstack-query-practices.md`
 - `skills/graspd-core/references/drizzle-practices.md`
 
-Stack scoping note:
 
-- Do not apply Next.js-specific guidance in this repository unless explicitly requested for external projects.

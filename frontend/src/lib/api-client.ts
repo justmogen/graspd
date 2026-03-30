@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 
+import { notifyError, toErrorDedupeKey } from './error-notifier';
 import { supabase } from './supabaseClient';
 
 export class ApiError extends Error {
@@ -44,7 +45,13 @@ api.interceptors.response.use(
     const status = err.response?.status ?? 0;
     const body = err.response?.data;
     const message = body?.error ?? body?.message ?? err.message ?? 'Network error';
-    return Promise.reject(new ApiError(status, message, body));
+    const apiError = new ApiError(status, message, body);
+    notifyError(apiError, {
+      source: 'api',
+      severity: status >= 500 || status === 0 ? 'error' : 'warning',
+      dedupeKey: toErrorDedupeKey(apiError),
+    });
+    return Promise.reject(apiError);
   },
 );
 
@@ -85,13 +92,19 @@ export async function* apiStream(
     try {
       onHeaders(res.headers);
     } catch (err) {
-      console.warn('[apiStream] onHeaders callback threw', err);
+      notifyError(err, { source: 'stream:onHeaders', severity: 'warning' });
     }
   }
 
   if (!res.ok) {
     const errBody = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-    throw new ApiError(res.status, errBody.error ?? res.statusText, errBody);
+    const apiError = new ApiError(res.status, errBody.error ?? res.statusText, errBody);
+    notifyError(apiError, {
+      source: 'stream',
+      severity: res.status >= 500 ? 'error' : 'warning',
+      dedupeKey: toErrorDedupeKey(apiError),
+    });
+    throw apiError;
   }
 
   const reader = res.body?.getReader();

@@ -4,6 +4,7 @@ import { ArrowLeft, Info, Loader2, RocketIcon } from 'lucide-react';
 
 import { useOnboarding } from '../store/useOnboardingStore';
 import { GoalSelector } from './ui/goalSelector';
+import { Button } from '@/components/ui/button';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -41,20 +42,22 @@ export function GoalsPage() {
 
       {/* Navigation */}
       <div className="flex flex-row items-center justify-between gap-3">
-        <button
+        <Button
           type="button"
+          variant="secondary"
           disabled={isSubmitting}
           onClick={() => setStep('grade')}
-          className="animated-border-btn flex h-12 w-auto items-center justify-center gap-2 px-6 text-sm font-medium"
+          className="h-12 w-auto items-center justify-center gap-2 px-6 text-sm font-medium"
         >
           <ArrowLeft size={16} />
           Back
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="primary"
           disabled={goal === null || isSubmitting}
           onClick={() => void submit()}
-          className="animated-border-btn-primary flex h-12 min-w-48 items-center justify-center gap-2 px-8 text-sm font-semibold"
+          className="h-12 min-w-48 items-center justify-center gap-2 px-8 text-sm font-semibold"
         >
           {isSubmitting ? (
             <>
@@ -67,7 +70,7 @@ export function GoalsPage() {
               <RocketIcon size={16} />
             </>
           )}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { Mail, Send, Sparkles } from 'lucide-react';
 
 import { GlassCard } from '@/components/ui/glass-card';
 import { StatefulButton } from '@/components/ui/stateful-button';
+import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabaseClient';
 
 /* ─── Types ────────────────────────────────────────────────────── */
@@ -130,17 +131,17 @@ export function LoginCard({ onContinue }: LoginCardProps) {
       </div>
 
       {/* ── Divider ────────────────────────────────────────────── */}
-      <div className="divider-text my-7">or</div>
+      <div className="flex items-center gap-3 text-xs text-faint my-7">
+        <span className="h-px flex-1 bg-border" />
+        <span>or</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
 
       {/* ── Google ─────────────────────────────────────────────── */}
-      <button
-        onClick={handleGoogleSignIn}
-        type="button"
-        className="animated-border-btn flex h-12 w-full items-center justify-center gap-3 text-sm font-medium"
-      >
+      <Button onClick={handleGoogleSignIn} type="button" variant="secondary" className="flex h-12 w-full items-center justify-center gap-3 text-sm font-medium">
         <GoogleIcon />
         Continue with Google
-      </button>
+      </Button>
 
       {/* ── Legal ──────────────────────────────────────────────── */}
       <p className="mt-8 text-center text-xs leading-relaxed text-faint">

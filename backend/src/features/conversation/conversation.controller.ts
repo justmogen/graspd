@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { getAuth } from '../../middleware/requireAuth.ts';
-import { sendValidationError } from '../../lib/validation-error.ts';
+import { toValidationAppError } from '../../lib/validation-error.ts';
 import {
   ConversationIdParamsSchema,
   CreateConversationSchema,
@@ -19,8 +19,7 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = CreateConversationSchema.safeParse(req.body);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid input.');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid input.');
     }
 
     const { userId } = getAuth(req);
@@ -42,8 +41,7 @@ export async function list(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = ListConversationsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid query.');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid query.');
     }
 
     const { userId } = getAuth(req);
@@ -62,8 +60,7 @@ export async function getOne(req: Request<{ id: string }>, res: Response, next: 
   try {
     const parsed = ConversationIdParamsSchema.safeParse(req.params);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid conversation id.');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid conversation id.');
     }
 
     const { userId } = getAuth(req);
@@ -79,8 +76,7 @@ export async function getMessages(req: Request<{ id: string }>, res: Response, n
   try {
     const parsed = GetMessagesParamsSchema.safeParse(req.params);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid conversation id.');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid conversation id.');
     }
 
     const { userId } = getAuth(req);
@@ -100,14 +96,12 @@ export async function truncateMessages(
   try {
     const paramsParsed = ConversationIdParamsSchema.safeParse(req.params);
     if (!paramsParsed.success) {
-      sendValidationError(res, paramsParsed.error, 'Invalid conversation id.');
-      return;
+      throw toValidationAppError(paramsParsed.error, 'Invalid conversation id.');
     }
 
     const queryParsed = TruncateMessagesQuerySchema.safeParse(req.query);
     if (!queryParsed.success) {
-      sendValidationError(res, queryParsed.error, 'Invalid message id.');
-      return;
+      throw toValidationAppError(queryParsed.error, 'Invalid message id.');
     }
 
     const { userId } = getAuth(req);
@@ -123,8 +117,7 @@ export async function remove(req: Request<{ id: string }>, res: Response, next: 
   try {
     const parsed = ConversationIdParamsSchema.safeParse(req.params);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid conversation id.');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid conversation id.');
     }
 
     const { userId } = getAuth(req);

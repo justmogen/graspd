@@ -12,6 +12,7 @@
  */
 
 import { AppError } from '../../lib/AppError.ts';
+import { logger } from '../../platform/logging/logger.ts';
 
 const GROQ_STT_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 
@@ -74,7 +75,7 @@ export async function transcribeAudio(
 
   if (!response.ok) {
     const errText = await response.text().catch(() => 'unknown');
-    console.error(`[stt] Groq Whisper error ${response.status}:`, errText);
+    logger.error({ status: response.status, errText }, '[stt] Groq Whisper error');
     throw new AppError(502, 'PIPELINE_ERROR', `STT upstream error: ${response.status}`);
   }
 

@@ -11,6 +11,7 @@ import { eq, inArray, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { curriculumChunks, curriculumDocuments, syntheticQaPairs } from '../../db/schema.ts';
 import type { TextChunk } from './pdfChunker.ts';
+import { logger } from '../../platform/logging/logger.ts';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -63,7 +64,10 @@ async function embedBatch(
     } catch (err) {
       if (attempt + 1 >= RETRY_LIMIT) throw err;
       const delay = RETRY_DELAY * 2 ** attempt;
-      console.warn(`[embedder] Retry ${attempt + 1}/${RETRY_LIMIT} in ${delay / 1000}s…`);
+      logger.warn(
+        { attempt: attempt + 1, retryLimit: RETRY_LIMIT, delayMs: delay, err },
+        '[embedder] embedding request failed, retrying',
+      );
       await sleep(delay);
     }
   }

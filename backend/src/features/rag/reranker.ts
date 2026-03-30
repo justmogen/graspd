@@ -4,6 +4,8 @@
  */
 
 import { RERANK_MODEL } from './models.ts';
+import { logger } from '../../platform/logging/logger.ts';
+import { AppError } from '../../lib/AppError.ts';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -48,6 +50,7 @@ export async function rerankChunks(
   query: string,
   candidates: RerankCandidate[],
   topN: number = DEFAULT_TOP_N,
+  abortSignal?: AbortSignal,
 ): Promise<RerankResult[]> {
   if (candidates.length === 0) return [];
   if (candidates.length <= topN) {
@@ -58,7 +61,13 @@ export async function rerankChunks(
   const apiKey = getApiKey();
   const documents = candidates.map((c) => c.text);
 
+  const throwIfAborted = () => {
+    if (!abortSignal?.aborted) return;
+    throw new AppError(503, 'INTERNAL_ERROR', 'Request was cancelled during reranking.');
+  };
+
   for (let attempt = 0; attempt <= RETRY_LIMIT; attempt++) {
+    throwIfAborted();
     const res = await fetch(COHERE_RERANK_URL, {
       method: 'POST',
       headers: {
@@ -72,6 +81,12 @@ export async function rerankChunks(
         top_n: topN,
         return_documents: false,
       }),
+      ...(abortSignal ? { signal: abortSignal } : {}),
+    }).catch((err) => {
+      if (abortSignal?.aborted) {
+        throw new AppError(503, 'INTERNAL_ERROR', 'Request was cancelled during reranking.');
+      }
+      throw err;
     });
 
     if (res.ok) {
@@ -85,8 +100,12 @@ export async function rerankChunks(
     // Rate limit (429) or transient server error (5xx) — retry
     if ((res.status === 429 || res.status >= 500) && attempt < RETRY_LIMIT) {
       const delay = RETRY_DELAY_MS * 2 ** attempt;
-      console.warn(`[reranker] ${res.status} — retry ${attempt + 1}/${RETRY_LIMIT} in ${delay}ms`);
+      logger.warn(
+        { status: res.status, attempt: attempt + 1, retryLimit: RETRY_LIMIT, delayMs: delay },
+        '[reranker] transient upstream failure, retrying',
+      );
       await sleep(delay);
+      throwIfAborted();
       continue;
     }
 

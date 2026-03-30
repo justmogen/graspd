@@ -1,47 +1,27 @@
 import type { Request, Response, NextFunction } from 'express';
-import { z } from 'zod';
-import { sendValidationError } from '../../../lib/validation-error.ts';
 import { getAuth } from '../../../middleware/requireAuth.ts';
 import { askTutoring } from '../../../domains/tutoring/tutoring.service.ts';
-
-const MessageSchema = z.object({
-  role: z.enum(['user', 'assistant']),
-  content: z.string().min(1).max(4000),
-});
-
-const ContextModeSchema = z.enum(['general', 'subject', 'topic']);
-
-const AskBodySchema = z.object({
-  query: z.string().min(1).max(2000),
-  grade: z.coerce.number().int().min(4).max(10),
-  contextMode: ContextModeSchema.optional().default('topic'),
-  subjectId: z.string().uuid().optional(),
-  topicId: z.string().uuid().optional(),
-  history: z.array(MessageSchema).max(10).optional().default([]),
-  conversationId: z.string().uuid().optional(),
-});
+import { parseAskBody } from './rag.ask.schema.ts';
 
 export async function ask(req: Request, res: Response, next: NextFunction) {
   try {
     const { userId } = getAuth(req);
 
-    const parsed = AskBodySchema.safeParse(req.body);
-    if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid input');
-      return;
-    }
+    const body = parseAskBody(req.body);
 
     const idempotencyKey = req.get('Idempotency-Key') ?? undefined;
 
     const output = await askTutoring({
       userId,
-      query: parsed.data.query,
-      grade: parsed.data.grade,
-      contextMode: parsed.data.contextMode,
-      history: parsed.data.history,
-      ...(parsed.data.subjectId ? { subjectId: parsed.data.subjectId } : {}),
-      ...(parsed.data.topicId ? { topicId: parsed.data.topicId } : {}),
-      ...(parsed.data.conversationId ? { conversationId: parsed.data.conversationId } : {}),
+      query: body.query,
+      grade: body.grade,
+      mode: body.mode,
+      contextMode: body.contextMode,
+      history: body.history,
+      ...(req.abortSignal ? { abortSignal: req.abortSignal } : {}),
+      ...(body.subjectId ? { subjectId: body.subjectId } : {}),
+      ...(body.topicId ? { topicId: body.topicId } : {}),
+      ...(body.conversationId ? { conversationId: body.conversationId } : {}),
       ...(idempotencyKey ? { idempotencyKey } : {}),
     });
 

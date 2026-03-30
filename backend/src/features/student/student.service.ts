@@ -32,11 +32,9 @@ function deriveDefaultMode(goal: LearningGoal): DefaultMode {
  * Throws 404 if no profile exists — this is the onboarding gate signal.
  */
 export async function getProfile(userId: string) {
-  const [profile] = await db
-    .select()
-    .from(studentProfiles)
-    .where(eq(studentProfiles.userId, userId))
-    .limit(1);
+  const profile = await db.query.studentProfiles.findFirst({
+    where: eq(studentProfiles.userId, userId),
+  });
 
   if (!profile) {
     throw AppError.notFound('Student profile not found.');
@@ -58,11 +56,10 @@ export async function getProfile(userId: string) {
  */
 export async function createProfile(userId: string, email: string, data: CreateProfileInput) {
   // Check by userId first — catches the "submit twice" double-tap case.
-  const [byUserId] = await db
-    .select({ id: studentProfiles.id })
-    .from(studentProfiles)
-    .where(eq(studentProfiles.userId, userId))
-    .limit(1);
+  const byUserId = await db.query.studentProfiles.findFirst({
+    where: eq(studentProfiles.userId, userId),
+    columns: { id: true },
+  });
 
   if (byUserId) {
     throw AppError.conflict('A profile already exists for this account.');
@@ -71,11 +68,10 @@ export async function createProfile(userId: string, email: string, data: CreateP
   // Check by email — guards against orphaned profiles left behind when a
   // Supabase auth user is deleted without the cascade trigger being in place
   // (migration 0005 adds the trigger; this handles pre-existing orphans).
-  const [byEmail] = await db
-    .select({ id: studentProfiles.id, userId: studentProfiles.userId })
-    .from(studentProfiles)
-    .where(eq(studentProfiles.email, email))
-    .limit(1);
+  const byEmail = await db.query.studentProfiles.findFirst({
+    where: eq(studentProfiles.email, email),
+    columns: { id: true, userId: true },
+  });
 
   if (byEmail) {
     if (byEmail.userId === userId) {

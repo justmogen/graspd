@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, lt } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { conversationMessages } from '../../db/conversation.schema.ts';
 import { conversations } from '../../db/conversations.schema.ts';
@@ -7,12 +7,20 @@ import { curriculumTopics } from '../../db/schema.ts';
 import { AppError } from '../../lib/AppError.ts';
 import { buildParsedAssistantContent } from './parsed-content.ts';
 
+export function isConversationBeforeCursor(
+  row: { createdAt: Date; id: string },
+  cursor: { createdAt: Date; id: string },
+): boolean {
+  if (row.createdAt.getTime() < cursor.createdAt.getTime()) return true;
+  if (row.createdAt.getTime() > cursor.createdAt.getTime()) return false;
+  return row.id < cursor.id;
+}
+
 async function ensureConversationOwnership(userId: string, conversationId: string) {
-  const [conversation] = await db
-    .select({ id: conversations.id })
-    .from(conversations)
-    .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
-    .limit(1);
+  const conversation = await db.query.conversations.findFirst({
+    where: and(eq(conversations.id, conversationId), eq(conversations.userId, userId)),
+    columns: { id: true },
+  });
 
   if (!conversation) {
     throw AppError.notFound('Conversation not found.');
@@ -20,11 +28,10 @@ async function ensureConversationOwnership(userId: string, conversationId: strin
 }
 
 async function resolveStudentGrade(userId: string, fallbackGrade?: number): Promise<number> {
-  const [profile] = await db
-    .select({ grade: studentProfiles.grade })
-    .from(studentProfiles)
-    .where(eq(studentProfiles.userId, userId))
-    .limit(1);
+  const profile = await db.query.studentProfiles.findFirst({
+    where: eq(studentProfiles.userId, userId),
+    columns: { grade: true },
+  });
 
   if (profile?.grade) {
     return profile.grade;
@@ -40,11 +47,10 @@ async function resolveStudentGrade(userId: string, fallbackGrade?: number): Prom
 }
 
 async function validateTopicBelongsToSubject(subjectId: string, topicId: string) {
-  const [topic] = await db
-    .select({ id: curriculumTopics.id })
-    .from(curriculumTopics)
-    .where(and(eq(curriculumTopics.id, topicId), eq(curriculumTopics.subjectId, subjectId)))
-    .limit(1);
+  const topic = await db.query.curriculumTopics.findFirst({
+    where: and(eq(curriculumTopics.id, topicId), eq(curriculumTopics.subjectId, subjectId)),
+    columns: { id: true },
+  });
 
   if (!topic) {
     throw AppError.badRequest('Topic does not belong to the selected subject.');
@@ -61,18 +67,15 @@ async function resolveTopicForConversation(
     return topicId;
   }
 
-  const [fallbackTopic] = await db
-    .select({ id: curriculumTopics.id })
-    .from(curriculumTopics)
-    .where(
-      and(
-        eq(curriculumTopics.subjectId, subjectId),
-        eq(curriculumTopics.grade, grade),
-        eq(curriculumTopics.isActive, true),
-      ),
-    )
-    .orderBy(asc(curriculumTopics.sortOrder), asc(curriculumTopics.name))
-    .limit(1);
+  const fallbackTopic = await db.query.curriculumTopics.findFirst({
+    where: and(
+      eq(curriculumTopics.subjectId, subjectId),
+      eq(curriculumTopics.grade, grade),
+      eq(curriculumTopics.isActive, true),
+    ),
+    columns: { id: true },
+    orderBy: [asc(curriculumTopics.sortOrder), asc(curriculumTopics.name)],
+  });
 
   if (!fallbackTopic) {
     throw AppError.badRequest('No active topics found for this subject and grade.');
@@ -115,14 +118,18 @@ export async function listConversations(input: { userId: string; limit: number; 
   const conditions = [eq(conversations.userId, input.userId)];
 
   if (input.cursor) {
-    const [cursorRow] = await db
-      .select({ createdAt: conversations.createdAt })
-      .from(conversations)
-      .where(and(eq(conversations.id, input.cursor), eq(conversations.userId, input.userId)))
-      .limit(1);
+    const cursorRow = await db.query.conversations.findFirst({
+      where: and(eq(conversations.id, input.cursor), eq(conversations.userId, input.userId)),
+      columns: { id: true, createdAt: true },
+    });
 
     if (cursorRow) {
-      conditions.push(lt(conversations.createdAt, cursorRow.createdAt));
+      conditions.push(
+        or(
+          lt(conversations.createdAt, cursorRow.createdAt),
+          and(eq(conversations.createdAt, cursorRow.createdAt), lt(conversations.id, cursorRow.id)),
+        )!,
+      );
     }
   }
 
@@ -141,7 +148,7 @@ export async function listConversations(input: { userId: string; limit: number; 
     })
     .from(conversations)
     .where(and(...conditions))
-    .orderBy(desc(conversations.createdAt))
+    .orderBy(desc(conversations.createdAt), desc(conversations.id))
     .limit(input.limit);
 
   if (rows.length === 0) {
@@ -168,11 +175,9 @@ export async function listConversations(input: { userId: string; limit: number; 
 }
 
 export async function getConversation(userId: string, conversationId: string) {
-  const [conversation] = await db
-    .select()
-    .from(conversations)
-    .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
-    .limit(1);
+  const conversation = await db.query.conversations.findFirst({
+    where: and(eq(conversations.id, conversationId), eq(conversations.userId, userId)),
+  });
 
   if (!conversation) {
     throw AppError.notFound('Conversation not found.');
@@ -190,11 +195,10 @@ export async function deleteConversation(userId: string, conversationId: string)
 export async function getMessages(userId: string, conversationId: string) {
   await ensureConversationOwnership(userId, conversationId);
 
-  return db
-    .select()
-    .from(conversationMessages)
-    .where(eq(conversationMessages.conversationId, conversationId))
-    .orderBy(asc(conversationMessages.createdAt));
+  return db.query.conversationMessages.findMany({
+    where: eq(conversationMessages.conversationId, conversationId),
+    orderBy: [asc(conversationMessages.createdAt)],
+  });
 }
 
 export async function truncateMessagesFrom(
@@ -204,29 +208,31 @@ export async function truncateMessagesFrom(
 ) {
   await ensureConversationOwnership(userId, conversationId);
 
-  const [anchor] = await db
-    .select({ createdAt: conversationMessages.createdAt })
-    .from(conversationMessages)
-    .where(
-      and(
-        eq(conversationMessages.id, fromMessageId),
-        eq(conversationMessages.conversationId, conversationId),
-      ),
-    )
-    .limit(1);
+  const orderedMessages = await db.query.conversationMessages.findMany({
+    where: eq(conversationMessages.conversationId, conversationId),
+    columns: { id: true },
+    orderBy: [asc(conversationMessages.createdAt), asc(conversationMessages.id)],
+  });
 
-  if (!anchor) {
+  const idsToDelete = getTruncationIdsFromAnchor(
+    orderedMessages.map((message) => message.id),
+    fromMessageId,
+  );
+
+  if (idsToDelete.length === 0) {
     throw AppError.notFound('Message not found in this conversation.');
   }
 
-  await db
-    .delete(conversationMessages)
-    .where(
-      and(
-        eq(conversationMessages.conversationId, conversationId),
-        gte(conversationMessages.createdAt, anchor.createdAt),
-      ),
-    );
+  await db.delete(conversationMessages).where(inArray(conversationMessages.id, idsToDelete));
+}
+
+export function getTruncationIdsFromAnchor(
+  orderedMessageIds: string[],
+  fromMessageId: string,
+): string[] {
+  const anchorIndex = orderedMessageIds.indexOf(fromMessageId);
+  if (anchorIndex < 0) return [];
+  return orderedMessageIds.slice(anchorIndex);
 }
 
 // Fire-and-forget — caller does: void saveExchange(...)

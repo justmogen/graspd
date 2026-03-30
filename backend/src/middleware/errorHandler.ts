@@ -11,6 +11,8 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import { AppError } from '../lib/AppError.ts';
+import { logger } from '../platform/logging/logger.ts';
+import { captureException } from '../platform/observability/sentry.ts';
 
 const DB_CONNECTIVITY_CODES = new Set([
   'ETIMEDOUT',
@@ -50,42 +52,59 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
   const isProd = process.env.NODE_ENV === 'production';
   const method = req.method;
   const path = req.originalUrl;
+  const requestId = req.requestId;
 
   // ── AppError: intentional, structured ─────────────────────────────────────
 
   if (err instanceof AppError) {
     if (err.status >= 500) {
-      console.error(`[server] ${err.status} ${method} ${path} [${err.code}]:`, err.message);
+      logger.error(
+        { requestId, method, path, status: err.status, code: err.code, err },
+        '[server] AppError',
+      );
+      captureException(err, { requestId, method, path, status: err.status, code: err.code });
     } else {
-      console.warn(`[server] ${err.status} ${method} ${path} [${err.code}]:`, err.message);
+      logger.warn(
+        { requestId, method, path, status: err.status, code: err.code, message: err.message },
+        '[server] AppError',
+      );
     }
-    res.status(err.status).json({ error: err.message, code: err.code });
+    res.status(err.status).json({
+      error: err.message,
+      code: err.code,
+      requestId,
+      ...(err.details !== undefined ? { details: err.details } : {}),
+    });
     return;
   }
 
   // ── CORS origin rejection ────────────────────────────────────────────────
 
   if (err.message === 'CORS origin not allowed') {
-    console.warn(`[server] 403 ${method} ${path} — ${err.message}`);
-    res.status(403).json({ error: 'Origin not allowed.', code: 'FORBIDDEN' });
+    logger.warn({ requestId, method, path, message: err.message }, '[server] CORS rejected');
+    res.status(403).json({ error: 'Origin not allowed.', code: 'FORBIDDEN', requestId });
     return;
   }
 
   // ── Multer: wrong file type ────────────────────────────────────────────────
 
   if (err.message === 'Only PDF files are accepted') {
-    console.warn(`[server] 400 ${method} ${path} — ${err.message}`);
-    res.status(400).json({ error: err.message, code: 'VALIDATION_ERROR' });
+    logger.warn({ requestId, method, path, message: err.message }, '[server] Multer validation');
+    res.status(400).json({ error: err.message, code: 'VALIDATION_ERROR', requestId });
     return;
   }
 
   // ── Multer: file too large ─────────────────────────────────────────────────
 
   if ('code' in err && (err as NodeJS.ErrnoException).code === 'LIMIT_FILE_SIZE') {
-    console.warn(`[server] 413 ${method} ${path} — File too large`);
+    logger.warn({ requestId, method, path }, '[server] File too large');
     res
       .status(413)
-      .json({ error: 'File too large. Maximum size is 50 MB.', code: 'VALIDATION_ERROR' });
+      .json({
+        error: 'File too large. Maximum size is 50 MB.',
+        code: 'VALIDATION_ERROR',
+        requestId,
+      });
     return;
   }
 
@@ -97,20 +116,27 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     err.message.includes('ETIMEDOUT') ||
     hasConnectivityCause(err)
   ) {
-    console.error(`[server] 503 ${method} ${path} — DB connection error:`, err.message);
+    logger.error(
+      { requestId, method, path, message: err.message, err },
+      '[server] Database connectivity error',
+    );
+    captureException(err, { requestId, method, path, kind: 'db-connectivity' });
     res.status(503).json({
       error: 'Service temporarily unavailable. Please try again.',
       code: 'INTERNAL_ERROR',
+      requestId,
     });
     return;
   }
 
   // ── Fallback: unexpected ───────────────────────────────────────────────────
 
-  console.error(`[server] 500 ${method} ${path}:`, err);
+  logger.error({ requestId, method, path, err }, '[server] Unhandled error');
+  captureException(err, { requestId, method, path, kind: 'unhandled' });
   res.status(500).json({
     error: 'Internal server error',
     code: 'INTERNAL_ERROR',
+    requestId,
     ...(!isProd && { message: err.message }),
   });
 }

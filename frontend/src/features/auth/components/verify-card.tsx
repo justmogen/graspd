@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
 import { GlassCard } from '@/components/ui/glass-card';
+import { Button } from '@/components/ui/button';
 import { StatefulButton } from '@/components/ui/stateful-button';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -103,14 +104,15 @@ export function VerifyCard({ email, onBack, onVerified }: VerifyCardProps) {
 
   return (
     <GlassCard className="w-110 max-w-[calc(100vw-2rem)] p-10">
-      <button
+      <Button
         onClick={onBack}
         type="button"
-        className="animated-border-btn mb-8 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-muted"
+        variant="secondary"
+        className="mb-8 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-muted"
       >
         <ArrowLeft size={14} />
         Back
-      </button>
+      </Button>
 
       {/* ── Header ─────────────────────────────────────────────── */}
       <div className="mb-10 flex flex-col items-center text-center">

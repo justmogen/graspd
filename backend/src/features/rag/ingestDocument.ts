@@ -26,6 +26,7 @@ import {
 import { chunkPdf } from './pdfChunker.ts';
 import { embedAndStoreChunks } from './embedder.ts';
 import { generateQaPairsForDocument, type QaGenerationStats } from './qaGenerator.ts';
+import { logger } from '../../platform/logging/logger.ts';
 
 type ChunkMeta = Pick<
   InferInsertModel<typeof CurriculumChunkTable>,
@@ -60,9 +61,9 @@ async function updateStep(
       .set({ pipelineStep: step, updatedAt: new Date(), ...extra })
       .where(eq(curriculumDocuments.id, documentId));
   } catch (dbErr) {
-    console.error(
-      `[ingest-doc] Step update to '${step}' failed:`,
-      dbErr instanceof Error ? dbErr.message : dbErr,
+    logger.error(
+      { step, dbErr, message: dbErr instanceof Error ? dbErr.message : String(dbErr) },
+      '[ingest-doc] Step update failed',
     );
   }
 }
@@ -211,7 +212,7 @@ export async function ingestSingleDocument(
         };
       } catch (err) {
         const errorMessage = `QA generation exception: ${err instanceof Error ? err.message : String(err)}`;
-        console.warn(`${label} QA GEN FAILED:`, err);
+        logger.warn({ label, err }, '[ingest-doc] QA generation failed');
         await rollbackIngestionArtifacts(documentId, errorMessage);
         if (outputDir) await cleanupDir(outputDir);
         return {
@@ -233,7 +234,7 @@ export async function ingestSingleDocument(
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error(`${label} FAILED:`, message);
+    logger.error({ label, message, err }, '[ingest-doc] Ingestion failed');
 
     const storedMessage = message.slice(0, 2000);
 

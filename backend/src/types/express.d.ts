@@ -7,6 +7,12 @@ import type {} from 'express-serve-static-core';
 
 declare module 'express-serve-static-core' {
   interface Request {
+    /** Correlation ID attached at API edge for logs and error responses. */
+    requestId?: string;
+
+    /** Request-scoped cancellation signal set by timeout middleware. */
+    abortSignal?: AbortSignal;
+
     /** Populated by requireAuth middleware after JWT verification. */
     auth?: {
       userId: string;

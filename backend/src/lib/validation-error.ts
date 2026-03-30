@@ -1,14 +1,8 @@
-import type { Response } from 'express';
 import type { ZodError } from 'zod';
+import { AppError } from './AppError.ts';
 
-export function sendValidationError(
-  res: Response,
-  error: ZodError,
-  message = 'Validation failed',
-) {
-  res.status(400).json({
-    error: message,
-    code: 'VALIDATION_ERROR',
+export function toValidationAppError(error: ZodError, message = 'Validation failed'): AppError {
+  return AppError.badRequest(message, 'VALIDATION_ERROR', {
     fieldErrors: error.flatten().fieldErrors,
   });
 }

@@ -113,8 +113,8 @@ export function ProfileCard() {
           <Link
             to="/profile"
             className={cn(
-              'animated-border-btn-primary inline-flex shrink-0 items-center gap-2',
-              'rounded-xl px-5 py-2.5 text-sm font-bold text-inverse',
+              'inline-flex shrink-0 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-inverse',
+              'bg-primary text-white hover:bg-primary-strong',
             )}
           >
             <UserPen size={15} />

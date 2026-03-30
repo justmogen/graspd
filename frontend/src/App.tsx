@@ -1,5 +1,7 @@
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 
+import { AppErrorBoundary } from './components/shared/app-error-boundary';
+import { GlobalErrorNotifier } from './components/shared/global-error-notifier';
 import { QueryProvider } from './lib/query-provider';
 import { routeTree } from './routeTree.gen';
 
@@ -14,7 +16,10 @@ declare module '@tanstack/react-router' {
 export default function App() {
   return (
     <QueryProvider>
-      <RouterProvider router={router} />
+      <AppErrorBoundary>
+        <RouterProvider router={router} />
+      </AppErrorBoundary>
+      <GlobalErrorNotifier />
     </QueryProvider>
   );
 }

@@ -23,18 +23,20 @@ export type ErrorCode =
 export class AppError extends Error {
   readonly status: number;
   readonly code: ErrorCode;
+  readonly details?: unknown;
 
-  constructor(status: number, code: ErrorCode, message: string) {
+  constructor(status: number, code: ErrorCode, message: string, details?: unknown) {
     super(message);
     this.name = 'AppError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 
   // ─── Factory helpers
 
-  static badRequest(message: string, code: ErrorCode = 'VALIDATION_ERROR'): AppError {
-    return new AppError(400, code, message);
+  static badRequest(message: string, code: ErrorCode = 'VALIDATION_ERROR', details?: unknown): AppError {
+    return new AppError(400, code, message, details);
   }
 
   static unauthorized(message = 'Unauthorized'): AppError {

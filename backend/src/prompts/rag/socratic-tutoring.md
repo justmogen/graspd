@@ -300,7 +300,7 @@ Every response should:
 
 **File**: `backend/src/features/rag/promptBuilder.ts`  
 **Function**: `buildSystemPrompt(input: PromptBuildInput)`  
-**Called By**: `backend/src/features/rag/rag.controller.ts` in the RAG pipeline
+**Called By**: `backend/src/domains/tutoring/tutoring.service.ts` in the RAG pipeline
 
 **Runtime Data Flow:**
 

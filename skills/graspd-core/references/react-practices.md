@@ -5,7 +5,7 @@ Project baseline: React 19.2, TypeScript 5.9
 
 ## Scope
 
-This file is for production React patterns in this repository (Vite + React Router + TanStack Query + Zustand). It is intentionally non-Next.js.
+This file is for production React patterns in this repository (Vite + React Router + TanStack Query + Zustand). It is intentionally.
 
 ## Architectural Boundaries
 

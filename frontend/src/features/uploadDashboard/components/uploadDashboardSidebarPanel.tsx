@@ -1,5 +1,5 @@
 import { ProcessingQueue } from './processingQueue';
-import { Select } from './select';
+import { Select } from '@/components/ui/select';
 import { StorageStatus } from './storageStatus';
 import type { Document, DocumentDetail } from '../types/upload-contracts';
 

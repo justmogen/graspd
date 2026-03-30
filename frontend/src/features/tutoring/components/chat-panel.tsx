@@ -107,7 +107,11 @@ export function ChatPanel({
   const skeletonWidthClasses = ['w-full', 'w-[70%]', 'w-[90%]', 'w-1/2'] as const;
 
   return (
-    <section className="tutoring-chat-atmosphere relative flex flex-1 flex-col overflow-hidden bg-background">
+    <section className="relative flex flex-1 flex-col overflow-hidden bg-background">
+      <div className="pointer-events-none absolute inset-0 z-0">
+        <div className="absolute top-16 right-[-5rem] h-72 w-72 rounded-full bg-primary/24 blur-3xl opacity-60" />
+        <div className="absolute bottom-16 left-[-5rem] h-64 w-64 rounded-full bg-cyan-200/20 blur-3xl opacity-55" />
+      </div>
       {showLoadingSkeleton ? (
         <div className="flex flex-1 animate-pulse flex-col gap-4 p-6">
           {skeletonWidthClasses.map((widthClass, i) => (

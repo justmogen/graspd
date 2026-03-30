@@ -20,6 +20,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { curriculumChunks } from '../../db/schema.ts';
 import { rerankChunks } from './reranker.ts';
+import { AppError } from '../../lib/AppError.ts';
 
 const DEFAULT_BUCKET_TOP_K: Record<string, number> = {
   notes: 4,
@@ -39,6 +40,7 @@ const RERANK_POOL_SIZE = 20;
 export interface RetrievalInput {
   query: string;
   grade: number;
+  abortSignal?: AbortSignal;
   subjectId?: string;
   topicId?: string;
   contentTypes?: string[];
@@ -125,6 +127,7 @@ async function retrieveContextAtScope(
   const {
     query,
     grade,
+    abortSignal,
     contentTypes = Object.keys(DEFAULT_BUCKET_TOP_K),
     bucketWeights = DEFAULT_BUCKET_TOP_K,
     totalLimit = 8,
@@ -133,6 +136,10 @@ async function retrieveContextAtScope(
 
   const effectiveContentTypes =
     contentTypes.length > 0 ? contentTypes : Object.keys(DEFAULT_BUCKET_TOP_K);
+
+  if (abortSignal?.aborted) {
+    throw new AppError(503, 'INTERNAL_ERROR', 'Request was cancelled before retrieval.');
+  }
 
   // 1. Embed the query
   const { embedding: queryEmbedding } = await embed({
@@ -193,6 +200,10 @@ async function retrieveContextAtScope(
     `),
   ]);
 
+  if (abortSignal?.aborted) {
+    throw new AppError(503, 'INTERNAL_ERROR', 'Request was cancelled during retrieval.');
+  }
+
   // 3. RRF merge
   const merged = rrfMerge(vectorResult.rows, ftsResult.rows);
   const candidates = merged.slice(0, poolSize);
@@ -207,6 +218,7 @@ async function retrieveContextAtScope(
       query,
       candidates.map((c, i) => ({ index: i, text: c.chunk_text })),
       totalLimit,
+      abortSignal,
     );
     finalOrder = reranked.map((r) => ({ idx: r.index, score: r.relevanceScore }));
   } else {

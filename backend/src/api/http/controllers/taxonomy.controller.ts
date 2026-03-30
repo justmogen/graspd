@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { sendValidationError } from '../../../lib/validation-error.ts';
+import { toValidationAppError } from '../../../lib/validation-error.ts';
 import {
   getActiveSubjects,
   getTaxonomyByGrade,
@@ -30,8 +30,7 @@ export async function getTaxonomy(req: Request, res: Response, next: NextFunctio
   try {
     const parsed = TaxonomyQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid query parameters');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid query parameters');
     }
 
     const { grade, includeInactive } = parsed.data;
@@ -56,8 +55,7 @@ export async function getTopics(req: Request, res: Response, next: NextFunction)
   try {
     const parsed = TopicsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid query parameters');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid query parameters');
     }
 
     const { grade, subjectId, includeInactive } = parsed.data;

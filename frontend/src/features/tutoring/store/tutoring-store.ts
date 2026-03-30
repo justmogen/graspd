@@ -15,6 +15,7 @@ import { create } from 'zustand';
 
 import type { ChatMessage } from '@/features/tutoring/types';
 import { streamRagAsk } from '@/features/rag/api/rag-stream';
+import { notifyError, toErrorMessage } from '@/lib/error-notifier';
 import {
   createConversation,
   getConversationMessages,
@@ -25,14 +26,12 @@ import {
 import { useUserStore } from '@/stores/user-store';
 import { queryClient } from '@/lib/query-provider';
 import { conversationKeys } from '../hooks/use-conversations';
-
-// ─── In-memory conversation message cache ───────────────────────────────────
-const messageCache = new Map<string, ChatMessage[]>();
-
-// ─── Active AbortController for streaming ────────────────────────────────────
-let activeAbortController: AbortController | null = null;
-let restoreRequestVersion = 0;
-let pendingConversationCreation: Promise<string | null> | null = null;
+import {
+  buildConversationCreationKey,
+  isAbortLikeError,
+  isActiveRequest,
+  nextStreamRequestId,
+} from './tutoring-store.helpers';
 
 type RetrievalContextMode = 'general' | 'subject' | 'topic';
 type RetrievalWideningLevel = 'exact_topic' | 'subject_grade' | 'grade_all_subjects' | 'none';
@@ -73,6 +72,11 @@ interface TutoringState {
   isLoadingConversation: boolean;
   conversationStartedAt: Date;
   voiceMode: boolean;
+  activeStreamRequestId: string | null;
+  restoreRequestVersion: number;
+  messageCache: Record<string, ChatMessage[] | undefined>;
+  pendingConversationCreationByKey: Record<string, Promise<string | null> | undefined>;
+  streamControllersByRequestId: Record<string, AbortController | undefined>;
 
   setMode: (mode: 'deep_dive' | 'quickfire') => void;
   setContextEnabled: (enabled: boolean) => void;
@@ -112,9 +116,9 @@ function getInitialSubjectId(): string {
 function getInitialMode(): 'deep_dive' | 'quickfire' {
   try {
     const raw = new URLSearchParams(window.location.search).get('mode');
-    return raw === 'deep_dive' ? 'deep_dive' : 'quickfire';
+    return raw === 'quickfire' ? 'quickfire' : 'deep_dive';
   } catch {
-    return 'quickfire';
+    return 'deep_dive';
   }
 }
 
@@ -123,7 +127,7 @@ function toChat(dbMessages: ConversationMessage[]): ChatMessage[] {
     id: m.id,
     role: m.role,
     content: m.content,
-    createdAt: new Date(m.createdAt).getTime(),
+    createdAt: m.createdAt, // ISO string, no conversion
     parsedContent: m.parsedContent,
   }));
 }
@@ -182,6 +186,17 @@ function scheduleConversationTitleRefresh(): void {
   window.setTimeout(refresh, 4000);
 }
 
+function notifyTutoringWarning(error: unknown, source: string, fallbackMessage: string): void {
+  if (isAbortLikeError(error)) return;
+
+  const message = toErrorMessage(error, fallbackMessage);
+  notifyError(message, {
+    source,
+    severity: 'warning',
+    dedupeKey: `${source}:${message}`,
+  });
+}
+
 export const useTutoringStore = create<TutoringState>((set, get) => ({
   subjectId: getInitialSubjectId(),
   mode: getInitialMode(),
@@ -199,6 +214,11 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   isLoadingConversation: false,
   conversationStartedAt: new Date(),
   voiceMode: false,
+  activeStreamRequestId: null,
+  restoreRequestVersion: 0,
+  messageCache: {},
+  pendingConversationCreationByKey: {},
+  streamControllersByRequestId: {},
 
   setMode: (mode) => set({ mode }),
   setContextEnabled: (enabled) =>
@@ -214,17 +234,32 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   /* ─── Stop streaming ──────────────────────────────────────────────────── */
 
   stopStreaming: () => {
-    if (activeAbortController) {
-      activeAbortController.abort();
-      activeAbortController = null;
+    const { activeStreamRequestId, streamControllersByRequestId } = get();
+    if (!activeStreamRequestId) {
+      set({ isStreaming: false, activeStreamRequestId: null });
+      return;
     }
-    set({ isStreaming: false });
+
+    const controller = streamControllersByRequestId[activeStreamRequestId];
+    if (controller) {
+      controller.abort();
+    }
+
+    set((state) => ({
+      isStreaming: false,
+      activeStreamRequestId: null,
+      streamControllersByRequestId: {
+        ...state.streamControllersByRequestId,
+        [activeStreamRequestId]: undefined,
+      },
+    }));
   },
 
   /* ─── Restore a conversation by ID (history click or page refresh) ────── */
 
   restoreConversation: async (id: string) => {
-    const requestVersion = ++restoreRequestVersion;
+    const requestVersion = get().restoreRequestVersion + 1;
+    set({ restoreRequestVersion: requestVersion });
     const { conversationId: currentId } = get();
     if (id === currentId) return;
 
@@ -242,9 +277,9 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       metaPatch.retrievalScopeLabel = getScopeLabel(inferredMode);
     }
 
-    const cached = messageCache.get(id);
+    const cached = get().messageCache[id];
     if (cached && cached.length > 0) {
-      if (requestVersion !== restoreRequestVersion) return;
+      if (requestVersion !== get().restoreRequestVersion) return;
       set({ ...metaPatch, conversationId: id, messages: cached, isLoadingConversation: false });
       return;
     }
@@ -252,7 +287,7 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
     set({ ...metaPatch, conversationId: id, messages: [], isLoadingConversation: true });
     try {
       const dbMessages = await getConversationMessages(id);
-      if (requestVersion !== restoreRequestVersion) return;
+      if (requestVersion !== get().restoreRequestVersion) return;
 
       const msgs = dbMessages.length > 0 ? toChat(dbMessages) : [];
       const contextMeta = extractContextMetaFromMessages(dbMessages);
@@ -260,7 +295,14 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
         contextMeta?.contextMode ?? (metaPatch.activeTopicId ? 'topic' : 'subject');
       const restoredContextEnabled = restoredMode !== 'general';
 
-      if (msgs.length > 0) messageCache.set(id, msgs);
+      if (msgs.length > 0) {
+        set((state) => ({
+          messageCache: {
+            ...state.messageCache,
+            [id]: msgs,
+          },
+        }));
+      }
       set({
         ...metaPatch,
         conversationId: id,
@@ -269,8 +311,13 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
         contextEnabled: restoredContextEnabled,
         retrievalScopeLabel: getScopeLabel(restoredMode, contextMeta?.wideningLevel),
       });
-    } catch {
-      if (requestVersion !== restoreRequestVersion) return;
+    } catch (err) {
+      if (requestVersion !== get().restoreRequestVersion) return;
+      notifyTutoringWarning(
+        err,
+        'tutoring:restoreConversation',
+        'Failed to load this conversation. Please try again.',
+      );
       set({ isLoadingConversation: false });
     }
   },
@@ -321,6 +368,8 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
   sendMessage: async (text) => {
     if (get().isStreaming) return;
 
+    const requestId = nextStreamRequestId();
+
     const { subjectId, activeTopicId, contextEnabled, messages, conversationId } = get();
     const grade = useUserStore.getState().grade ?? 7;
 
@@ -336,11 +385,12 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
 
     set({ retrievalScopeLabel: getScopeLabel(contextMode) });
 
+    const nowIso = new Date().toISOString();
     const userMsg: ChatMessage = {
       id: nextId(),
       role: 'user',
       content: text,
-      createdAt: Date.now(),
+      createdAt: nowIso,
     };
 
     const aiMsgId = nextId();
@@ -348,14 +398,18 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       id: aiMsgId,
       role: 'assistant',
       content: '',
-      createdAt: Date.now(),
+      createdAt: nowIso,
     };
 
     // JIT conversation creation (de-duplicated for rapid multi-submit)
     let activeConversationId = conversationId;
     if (!activeConversationId) {
       try {
-        if (!pendingConversationCreation) {
+        const { mode } = get();
+        const createKey = buildConversationCreationKey(mode, subjectId, activeTopicId);
+        const pendingByKey = get().pendingConversationCreationByKey;
+
+        if (!pendingByKey[createKey]) {
           const { mode } = get();
           const conversationSeedTitle =
             contextMode === 'general'
@@ -364,7 +418,7 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
                 ? 'Subject Tutoring'
                 : undefined;
 
-          pendingConversationCreation = createConversation({
+          const pendingCreatePromise = createConversation({
             mode,
             subjectId,
             ...(contextMode === 'topic' && activeTopicId ? { topicId: activeTopicId } : {}),
@@ -372,27 +426,54 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
           })
             .then((conversation) => conversation.id)
             .catch((err) => {
-              console.error('Failed to create conversation on first message', err);
+              notifyTutoringWarning(
+                err,
+                'tutoring:createConversation',
+                'Failed to start a new conversation. Please try again.',
+              );
               return null;
-            })
-            .finally(() => {
-              pendingConversationCreation = null;
             });
+
+          set((state) => ({
+            pendingConversationCreationByKey: {
+              ...state.pendingConversationCreationByKey,
+              [createKey]: pendingCreatePromise,
+            },
+          }));
         }
 
-        activeConversationId = await pendingConversationCreation;
+        const pendingCreate = get().pendingConversationCreationByKey[createKey];
+        activeConversationId = pendingCreate ? await pendingCreate : null;
+        set((state) => ({
+          pendingConversationCreationByKey: {
+            ...state.pendingConversationCreationByKey,
+            [createKey]: undefined,
+          },
+        }));
         set({ conversationId: activeConversationId });
         void queryClient.invalidateQueries({ queryKey: conversationKeys.all });
-      } catch {
+      } catch (err) {
+        notifyTutoringWarning(
+          err,
+          'tutoring:createConversation',
+          'Failed to start a new conversation. Please try again.',
+        );
         activeConversationId = null;
       }
     }
 
     // Create AbortController for this stream
     const controller = new AbortController();
-    activeAbortController = controller;
 
-    set((state) => ({ messages: [...state.messages, userMsg, aiMsg], isStreaming: true }));
+    set((state) => ({
+      messages: [...state.messages, userMsg, aiMsg],
+      isStreaming: true,
+      activeStreamRequestId: requestId,
+      streamControllersByRequestId: {
+        ...state.streamControllersByRequestId,
+        [requestId]: controller,
+      },
+    }));
 
     const history = [...messages, userMsg]
       .slice(-10)
@@ -403,6 +484,7 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       {
         query: text,
         grade,
+        mode: get().mode,
         contextMode,
         ...(contextMode === 'general' ? {} : { subjectId }),
         ...(contextMode === 'topic' && activeTopicId ? { topicId: activeTopicId } : {}),
@@ -411,26 +493,51 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       },
       {
         onMeta: (meta) => {
+          if (!isActiveRequest(store.getState().activeStreamRequestId, requestId)) return;
           store.setState({
             retrievalScopeLabel: getScopeLabel(meta.contextMode, meta.wideningLevel),
           });
         },
-        onToken: (chunk) =>
+        onToken: (chunk) => {
+          if (!isActiveRequest(store.getState().activeStreamRequestId, requestId)) return;
           store.setState((s) => ({
             messages: s.messages.map((m) =>
               m.id === aiMsgId ? { ...m, content: m.content + chunk } : m,
             ),
-          })),
-        onError: (msg) =>
+          }));
+        },
+        onError: (msg) => {
+          if (!isActiveRequest(store.getState().activeStreamRequestId, requestId)) return;
           store.setState((s) => ({
             messages: s.messages.map((m) => (m.id === aiMsgId ? { ...m, content: msg } : m)),
-          })),
+          }));
+        },
         onDone: () => {
-          activeAbortController = null;
-          store.setState({ isStreaming: false });
+          if (!isActiveRequest(store.getState().activeStreamRequestId, requestId)) {
+            store.setState((state) => ({
+              streamControllersByRequestId: {
+                ...state.streamControllersByRequestId,
+                [requestId]: undefined,
+              },
+            }));
+            return;
+          }
+          store.setState((state) => ({
+            isStreaming: false,
+            activeStreamRequestId: null,
+            streamControllersByRequestId: {
+              ...state.streamControllersByRequestId,
+              [requestId]: undefined,
+            },
+          }));
           const { messages: finalMsgs, conversationId: cid } = store.getState();
           if (cid) {
-            messageCache.set(cid, finalMsgs);
+            store.setState((state) => ({
+              messageCache: {
+                ...state.messageCache,
+                [cid]: finalMsgs,
+              },
+            }));
             // Refetch conversations after first exchange to get AI-generated title
             // Only need to invalidate once (after first 2 messages: user + assistant)
             if (finalMsgs.length === 2) {
@@ -460,7 +567,11 @@ export const useTutoringStore = create<TutoringState>((set, get) => ({
       try {
         await truncateConversationMessages(conversationId, messageId);
       } catch (err) {
-        console.error('Failed to truncate conversation messages', err);
+        notifyTutoringWarning(
+          err,
+          'tutoring:truncateConversation',
+          'Could not update conversation history on the server. Continuing locally.',
+        );
         // Continue with optimistic local branch even if backend truncation fails.
       }
     }

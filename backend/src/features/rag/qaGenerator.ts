@@ -5,6 +5,7 @@ import { eq, inArray, type InferInsertModel } from 'drizzle-orm';
 import db from '../../db/client.ts';
 import { curriculumChunks, syntheticQaPairs } from '../../db/schema.ts';
 import { buildQaGeneratorPrompt } from '../../prompts/rag/qa-generator.ts';
+import { logger } from '../../platform/logging/logger.ts';
 
 type QaInsert = InferInsertModel<typeof syntheticQaPairs>;
 
@@ -213,7 +214,7 @@ export async function generateQaPairsForDocument(
         };
       }
     } catch (err) {
-      console.error(`[qaGenerator] Failed for chunk ${chunk.id}:`, err);
+      logger.error({ chunkId: chunk.id, err }, '[qaGenerator] chunk QA generation failed');
       chunksFailed++;
       continue;
     }
@@ -233,8 +234,9 @@ export async function generateQaPairsForDocument(
       });
       questionEmbeddings = embeddings.map((embedding) => {
         if (embedding.length !== 1024) {
-          console.warn(
-            `[qaGenerator] Unexpected embedding length ${embedding.length}; expected 1024. Storing QA without question embedding.`,
+          logger.warn(
+            { actualLength: embedding.length, expectedLength: 1024 },
+            '[qaGenerator] unexpected embedding length, storing QA without question embedding',
           );
           return [];
         }

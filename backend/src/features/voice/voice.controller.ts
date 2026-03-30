@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { generateSpeech, VOICES } from './tts.service.ts';
 import { transcribeAudio } from './stt.service.ts';
 import { AppError } from '../../lib/AppError.ts';
-import { sendValidationError } from '../../lib/validation-error.ts';
+import { toValidationAppError } from '../../lib/validation-error.ts';
 
 // ─── TTS
 
@@ -32,8 +32,7 @@ export async function tts(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = TtsBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid input');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid input');
     }
 
     const { text, voiceId, speed } = parsed.data;

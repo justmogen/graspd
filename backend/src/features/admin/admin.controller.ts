@@ -6,7 +6,8 @@
  */
 
 import type { Request, Response, NextFunction } from 'express';
-import { sendValidationError } from '../../lib/validation-error.ts';
+import { AppError } from '../../lib/AppError.ts';
+import { toValidationAppError } from '../../lib/validation-error.ts';
 import {
   UploadBodySchema,
   ListDocumentsQuerySchema,
@@ -36,8 +37,7 @@ export async function createSubject(req: Request, res: Response, next: NextFunct
   try {
     const parsed = CreateSubjectBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid subject payload');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid subject payload');
     }
 
     const row = await createSubjectService(parsed.data);
@@ -61,8 +61,7 @@ export async function updateSubject(req: Request, res: Response, next: NextFunct
     const id = String(req.params.id);
     const parsed = UpdateSubjectBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid subject payload');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid subject payload');
     }
 
     const row = await updateSubjectService(id, parsed.data);
@@ -76,8 +75,7 @@ export async function createTopic(req: Request, res: Response, next: NextFunctio
   try {
     const parsed = CreateTopicBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid topic payload');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid topic payload');
     }
 
     const row = await createTopicService(parsed.data);
@@ -91,8 +89,7 @@ export async function listTopics(req: Request, res: Response, next: NextFunction
   try {
     const parsed = ListTopicsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid topic query');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid topic query');
     }
 
     const rows = await listTopicsService(parsed.data);
@@ -107,8 +104,7 @@ export async function updateTopic(req: Request, res: Response, next: NextFunctio
     const id = String(req.params.id);
     const parsed = UpdateTopicBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid topic payload');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid topic payload');
     }
 
     const row = await updateTopicService(id, parsed.data);
@@ -123,14 +119,12 @@ export async function upload(req: Request, res: Response, next: NextFunction) {
   try {
     const file = req.file;
     if (!file) {
-      res.status(400).json({ error: 'Missing "file" field (PDF required)' });
-      return;
+      throw AppError.badRequest('Missing "file" field (PDF required)');
     }
 
     const parsed = UploadBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid metadata');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid metadata');
     }
 
     const result = await uploadDocument(file.buffer, file.originalname, parsed.data);
@@ -151,8 +145,7 @@ export async function list(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = ListDocumentsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      sendValidationError(res, parsed.error, 'Invalid query params');
-      return;
+      throw toValidationAppError(parsed.error, 'Invalid query params');
     }
 
     const result = await listDocuments(parsed.data);
@@ -173,8 +166,7 @@ export async function getOne(req: Request, res: Response, next: NextFunction) {
     const id = String(req.params.id);
     const doc = await getDocumentById(id);
     if (!doc) {
-      res.status(404).json({ error: 'Document not found' });
-      return;
+      throw AppError.notFound('Document not found');
     }
     res.json(doc);
   } catch (err) {
@@ -192,12 +184,10 @@ export async function retry(req: Request, res: Response, next: NextFunction) {
     const result = await retryDocument(id, opts);
 
     if (!result.found) {
-      res.status(404).json({ error: 'Document not found' });
-      return;
+      throw AppError.notFound('Document not found');
     }
     if (result.alreadyDone) {
-      res.status(400).json({ error: 'Document already fully processed' });
-      return;
+      throw AppError.badRequest('Document already fully processed');
     }
 
     res.json({ id, pipelineStep: 'queued', message: 'Retry started.' });
@@ -212,8 +202,7 @@ export async function remove(req: Request, res: Response, next: NextFunction) {
     const id = String(req.params.id);
     const doc = await deleteDocument(id);
     if (!doc) {
-      res.status(404).json({ error: 'Document not found' });
-      return;
+      throw AppError.notFound('Document not found');
     }
     res.json({ id, message: 'Document and all associated data deleted.' });
   } catch (err) {

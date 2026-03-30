@@ -38,8 +38,8 @@ function ProgressBar({ step }: { step: ProgressStep }) {
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-sunken">
         <div
-          className="progress-bar-fill h-full rounded-full transition-all duration-700 ease-out"
-          style={{ '--progress-pct': `${pct}%` } as React.CSSProperties}
+          className="h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r from-primary via-accent-blue to-primary"
+          style={{ width: `${pct}%` }}
         />
       </div>
     </div>

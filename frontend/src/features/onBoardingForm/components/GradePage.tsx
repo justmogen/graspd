@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Info } from 'lucide-react';
 
 import { useOnboarding } from '../store/useOnboardingStore';
 import { GradeSelector } from './ui/gradeSelector';
+import { Button } from '@/components/ui/button';
 
 // Derives curriculum label from selected grade for the info banner
 function getCurriculumLabel(grade: number): string {
@@ -58,23 +59,25 @@ export function GradePage() {
 
       {/* Navigation */}
       <div className="flex flex-row items-center justify-between gap-3">
-        <button
+        <Button
           type="button"
+          variant="secondary"
           onClick={() => setStep('identity')}
-          className="animated-border-btn flex h-12 w-auto items-center justify-center gap-2 px-6 text-sm font-medium"
+          className="h-12 w-auto items-center justify-center gap-2 px-6 text-sm font-medium"
         >
           <ArrowLeft size={16} />
           Back
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          disabled={grade === null}
+          variant="primary"
           onClick={() => setStep('goals')}
-          className="animated-border-btn-primary flex h-12 min-w-40 items-center justify-center gap-2 px-8 text-sm font-semibold"
+          disabled={grade === null}
+          className="h-12 min-w-40 items-center justify-center gap-2 px-8 text-sm font-semibold"
         >
           Continue
           <ArrowRight size={16} />
-        </button>
+        </Button>
       </div>
     </div>
   );

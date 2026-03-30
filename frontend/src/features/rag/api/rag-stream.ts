@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/api-client';
 export interface RagAskPayload {
   query: string;
   grade: number;
+  mode: 'deep_dive' | 'quickfire';
   contextMode: 'general' | 'subject' | 'topic';
   subjectId?: string;
   topicId?: string;

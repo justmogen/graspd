@@ -5,6 +5,7 @@ import { ArrowRight, Info } from 'lucide-react';
 import { useOnboarding } from '../store/useOnboardingStore';
 import { SchoolAutocomplete } from './ui/schoolAutoComplete';
 import { TextField } from './ui/textField';
+import { Button } from '@/components/ui/button';
 
 export function IdentityPage() {
   const identity = useOnboarding((s) => s.identity);
@@ -71,15 +72,16 @@ export function IdentityPage() {
 
       {/* CTA */}
       <div className="mx-auto w-full max-w-xl">
-        <button
+        <Button
           type="button"
+          variant="primary"
           disabled={!isValid}
           onClick={() => setStep('grade')}
-          className="animated-border-btn-primary flex h-12 w-full items-center justify-center gap-2 text-sm font-semibold"
+          className="h-12 w-full items-center justify-center gap-2 text-sm font-semibold"
         >
           Continue
           <ArrowRight size={16} />
-        </button>
+        </Button>
       </div>
     </div>
   );

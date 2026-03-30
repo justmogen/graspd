@@ -45,7 +45,7 @@ function parseParsedAssistantContent(raw: string | null): ParsedAssistantContent
   }
 }
 
-export function toConversationMessageResponse(row: ConversationMessageRow) {
+export function toConversationMessageResponse(row: ConversationMessageRow & { userId?: string }) {
   return {
     id: row.id,
     conversationId: row.conversationId,
@@ -53,21 +53,23 @@ export function toConversationMessageResponse(row: ConversationMessageRow) {
     content: row.content,
     metadata: row.metadata,
     parsedContent: parseParsedAssistantContent(row.parsedContent),
-    createdAt: row.createdAt,
+    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+    ...(row.userId ? { userId: row.userId } : {}),
   };
 }
 
 export function toConversationResponse(row: ConversationRow) {
   return {
     id: row.id,
+    userId: row.userId,
     mode: row.mode,
     grade: row.grade,
     subjectId: row.subjectId,
     topicId: row.topicId,
     title: row.title,
-    endedAt: row.endedAt,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    endedAt: row.endedAt instanceof Date || row.endedAt === null ? (row.endedAt ? row.endedAt.toISOString() : null) : row.endedAt,
+    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+    updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : row.updatedAt,
   };
 }
 

@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import { stripMarkdownForTts } from '../../lib/strip-markdown-for-tts.ts';
 import { AppError } from '../../lib/AppError.ts';
+import { logger } from '../../platform/logging/logger.ts';
 
 /* ─── Voice catalogues ─────────────────────────────────────────── */
 
@@ -98,7 +99,7 @@ async function groqTtsChunk(apiKey: string, text: string, voice: string): Promis
 
   if (!res.ok) {
     const errText = await res.text().catch(() => 'unknown');
-    console.error(`[tts] Groq TTS error ${res.status}:`, errText);
+    logger.error({ status: res.status, errText }, '[tts] Groq TTS error');
     throw new AppError(502, 'PIPELINE_ERROR', `Groq TTS error: ${res.status}`);
   }
 
@@ -199,7 +200,7 @@ export async function generateSpeech(
       return await elevenLabsTts(clean, voiceId, style);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'unknown';
-      console.warn(`[tts] ElevenLabs failed, falling back to Groq: ${msg}`);
+      logger.warn({ msg }, '[tts] ElevenLabs failed, falling back to Groq');
     }
   }
 

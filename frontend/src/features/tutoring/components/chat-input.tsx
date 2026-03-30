@@ -121,7 +121,7 @@ export function ChatInput({
       <div className="mx-auto w-full max-w-4xl">
         <div
           className={cn(
-            'chat-input-dock relative flex flex-col overflow-hidden rounded-[22px] sm:rounded-[32px]',
+            'relative flex flex-col overflow-hidden rounded-[22px] sm:rounded-[32px]',
             'border border-border/60 bg-surface/85 backdrop-blur-3xl shadow-[0_10px_44px_-15px_rgba(0,0,0,0.16)]',
             'transition-all duration-400 ease-out',
             isFocused &&

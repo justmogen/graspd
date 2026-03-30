@@ -68,7 +68,7 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  createdAt: number;
+  createdAt: string; // ISO string, matches backend DTO
   parsedContent?: ParsedAssistantContent | null;
 }
 
