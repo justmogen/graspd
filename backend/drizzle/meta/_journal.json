@@ -64,6 +64,13 @@
       "when": 1774872964328,
       "tag": "0008_light_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1775000000000,
+      "tag": "0009_student_profile_compat",
+      "breakpoints": true
     }
   ]
 }

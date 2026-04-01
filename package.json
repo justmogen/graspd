@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "description": "Graspd — AI-powered CBC tutoring platform",
-  "packageManager": "pnpm@10.28.2",
+  "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev:frontend": "pnpm --filter frontend dev",
     "dev:backend": "pnpm --filter graspd dev",

@@ -16,6 +16,7 @@ import { Route as TutoringIndexRouteImport } from './routes/tutoring/index'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as OnBoardingFormIndexRouteImport } from './routes/onBoardingForm/index'
+import { Route as LandingIndexRouteImport } from './routes/landing/index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
 
 const BillingRoute = BillingRouteImport.update({
@@ -53,6 +54,11 @@ const OnBoardingFormIndexRoute = OnBoardingFormIndexRouteImport.update({
   path: '/onBoardingForm/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LandingIndexRoute = LandingIndexRouteImport.update({
+  id: '/landing/',
+  path: '/landing/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthIndexRoute = AuthIndexRouteImport.update({
   id: '/auth/',
   path: '/auth/',
@@ -63,6 +69,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/billing': typeof BillingRoute
   '/auth/': typeof AuthIndexRoute
+  '/landing/': typeof LandingIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -73,6 +80,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/billing': typeof BillingRoute
   '/auth': typeof AuthIndexRoute
+  '/landing': typeof LandingIndexRoute
   '/onBoardingForm': typeof OnBoardingFormIndexRoute
   '/profile': typeof ProfileIndexRoute
   '/settings': typeof SettingsIndexRoute
@@ -84,6 +92,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/billing': typeof BillingRoute
   '/auth/': typeof AuthIndexRoute
+  '/landing/': typeof LandingIndexRoute
   '/onBoardingForm/': typeof OnBoardingFormIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/billing'
     | '/auth/'
+    | '/landing/'
     | '/onBoardingForm/'
     | '/profile/'
     | '/settings/'
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/'
     | '/billing'
     | '/auth'
+    | '/landing'
     | '/onBoardingForm'
     | '/profile'
     | '/settings'
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/'
     | '/billing'
     | '/auth/'
+    | '/landing/'
     | '/onBoardingForm/'
     | '/profile/'
     | '/settings/'
@@ -127,6 +139,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BillingRoute: typeof BillingRoute
   AuthIndexRoute: typeof AuthIndexRoute
+  LandingIndexRoute: typeof LandingIndexRoute
   OnBoardingFormIndexRoute: typeof OnBoardingFormIndexRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
@@ -185,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnBoardingFormIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/landing/': {
+      id: '/landing/'
+      path: '/landing'
+      fullPath: '/landing/'
+      preLoaderRoute: typeof LandingIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/': {
       id: '/auth/'
       path: '/auth'
@@ -199,6 +219,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BillingRoute: BillingRoute,
   AuthIndexRoute: AuthIndexRoute,
+  LandingIndexRoute: LandingIndexRoute,
   OnBoardingFormIndexRoute: OnBoardingFormIndexRoute,
   ProfileIndexRoute: ProfileIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,

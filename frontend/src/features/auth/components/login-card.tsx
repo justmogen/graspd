@@ -145,14 +145,7 @@ export function LoginCard({ onContinue }: LoginCardProps) {
 
       {/* ── Legal ──────────────────────────────────────────────── */}
       <p className="mt-8 text-center text-xs leading-relaxed text-faint">
-        By continuing you agree to our{' '}
-        <a href="/terms" className="text-primary underline-offset-4 hover:underline">
-          Terms
-        </a>{' '}
-        and{' '}
-        <a href="/privacy" className="text-primary underline-offset-4 hover:underline">
-          Privacy Policy
-        </a>
+        By continuing you agree to our Terms and Privacy Policy.
       </p>
     </GlassCard>
   );
