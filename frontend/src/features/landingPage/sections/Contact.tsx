@@ -2,7 +2,7 @@ export default function Contact() {
   return (
     <section
       id="contact"
-      className="section-overlap py-16 md:py-20 lg:py-24 bg-background relative overflow-hidden px-2 sm:px-4 md:px-8"
+      className="section-overlap py-16 md:py-24 lg:py-32 bg-background relative overflow-hidden px-2 sm:px-4 md:px-8"
       aria-labelledby="contact-heading"
     >
       <div
@@ -17,7 +17,7 @@ export default function Contact() {
       <div className="relative container-wide px-2 sm:px-4 md:px-6 mx-auto">
         <div className="max-w-3xl mx-auto">
           <div className="glass-card p-8 md:p-12 text-center">
-            <span className="label-muted block mb-3 text-3xl">Contact Us</span>
+            <span className="label-muted block mb-3">Contact Us</span>
             <h2
               id="contact-heading"
               className="text-display-md font-extrabold text-foreground mb-4"

@@ -4,7 +4,7 @@ import { NAV_LINKS } from '../shared/constants';
 import { ease } from '../shared/animations';
 
 function GraspdLogo() {
-  return <span className="text-foreground font-bold text-2xl tracking-tight">Graspd</span>;
+  return <span className="text-primary font-bold text-2xl tracking-tight">Graspd</span>;
 }
 
 export default function Nav() {
@@ -21,7 +21,7 @@ export default function Nav() {
     <>
       {/* Floating Logo (far left) */}
       <motion.a
-        href="/"
+        href="/landing"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.2, ease }}
@@ -32,11 +32,11 @@ export default function Nav() {
 
       {/* Floating CTA (far right) */}
       <motion.a
-        href="/auth/sign-up"
+        href="/auth"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.2, ease }}
-        className="fixed top-4 right-4 z-50 hidden md:inline-flex px-4 py-1.5 text-[15px] font-semibold bg-foreground text-background rounded-full hover:opacity-90 active:scale-[0.97] transition-all duration-200 focus-ring"
+        className="fixed top-4 right-4 z-50 hidden md:inline-flex px-4 py-1.5 text-[15px] font-semibold bg-primary text-primary-foreground rounded-full hover:bg-primary-hover active:scale-[0.97] transition-all duration-200 focus-ring"
       >
         Get Started
       </motion.a>
@@ -51,8 +51,8 @@ export default function Nav() {
         <nav
           className={`flex items-center gap-1 px-2 py-1.5 rounded-full transition-all duration-500 ${
             scrolled
-              ? 'bg-[hsl(var(--raised)/0.85)] backdrop-blur-xl shadow-raised border border-border/60'
-              : 'bg-[hsl(var(--raised)/0.6)] backdrop-blur-md border border-border/30'
+              ? 'bg-raised/85 backdrop-blur-xl shadow-raised border border-border/60'
+              : 'bg-raised/70 backdrop-blur-md border border-border/40'
           }`}
           aria-label="Main navigation"
         >
@@ -61,7 +61,7 @@ export default function Nav() {
               <a
                 key={link.label}
                 href={link.href}
-                className="px-3 py-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-faint rounded-full transition-all duration-200 focus-ring"
+                className="px-3 py-1.5 text-[13px] font-medium text-muted-foreground hover:text-primary hover:bg-primary-muted rounded-full transition-all duration-200 focus-ring"
               >
                 {link.label}
               </a>
@@ -70,8 +70,8 @@ export default function Nav() {
 
           <div className="flex items-center gap-1 md:hidden">
             <a
-              href="/auth/sign-up"
-              className="px-4 py-1.5 text-[15px] font-semibold bg-foreground text-background rounded-full hover:opacity-90 active:scale-[0.97] transition-all duration-200 focus-ring"
+              href="/auth"
+              className="px-4 py-1.5 text-[15px] font-semibold bg-primary text-primary-foreground rounded-full hover:bg-primary-hover active:scale-[0.97] transition-all duration-200 focus-ring"
             >
               Get Started
             </a>
@@ -110,21 +110,21 @@ export default function Nav() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.95 }}
               transition={{ duration: 0.2, ease }}
-              className="mt-2 mx-auto w-56 bg-[hsl(var(--raised)/0.95)] backdrop-blur-xl rounded-2xl border border-border/60 shadow-raised p-2 md:hidden"
+              className="mt-2 mx-auto w-56 bg-raised/95 backdrop-blur-xl rounded-2xl border border-border/60 shadow-raised p-2 md:hidden"
             >
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.label}
                   href={link.href}
                   onClick={() => setMenuOpen(false)}
-                  className="block px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-faint rounded-xl transition-colors"
+                  className="block px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-primary hover:bg-primary-muted rounded-xl transition-colors"
                 >
                   {link.label}
                 </a>
               ))}
               <div className="border-t border-border/60 mt-1 pt-1">
                 <a
-                  href="/auth/sign-in"
+                  href="/auth"
                   className="block px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground rounded-xl transition-colors"
                 >
                   Sign in
