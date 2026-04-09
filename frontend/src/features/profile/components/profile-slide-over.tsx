@@ -5,6 +5,8 @@
  */
 
 import { Link } from '@tanstack/react-router';
+import { BookOpen, Building2, GraduationCap, LogOut, UserRoundPen, UserX } from 'lucide-react';
+import type { ElementType } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/features/auth/store/useAuthStore';
@@ -58,7 +60,7 @@ export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
             />
           ) : (
             <div className="flex flex-col items-center gap-3 p-10 text-center text-muted">
-              <span className="material-symbols-outlined text-3xl">person_off</span>
+              <UserX className="h-8 w-8" />
               <p className="text-sm">Could not load profile</p>
             </div>
           )}
@@ -75,7 +77,7 @@ export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
               'transition-colors hover:bg-sunken',
             )}
           >
-            <span className="material-symbols-outlined text-base">manage_accounts</span>
+            <UserRoundPen className="h-4 w-4" />
             Edit Profile
           </Link>
           <button
@@ -87,7 +89,7 @@ export function ProfileSlideOver({ open, onClose }: ProfileSlideOverProps) {
               'transition-colors hover:bg-accent-coral/15',
             )}
           >
-            <span className="material-symbols-outlined text-base">logout</span>
+            <LogOut className="h-4 w-4" />
             Sign Out
           </button>
         </div>
@@ -135,20 +137,28 @@ function ProfileContent({
 
       {/* Info Cards */}
       <div className="space-y-2.5">
-        <InfoRow icon="school" label="Grade" value={grade} />
-        <InfoRow icon="apartment" label="School" value={school} />
-        <InfoRow icon="menu_book" label="Curriculum" value={curriculum} />
+        <InfoRow icon={GraduationCap} label="Grade" value={grade} />
+        <InfoRow icon={Building2} label="School" value={school} />
+        <InfoRow icon={BookOpen} label="Curriculum" value={curriculum} />
       </div>
     </div>
   );
 }
 
-function InfoRow({ icon, label, value }: { icon: string; label: string; value: string | null }) {
+function InfoRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: ElementType;
+  label: string;
+  value: string | null;
+}) {
   if (!value) return null;
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-sunken/40 px-4 py-3">
       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-muted">
-        <span className="material-symbols-outlined text-base text-primary">{icon}</span>
+        <Icon className="h-4 w-4 text-primary" />
       </div>
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-wider text-faint">{label}</p>
