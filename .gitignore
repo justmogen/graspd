@@ -10,6 +10,7 @@ pnpm-debug.log*
 # environment variables
 .env
 .env.*
+!.env.example
 
 # build output
 dist/
